@@ -3,6 +3,7 @@
 -- whenever the LocalPlayer attribute "JumpLabRun" is set to true during a playtest.
 -- JumpAssistTests runs whenever the LocalPlayer attribute "JumpAssistTestRun" is set to true.
 -- GrayboxWalk runs whenever the LocalPlayer attribute "GrayboxWalkRun" is set to true.
+-- CarryTests runs whenever the LocalPlayer attribute "CarryTestRun" is set to true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ if not RunService:IsStudio() then
 	return
 end
 
+local CarryTests = require(script.Parent.CarryTests)
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
 local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
@@ -48,5 +50,9 @@ while true do
 	if player:GetAttribute("GrayboxWalkRun") then
 		player:SetAttribute("GrayboxWalkRun", false)
 		GrayboxWalk.run(3)
+	end
+	if player:GetAttribute("CarryTestRun") then
+		player:SetAttribute("CarryTestRun", false)
+		CarryTests.runAll()
 	end
 end

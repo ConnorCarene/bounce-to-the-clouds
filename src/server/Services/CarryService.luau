@@ -1,0 +1,307 @@
+--[[
+	CarryService: grabbing a critter, carrying it home, and the drop rule (design-plan.md §4 "Carry
+	and drop rules", obby-building.md §8.3). Everything here is decided on the server.
+
+	- Grab: a ProximityPrompt on each CritterSpawn marker. The server checks the player is within
+	  Config.Carry.GrabRange and not already carrying. One critter at a time. The marker hides until
+	  the critter respawns there.
+	- Carry: a placeholder critter (ball + name label) floats above the player's head.
+	- Deliver: standing on your OWN nest plot while carrying stores the critter (in-memory count for
+	  now; no economy or saving yet).
+	- Drop rule: checked at Config.Carry.CheckRate per second from the HumanoidRootPart position
+	  against the tagged zones (see Zones). No Touched events, which miss fast falls. The critter drops
+	  if the player is
+	    (a) inside a CatchCloud                                   -> reason "catchcloud"
+	    (b) outside every RouteZone and the hub SafeZone for
+	        Config.Carry.OffRouteGrace seconds or more            -> reason "offroute"
+	    (c) more than Config.Carry.FallBelowFloor below the layer -> reason "fell"
+	  Dying ("died") and leaving ("left") drop it too. A drop-immunity window (setDropImmune) skips
+	  the checks during launches and teleports.
+	- A dropped critter goes straight back to its spawn ledge.
+
+	Player attributes (read by the UI and the Studio tests): Carrying (species or nil), Delivered
+	(count), DropCount, LastDropReason.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local PlotService = require(script.Parent.PlotService)
+local Zones = require(script.Parent.Zones)
+
+local CarryService = {}
+
+type CarryState = {
+	spawn: BasePart,
+	species: string,
+	visual: BasePart,
+}
+
+local carrying: { [Player]: CarryState } = {}
+local offRouteSince: { [Player]: number } = {}
+local immuneUntil: { [Player]: number } = {}
+local delivered: { [Player]: number } = {}
+
+local toastRemote: RemoteEvent
+
+local function toast(player: Player, text: string)
+	toastRemote:FireClient(player, text)
+end
+
+local function getRoot(player: Player): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- The base height of the layer a spawn marker (or any tagged part) belongs to.
+local function layerBaseY(part: Instance): number
+	local layer = Config.World.Layers[part:GetAttribute("Layer") or 1]
+	return layer and layer.baseY or 0
+end
+
+local function setSpawnAvailable(spawn: BasePart, available: boolean)
+	spawn:SetAttribute("Available", available)
+	spawn.Transparency = if available then (spawn:GetAttribute("VisibleTransparency") or 0) else 1
+	local prompt = spawn:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt.Enabled = available
+	end
+end
+
+local function makeCarriedVisual(player: Player, species: string, root: BasePart): BasePart
+	local ball = Instance.new("Part")
+	ball.Name = "CarriedCritter"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(1.6, 1.6, 1.6)
+	ball.Color = Color3.fromRGB(255, 230, 90)
+	ball.Material = Enum.Material.SmoothPlastic
+	ball.CanCollide = false
+	ball.CanTouch = false
+	ball.CanQuery = false
+	ball.Massless = true
+	ball.CFrame = root.CFrame * CFrame.new(0, 4.5, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = ball
+	weld.Parent = ball
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(120, 30)
+	billboard.StudsOffset = Vector3.new(0, 1.6, 0)
+	billboard.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = species
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = billboard
+	billboard.Parent = ball
+
+	ball.Parent = player.Character
+	return ball
+end
+
+local function endCarry(player: Player): CarryState?
+	local state = carrying[player]
+	if not state then
+		return nil
+	end
+	carrying[player] = nil
+	offRouteSince[player] = nil
+	if state.visual then
+		state.visual:Destroy()
+	end
+	player:SetAttribute("Carrying", nil)
+	return state
+end
+
+-- The one way a critter is dropped. Logs the reason; the critter returns to its spawn at once.
+function CarryService.dropCritter(player: Player, reason: string)
+	local state = endCarry(player)
+	if not state then
+		return
+	end
+	setSpawnAvailable(state.spawn, true)
+	player:SetAttribute("DropCount", (player:GetAttribute("DropCount") or 0) + 1)
+	player:SetAttribute("LastDropReason", reason)
+	print(string.format("[Carry] %s dropped %s (%s)", player.Name, state.species, reason))
+	toast(player, "Dropped!")
+end
+
+local function deliver(player: Player)
+	local state = endCarry(player)
+	if not state then
+		return
+	end
+	delivered[player] = (delivered[player] or 0) + 1
+	player:SetAttribute("Delivered", delivered[player])
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local stat = leaderstats and leaderstats:FindFirstChild("Critters") :: IntValue?
+	if stat then
+		stat.Value = delivered[player]
+	end
+	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, state.species, delivered[player]))
+	toast(player, "+1 " .. state.species)
+	task.delay(Config.Carry.RespawnAfterDeliverSeconds, setSpawnAvailable, state.spawn, true)
+end
+
+local function grab(player: Player, spawn: BasePart)
+	if carrying[player] or spawn:GetAttribute("Available") == false then
+		return
+	end
+	local root = getRoot(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if (root.Position - spawn.Position).Magnitude > Config.Carry.GrabRange then
+		return
+	end
+	local species = spawn:GetAttribute("Species") or "Critter"
+	setSpawnAvailable(spawn, false)
+	carrying[player] = {
+		spawn = spawn,
+		species = species,
+		visual = makeCarriedVisual(player, species, root),
+	}
+	offRouteSince[player] = nil
+	player:SetAttribute("Carrying", species)
+	print(string.format("[Carry] %s grabbed %s", player.Name, species))
+end
+
+-- Skip the drop checks for `seconds` (default Config.Carry.DropImmuneSeconds). Call it before
+-- launching or teleporting a player.
+function CarryService.setDropImmune(player: Player, seconds: number?)
+	immuneUntil[player] = os.clock() + (seconds or Config.Carry.DropImmuneSeconds)
+	offRouteSince[player] = nil
+end
+
+function CarryService.isCarrying(player: Player): boolean
+	return carrying[player] ~= nil
+end
+
+local function checkPlayer(player: Player, state: CarryState, now: number)
+	local root = getRoot(player)
+	if not root then
+		return
+	end
+	local position = root.Position
+
+	local plot = PlotService.getPlot(player)
+	if plot and PlotService.isOnPlot(plot, position) then
+		deliver(player)
+		return
+	end
+
+	if immuneUntil[player] and now < immuneUntil[player] then
+		return
+	end
+
+	if Zones.inTagged("CatchCloud", position) then
+		CarryService.dropCritter(player, "catchcloud")
+	elseif position.Y < layerBaseY(state.spawn) - Config.Carry.FallBelowFloor then
+		CarryService.dropCritter(player, "fell")
+	elseif Zones.inTagged("RouteZone", position) or Zones.inTagged("SafeZone", position) then
+		offRouteSince[player] = nil
+	else
+		offRouteSince[player] = offRouteSince[player] or now
+		local offFor = now - offRouteSince[player]
+		-- Falling straight into a catch cloud: let the catch-cloud check name the drop, unless it
+		-- takes much longer than the grace (then it's off-route after all).
+		local fallingIntoCatch = root.AssemblyLinearVelocity.Y < -5 and Zones.aboveTagged("CatchCloud", position)
+		if
+			offFor >= Config.Carry.OffRouteGrace and not (fallingIntoCatch and offFor < 2 * Config.Carry.OffRouteGrace)
+		then
+			CarryService.dropCritter(player, "offroute")
+		end
+	end
+end
+
+local function setupSpawn(spawn: Instance)
+	if not spawn:IsA("BasePart") or spawn:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	spawn:SetAttribute("VisibleTransparency", spawn.Transparency)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Grab"
+	prompt.ObjectText = spawn:GetAttribute("Species") or "Critter"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Carry.GrabRange
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spawn
+	prompt.Triggered:Connect(function(player)
+		grab(player, spawn)
+	end)
+	setSpawnAvailable(spawn, true)
+end
+
+local function setupPlayer(player: Player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local critters = Instance.new("IntValue")
+	critters.Name = "Critters"
+	critters.Parent = leaderstats
+	leaderstats.Parent = player
+	player:SetAttribute("Delivered", 0)
+	player:SetAttribute("DropCount", 0)
+
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid", 5) :: Humanoid?
+		if humanoid then
+			humanoid.Died:Connect(function()
+				CarryService.dropCritter(player, "died")
+			end)
+		end
+	end)
+end
+
+function CarryService.start()
+	Players.RespawnTime = Config.Players.RespawnTime
+
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		remotes = Instance.new("Folder")
+		remotes.Name = "Remotes"
+		remotes.Parent = ReplicatedStorage
+	end
+	toastRemote = Instance.new("RemoteEvent")
+	toastRemote.Name = "Toast"
+	toastRemote.Parent = remotes
+
+	for _, spawn in CollectionService:GetTagged("CritterSpawn") do
+		setupSpawn(spawn)
+	end
+	CollectionService:GetInstanceAddedSignal("CritterSpawn"):Connect(setupSpawn)
+
+	Players.PlayerAdded:Connect(setupPlayer)
+	for _, player in Players:GetPlayers() do
+		setupPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		CarryService.dropCritter(player, "left")
+		immuneUntil[player] = nil
+		delivered[player] = nil
+	end)
+
+	local interval = 1 / Config.Carry.CheckRate
+	local accumulated = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulated += dt
+		if accumulated < interval then
+			return
+		end
+		accumulated = 0
+		local now = os.clock()
+		for player, state in carrying do
+			checkPlayer(player, state, now)
+		end
+	end)
+end
+
+return CarryService

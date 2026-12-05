@@ -28,6 +28,30 @@ Config.World = {
 	},
 }
 
+-- Carrying critters and the drop rule (src/server/Services/CarryService). design-plan.md §4.
+Config.Carry = {
+	-- How often the server checks each carrying player's position against the zones, per second.
+	CheckRate = 8,
+	-- Outside every RouteZone and the hub SafeZone for this long drops the critter.
+	OffRouteGrace = 0.4,
+	-- More than this many studs below the layer's base drops it (fell out of the world).
+	FallBelowFloor = 10,
+	-- Default length of a drop-immunity window (for launches and teleports), seconds.
+	DropImmuneSeconds = 1.5,
+	-- The server rejects a grab from farther away than this, studs.
+	GrabRange = 10,
+	-- A delivered critter reappears at its spawn after this long. A dropped one returns at once.
+	RespawnAfterDeliverSeconds = 2,
+	-- How high above a nest plot still counts as being on it, studs.
+	PlotHeight = 12,
+}
+
+-- Player settings applied by the server.
+Config.Players = {
+	-- Seconds before a character respawns after dying (Roblox default is 5).
+	RespawnTime = 0.5,
+}
+
 -- Developer tools. All off by default; they only ever run inside Studio.
 Config.Dev = {
 	-- Build the jump-measurement course (src/server/Dev/JumpLab) when a Studio playtest starts.

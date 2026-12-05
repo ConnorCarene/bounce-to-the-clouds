@@ -29,7 +29,7 @@ require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
 | Springboard (placeholder) | (18, 0, 0), orange | No logic |
 | Sky Spring to layer 2 (placeholder) | (−18, 0, 0), purple | Attribute `TargetLayer = 2`, no logic |
 | Sky column marker | 60 across, 80 tall, over the plaza | See-through, no collision |
-| 12 nest plots | ring of radius 110, every 30°; plot 1 due north | 20×20 pads with a nest box facing the plaza; attribute `PlotIndex` |
+| 12 nest plots | ring of radius 150, every 30°; plot 1 due north | 20×20 pads with a nest box facing the plaza; attribute `PlotIndex`. Radius 150 keeps plot 1 clear of where a jump off the critter ledge lands |
 | Layer 1 climb | runs north from the plaza (x = 0, z −36 to −94), then east | 6 jumps, pillars from the ground |
 | Critter ledge | 16×12 at top 18, centered (23.5, −88) | 3 `CritterSpawn` markers, Species "Puff" |
 | Safe path home | ledge → x = 27 → plaza edge at (27, 0, −12) | Two 16.7° ramps with a flat rest landing at height 9 between them; 6 wide; 1-stud lips both sides; no gaps, no hazards |
@@ -53,10 +53,11 @@ All six are inside the Safe band as the brief tightened it: gaps 2–4, rises 4 
 All are invisible, with CanCollide, CanTouch and CanQuery off, attribute `Layer = 1`, in their own folders:
 
 - **RouteZone** (10, tag `RouteZone`, folder `RouteZones`): one per climb jump covering both pads and the gap between them, from 3 studs below the lower top to 14 above the higher one. One for the critter ledge. One per safe-path segment, following its slope, 8 wide (1 more than the lips each side), 2 studs longer, from 3 below to 10 above the walking surface.
-- **CatchCloud** (1, tag `CatchCloud`, folder `CatchClouds`): x −12 to 40, z −98 to −30, y −6 to 3.8. That's the ground under the climb, ledge and ramps. Its top sits above the root height of a character standing on the ground (~3.4), but below one standing on the start pad (~4.4).
+- **CatchCloud** (1, tag `CatchCloud`, folder `CatchClouds`): x −26 to 54, z −112 to −30, y −6 to 3.8. That's the ground under the climb, ledge and ramps, plus room for a running jump off the ledge. Its top sits above the root height of a character standing on the ground (~3.4), but below one standing on the start pad (~4.4).
 - **CritterSpawn** (3, tag `CritterSpawn`): balls on the critter ledge.
+- **SafeZone** (1, tag `SafeZone`, folder `Hub/SafeZones`): the hub ground, 340×340 centered on the plaza, y −6 to 14. It covers the plaza and the nest ring, so walking home on the ground never counts as off-route. The CatchCloud is checked first, so the ground right under layer 1 still drops a critter.
 
-The hub ground has no zone yet. The carry/drop task needs to decide how "home" is detected.
+Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 
 ## Verification
 
@@ -73,4 +74,4 @@ The hub ground has no zone yet. The carry/drop task needs to decide how "home" i
 ## Open points
 
 - The scripted climb (4.6 s, plus ~2.5 s to walk from the spawn) is shorter than the plan's ~10 s. A real first-timer will be slower, but layer 1 may want one or two more jumps after the first playtest.
-- One shared spawn for now. Per-player nest plots and spawning on your own plot come with the nest task.
+- Players now spawn on their own nest plot (PlotService). The template SpawnLocation is only a fallback.

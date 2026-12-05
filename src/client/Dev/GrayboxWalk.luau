@@ -165,6 +165,38 @@ local function walkTo(humanoid, root, point, surfaceAt, standHeight)
 	return reached and not fell
 end
 
+-- Safe-path surface height along x = 27, from the builder's points.
+local pathPoints = {
+	Vector3.new(27, 18, -82),
+	Vector3.new(27, 9, -52),
+	Vector3.new(27, 9, -42),
+	Vector3.new(27, 0, -12),
+}
+local function surfaceAt(position)
+	local z = position.Z
+	if z <= pathPoints[1].Z then
+		return pathPoints[1].Y
+	end
+	for index = 1, #pathPoints - 1 do
+		local a, b = pathPoints[index], pathPoints[index + 1]
+		if z <= b.Z then
+			local t = (z - a.Z) / (b.Z - a.Z)
+			return a.Y + (b.Y - a.Y) * t
+		end
+	end
+	return 0
+end
+
+-- Shared with other Studio tests (CarryTests).
+GrayboxWalk.CLIMB = CLIMB
+GrayboxWalk.step = step
+GrayboxWalk.waitUntil = waitUntil
+GrayboxWalk.isGrounded = isGrounded
+GrayboxWalk.topOf = topOf
+GrayboxWalk.jump = jump
+GrayboxWalk.walkTo = walkTo
+GrayboxWalk.surfaceAt = surfaceAt
+
 function GrayboxWalk.run(runs)
 	task.spawn(function()
 		player:SetAttribute("GrayboxWalkStatus", "running")
@@ -178,28 +210,6 @@ function GrayboxWalk.run(runs)
 		local humanoid = character:WaitForChild("Humanoid")
 		local root = character:WaitForChild("HumanoidRootPart")
 		local standHeight = humanoid.HipHeight + root.Size.Y / 2
-
-		-- Safe-path surface height along x = 27, from the builder's points.
-		local pathPoints = {
-			Vector3.new(27, 18, -82),
-			Vector3.new(27, 9, -52),
-			Vector3.new(27, 9, -42),
-			Vector3.new(27, 0, -12),
-		}
-		local function surfaceAt(position)
-			local z = position.Z
-			if z <= pathPoints[1].Z then
-				return pathPoints[1].Y
-			end
-			for index = 1, #pathPoints - 1 do
-				local a, b = pathPoints[index], pathPoints[index + 1]
-				if z <= b.Z then
-					local t = (z - a.Z) / (b.Z - a.Z)
-					return a.Y + (b.Y - a.Y) * t
-				end
-			end
-			return 0
-		end
 
 		JumpAssist.setEnabled(false)
 		local results = { runs = {} }

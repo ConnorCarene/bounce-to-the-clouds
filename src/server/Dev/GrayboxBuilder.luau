@@ -16,6 +16,7 @@
 	  RouteZone  - covers the climb, the safe path and the air gaps between them, with headroom
 	  CatchCloud - the ground region under layer 1: falling off the route ends up in here
 	  CritterSpawn - spawn markers on the critter ledge
+	  SafeZone   - the hub ground (plaza and nest ring), where the drop rule doesn't apply
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -31,6 +32,10 @@ local LAYER_BASE = Config.World.Layers[1].baseY
 -- Headroom for route zones: standing root height (~3.4) + jump apex (7.2) + 3 studs, rounded up.
 local ROUTE_HEADROOM = 14
 local ROUTE_FLOOR_MARGIN = 3
+
+-- Nest plots sit on a ring this far from the plaza center, clear of layer 1's catch cloud (which
+-- reaches z = -112).
+local NEST_RING_RADIUS = 150
 
 local COLORS = {
 	plaza = Color3.fromRGB(200, 200, 205),
@@ -168,11 +173,29 @@ local function buildHub(parent)
 		Parent = hub,
 	})
 
+	-- Hub SafeZone: the ground around the plaza and the nest ring, where the drop rule doesn't apply.
+	-- From 6 below the ground to 14 above it, so jumping on the hub stays inside.
+	local safeZones = folder("SafeZones", hub)
+	local safe = makePart({
+		Name = "SafeZone_Hub",
+		Size = Vector3.new(2 * NEST_RING_RADIUS + 40, 20, 2 * NEST_RING_RADIUS + 40),
+		Position = Vector3.new(0, LAYER_BASE + 4, 0),
+		Color = COLORS.zone,
+		Transparency = 1,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = safeZones,
+	})
+	CollectionService:AddTag(safe, "SafeZone")
+
 	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
 	local nests = folder("NestPlots", hub)
 	for index = 1, 12 do
 		local angle = math.rad((index - 1) * 30)
-		local position = Vector3.new(110 * math.sin(angle), LAYER_BASE, -110 * math.cos(angle))
+		local position =
+			Vector3.new(NEST_RING_RADIUS * math.sin(angle), LAYER_BASE, -NEST_RING_RADIUS * math.cos(angle))
 		local facing = CFrame.lookAt(position, Vector3.new(0, LAYER_BASE, 0))
 		local plot = makePart({
 			Name = string.format("Nest%02d", index),
@@ -320,10 +343,11 @@ local function buildHelpers(layer)
 		)
 	end
 
-	-- Catch cloud: the ground under layer 1 (climb, ledge, ramps). Its top is below the root height of
-	-- a character standing on the start pad (1 + ~3.4), but above one standing on the ground (~3.4).
-	local catchMin = Vector3.new(-12, LAYER_BASE - 6, -98)
-	local catchMax = Vector3.new(40, LAYER_BASE + 3.8, -30)
+	-- Catch cloud: the ground under layer 1 (climb, ledge, ramps) plus ~14 studs around it, since a
+	-- running jump off the ledge lands about 10 studs out. Its top is below the root height of a
+	-- character standing on the start pad (1 + ~3.4), but above one standing on the ground (~3.4).
+	local catchMin = Vector3.new(-26, LAYER_BASE - 6, -112)
+	local catchMax = Vector3.new(54, LAYER_BASE + 3.8, -30)
 	helperVolume(
 		"CatchCloud_Layer1",
 		CFrame.new((catchMin + catchMax) / 2),
