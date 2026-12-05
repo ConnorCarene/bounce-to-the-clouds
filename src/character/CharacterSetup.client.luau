@@ -1,0 +1,1 @@
+-- Runs each time the local character spawns (StarterCharacterScripts).

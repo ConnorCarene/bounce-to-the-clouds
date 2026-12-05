@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "Roblox_Studio": {
+      "command": "cmd.exe",
+      "args": ["/c", "%LOCALAPPDATA%\\Roblox\\mcp.bat"]
+    },
+    "blender": {
+      "command": "C:\\Users\\conno\\.local\\bin\\uvx.exe",
+      "args": ["--python", "3.12", "blender-mcp"],
+      "env": {
+        "UV_PYTHON_INSTALL_DIR": "C:\\Users\\conno\\.uv\\python",
+        "UV_TOOL_DIR": "C:\\Users\\conno\\.uv\\tools",
+        "UV_CACHE_DIR": "C:\\Users\\conno\\.uv\\cache"
+      }
+    }
+  }
+}
