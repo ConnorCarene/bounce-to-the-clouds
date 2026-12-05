@@ -2,6 +2,7 @@
 -- JumpTrials runs once the JumpLab course exists if Config.Dev.JumpLab is on (off by default), or
 -- whenever the LocalPlayer attribute "JumpLabRun" is set to true during a playtest.
 -- JumpAssistTests runs whenever the LocalPlayer attribute "JumpAssistTestRun" is set to true.
+-- GrayboxWalk runs whenever the LocalPlayer attribute "GrayboxWalkRun" is set to true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ if not RunService:IsStudio() then
 	return
 end
 
+local GrayboxWalk = require(script.Parent.GrayboxWalk)
 local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
 local player = Players.LocalPlayer
@@ -42,5 +44,9 @@ while true do
 		player:SetAttribute("JumpAssistTestRun", false)
 		local only = player:GetAttribute("JumpAssistBatches") -- e.g. "coyoteReach,double"
 		JumpAssistTests.runAll(if only then string.split(only, ",") else nil)
+	end
+	if player:GetAttribute("GrayboxWalkRun") then
+		player:SetAttribute("GrayboxWalkRun", false)
+		GrayboxWalk.run(3)
 	end
 end
