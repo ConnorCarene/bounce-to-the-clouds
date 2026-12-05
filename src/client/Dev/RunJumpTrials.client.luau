@@ -1,6 +1,7 @@
--- Starts the JumpTrials measurement run in Studio playtests. Never runs in a live game.
--- It runs once the JumpLab course exists if Config.Dev.JumpLab is on (off by default), or whenever
--- the LocalPlayer attribute "JumpLabRun" is set to true during a playtest.
+-- Starts the JumpLab measurement runs in Studio playtests. Never runs in a live game.
+-- JumpTrials runs once the JumpLab course exists if Config.Dev.JumpLab is on (off by default), or
+-- whenever the LocalPlayer attribute "JumpLabRun" is set to true during a playtest.
+-- JumpAssistTests runs whenever the LocalPlayer attribute "JumpAssistTestRun" is set to true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ if not RunService:IsStudio() then
 	return
 end
 
+local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
 local player = Players.LocalPlayer
 
@@ -35,5 +37,10 @@ while true do
 	if player:GetAttribute("JumpLabRun") then
 		player:SetAttribute("JumpLabRun", false)
 		run()
+	end
+	if player:GetAttribute("JumpAssistTestRun") then
+		player:SetAttribute("JumpAssistTestRun", false)
+		local only = player:GetAttribute("JumpAssistBatches") -- e.g. "coyoteReach,double"
+		JumpAssistTests.runAll(if only then string.split(only, ",") else nil)
 	end
 end

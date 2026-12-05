@@ -34,13 +34,13 @@ end
 
 -- The lanes to build: { kind, rise, gaps }.
 JumpLab.Spec = {
-	{ kind = "flat", rise = 0, gaps = range(6, 11, 0.5) },
+	{ kind = "flat", rise = 0, gaps = range(6, 14, 0.5) },
 	{ kind = "up", rise = 2, gaps = range(5, 10, 0.5) },
 	{ kind = "up", rise = 4, gaps = range(4, 9, 0.5) },
 	{ kind = "up", rise = 5, gaps = range(3, 9, 0.5) },
 	{ kind = "up", rise = 6, gaps = range(0, 8, 0.5) },
 	{ kind = "up", rise = 7, gaps = range(0, 6, 0.5) },
-	{ kind = "down", rise = -5, gaps = range(7, 13, 0.5) },
+	{ kind = "down", rise = -5, gaps = range(7, 15, 0.5) },
 	{ kind = "down", rise = -10, gaps = range(8, 15, 0.5) },
 	{ kind = "grace", rise = 0, gaps = { 0 } },
 }

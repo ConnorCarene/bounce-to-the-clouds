@@ -1,0 +1,408 @@
+{
+ "batches": {
+  "double": {
+   "valid": true,
+   "data": [
+    {
+     "jumpsPerTrial": [
+      1,
+      1,
+      1
+     ],
+     "case": "engine-grace press, then coyote press"
+    },
+    {
+     "jumpsPerTrial": [
+      1,
+      1,
+      1
+     ],
+     "case": "two coyote presses"
+    },
+    {
+     "jumpsPerTrial": [
+      1,
+      1,
+      1
+     ],
+     "case": "jump held for 0.3 s after floor loss"
+    },
+    {
+     "jumpsPerTrial": [
+      1,
+      1,
+      1
+     ],
+     "case": "press 50 ms after a normal jump"
+    }
+   ],
+   "fps": 60
+  },
+  "buffer": {
+   "valid": true,
+   "data": {
+    "rows": [
+     {
+      "assist": true,
+      "setupFailed": 0,
+      "fired": 3,
+      "lead": 0.05
+     },
+     {
+      "assist": false,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.05
+     },
+     {
+      "assist": true,
+      "setupFailed": 0,
+      "fired": 3,
+      "lead": 0.1
+     },
+     {
+      "assist": false,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.1
+     },
+     {
+      "assist": true,
+      "setupFailed": 0,
+      "fired": 3,
+      "lead": 0.14
+     },
+     {
+      "assist": false,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.14
+     },
+     {
+      "assist": true,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.2
+     },
+     {
+      "assist": false,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.2
+     },
+     {
+      "assist": true,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.3
+     },
+     {
+      "assist": false,
+      "setupFailed": 0,
+      "fired": 0,
+      "lead": 0.3
+     }
+    ],
+    "airTime": 0.5499921999871731
+   },
+   "fps": 60
+  },
+  "coyote": {
+   "valid": true,
+   "data": [
+    {
+     "setupFailed": 0,
+     "fired": 3,
+     "assist": true,
+     "delay": 0.03,
+     "actualMs": [
+      33,
+      33,
+      32
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.03,
+     "actualMs": [
+      34,
+      33,
+      34
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 3,
+     "assist": true,
+     "delay": 0.08,
+     "actualMs": [
+      83,
+      84,
+      84
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.08,
+     "actualMs": [
+      84,
+      83,
+      84
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 3,
+     "assist": true,
+     "delay": 0.1,
+     "actualMs": [
+      101,
+      100,
+      116
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.1,
+     "actualMs": [
+      100,
+      100,
+      100
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": true,
+     "delay": 0.12,
+     "actualMs": [
+      133,
+      134,
+      131
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.12,
+     "actualMs": [
+      132,
+      134,
+      133
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": true,
+     "delay": 0.14,
+     "actualMs": [
+      150,
+      148,
+      150
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.14,
+     "actualMs": [
+      150,
+      150,
+      149
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": true,
+     "delay": 0.2,
+     "actualMs": [
+      216,
+      217,
+      200
+     ]
+    },
+    {
+     "setupFailed": 0,
+     "fired": 0,
+     "assist": false,
+     "delay": 0.2,
+     "actualMs": [
+      200,
+      216,
+      200
+     ]
+    }
+   ],
+   "fps": 59.9
+  },
+  "coyoteReach": {
+   "valid": true,
+   "data": [
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 9.5,
+     "passed": 3
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 10,
+     "passed": 3
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 10.5,
+     "passed": 3
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 11,
+     "passed": 3
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 11.5,
+     "passed": 0
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 12,
+     "passed": 0
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 12.5,
+     "passed": 0
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 13,
+     "passed": 0
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 13.5,
+     "passed": 0
+    },
+    {
+     "rise": 0,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "flat",
+     "gap": 14,
+     "passed": 0
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 11,
+     "passed": 3
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 11.5,
+     "passed": 3
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 12,
+     "passed": 3
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 12.5,
+     "passed": 3
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 13,
+     "passed": 0
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 13.5,
+     "passed": 0
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 14,
+     "passed": 0
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 14.5,
+     "passed": 0
+    },
+    {
+     "rise": -5,
+     "setupFailed": 0,
+     "jumped": 3,
+     "kind": "down",
+     "gap": 15,
+     "passed": 0
+    }
+   ],
+   "fps": 59.9
+  }
+ },
+ "note": "coyote/buffer/double from the full run; coyoteReach from a second run on extended lanes. Config: CoyoteTime 0.12, JumpBuffer 0.15."
+}
