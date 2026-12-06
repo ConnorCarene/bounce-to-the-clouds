@@ -101,6 +101,23 @@ end
 -- Press a spawn marker's prompt until it takes (the character must already be beside it).
 local function pressPrompt(spawnMarker)
 	local prompt = spawnMarker:WaitForChild("ProximityPrompt", 5)
+	-- The critter hides in a cloud near the spawn point, among decoy clouds and the other spawns'
+	-- critters (HuntService), and only one "Poke" prompt shows at a time. Turn the others off on
+	-- this device while pressing, so this one is the one shown.
+	local others = {}
+	for _, other in Workspace:GetDescendants() do
+		if other:IsA("ProximityPrompt") and other ~= prompt and other.Enabled then
+			other.Enabled = false
+			table.insert(others, other)
+		end
+	end
+	local function restore()
+		for _, other in others do
+			if other.Parent then
+				other.Enabled = true
+			end
+		end
+	end
 	-- The client only triggers a prompt it is currently showing. Right after a teleport, or right
 	-- after the prompt is re-enabled, it may not be shown yet, so press it again until it takes.
 	for attempt = 1, 6 do
@@ -111,9 +128,11 @@ local function pressPrompt(spawnMarker)
 		if waitUntil(function()
 			return carrying() ~= nil
 		end, 0.5) then
+			restore()
 			return true
 		end
 	end
+	restore()
 	return false
 end
 
@@ -241,7 +260,15 @@ tests[2] = {
 		result.dropDelta = after.drops - before.drops
 		result.reason = after.reason
 		result.markerAvailable = spawnMarker:GetAttribute("Available")
-		result.markerVisible = spawnMarker.Transparency < 1
+		-- The critter is back at its ledge, hiding in its cloud (HuntService).
+		local hunt = Workspace:FindFirstChild("CritterHunt")
+		result.markerVisible = waitUntil(function()
+			return hunt ~= nil
+				and hunt:FindFirstChild(
+						string.format("L%d_%s_Critter", spawnMarker:GetAttribute("Layer") or 1, spawnMarker.Name)
+					)
+					~= nil
+		end, 2)
 		teleport(Vector3.new(0, 4, 0))
 		return result.dropDelta == 1
 			and result.reason == "catchcloud"

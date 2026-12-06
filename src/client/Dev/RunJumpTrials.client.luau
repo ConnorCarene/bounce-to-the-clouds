@@ -56,6 +56,14 @@ while true do
 		player:SetAttribute("GrayboxWalkRun", false)
 		GrayboxWalk.run(3)
 	end
+	-- The carry tests grab critters and move on at once, so they skip the catch reveal's pause.
+	if
+		player:GetAttribute("CarryTestRun")
+		or player:GetAttribute("SkySpringTestRun")
+		or player:GetAttribute("LayerTestRun")
+	then
+		player:SetAttribute("DevSkipReveal", true)
+	end
 	if player:GetAttribute("CarryTestRun") then
 		player:SetAttribute("CarryTestRun", false)
 		CarryTests.runAll()

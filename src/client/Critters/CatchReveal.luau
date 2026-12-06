@@ -14,6 +14,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -215,16 +216,26 @@ local function freeze(): () -> ()
 	end
 end
 
--- Hide (or show again) the server's carried critter on this screen while the reveal plays.
+-- Hide (or show again) the server's carried critter on this screen while the reveal plays. Set on
+-- this device only (it doesn't replicate). LocalTransparencyModifier can't be used: the camera
+-- resets it on every part in the character.
+local hiddenParts: { [BasePart]: number } = {}
 local function setCarriedHidden(hidden: boolean)
+	if not hidden then
+		for part, transparency in hiddenParts do
+			part.Transparency = transparency
+		end
+		table.clear(hiddenParts)
+	end
 	local character = player.Character
 	local carried = character and character:FindFirstChild("CarriedCritter")
 	if not carried then
 		return
 	end
 	for _, d in carried:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = if hidden then 1 else 0
+		if d:IsA("BasePart") and hidden then
+			hiddenParts[d] = d.Transparency
+			d.Transparency = 1
 		elseif d:IsA("BillboardGui") or d:IsA("Sparkles") then
 			d.Enabled = not hidden
 		end
@@ -251,8 +262,11 @@ local function playReveal(info)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local ground = groundUnder(info.position)
 	local place = CFrame.new(ground)
-	if root then
-		local to = (root.Position - ground) * Vector3.new(1, 0, 1)
+	-- face the camera, so the face is seen whichever side of the cloud the player stands
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position elseif root then root.Position else nil
+	if eye then
+		local to = (eye - ground) * Vector3.new(1, 0, 1)
 		if to.Magnitude > 0.1 then
 			place = CFrame.lookAt(ground, ground + to)
 		end
@@ -415,6 +429,10 @@ function CatchReveal.start()
 	poofRemote.OnClientEvent:Connect(poof)
 	revealRemote.OnClientEvent:Connect(function(info)
 		if info.catcher == player then
+			-- Studio test runs (RunJumpTrials) skip the reveal, which pauses the controls.
+			if RunService:IsStudio() and player:GetAttribute("DevSkipReveal") then
+				return
+			end
 			task.spawn(playReveal, info)
 		elseif info.rare then
 			showOthersCatch(info)

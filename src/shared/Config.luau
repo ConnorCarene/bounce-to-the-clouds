@@ -103,7 +103,7 @@ Config.Carry = {
 -- The critter hunt (src/server/Services/HuntService, src/shared/CritterRoll): critters hide at
 -- their spawns disguised as clouds among decoy clouds, and burst to reveal their size and mutation
 -- when poked. In Studio, set the Workspace attribute HuntForce (e.g. "Giant Rainbow",
--- "Big surprise", "Tiny none") to force the next rolls while testing.
+-- "Big surprise", "Tiny none") to re-roll every critter that's out with those values.
 Config.Hunt = {
 	-- Size roll, Tiny .. Giant, as weights (design-plan.md: 50/30/14/5/1).
 	SizeWeights = { 50, 30, 14, 5, 1 },
@@ -136,8 +136,9 @@ Config.Hunt = {
 	DecoyRadius = 7,
 	-- The real critter stays this close to its spawn point, studs (inside the grab range).
 	CritterRadius = 4.5,
-	-- Clouds never sit closer together than this, studs.
-	MinSpacing = 2.6,
+	-- Gap kept between any two clouds' edges, studs. Spawns sharing a ledge share its room, so a
+	-- crowded ledge gets fewer decoys.
+	MinSpacing = 1,
 	-- Chance a cloud is a floating wisp rather than a lump on the ground.
 	WispChance = 0.35,
 	-- Which tells the real critter can show (one per spawn): a twitching nub on top, little feet

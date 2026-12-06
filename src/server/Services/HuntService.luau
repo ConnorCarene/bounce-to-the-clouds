@@ -38,6 +38,7 @@ local HuntService = {}
 local CLOUD_COLOR = Color3.fromHex("F4F7FC")
 local FEET_COLOR = Color3.fromHex("7E9DDA")
 local WISP_HEIGHT = 2.6 -- studs above the ground at scale 1
+local FOOTPRINT = 1.5 -- a cloud's radius on the ground at scale 1, studs
 
 -- Ball layouts, { offset from the cloud's ground point (or wisp centre), diameter } at scale 1.
 -- The first ball is "Main".
@@ -182,20 +183,36 @@ local function groundAt(point: Vector3, nearY: number): number?
 	return nil
 end
 
--- A random spot on the floor within `radius` of `center`, clear of `taken`.
-local function pickSpot(center: Vector3, groundY: number, radius: number, taken: { Vector3 }): Vector3?
-	for _ = 1, 20 do
+-- A random spot on the floor within `radius` of `center` for a cloud of `scale`: the floor must
+-- reach out under the cloud's whole footprint, and it must stay clear of every other cloud
+-- (spawns that share a ledge share its room).
+local function pickSpot(center: Vector3, groundY: number, radius: number, scale: number): Vector3?
+	local footprint = FOOTPRINT * scale
+	for _ = 1, 30 do
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local dist = math.sqrt(rng:NextNumber()) * radius
 		local p = center + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
 		local y = groundAt(p, groundY)
-		if y then
-			local spot = Vector3.new(p.X, y, p.Z)
+		local onFloor = y ~= nil
+		for i = 0, 3 do
+			if not onFloor then
+				break
+			end
+			local a = i * math.pi / 2 + math.pi / 4
+			local edge = p + Vector3.new(math.cos(a), 0, math.sin(a)) * footprint * 0.85
+			onFloor = groundAt(edge, groundY) ~= nil
+		end
+		if onFloor then
+			local spot = Vector3.new(p.X, y :: number, p.Z)
 			local clear = true
-			for _, other in taken do
-				if ((other - spot) * Vector3.new(1, 0, 1)).Magnitude < Config.Hunt.MinSpacing then
-					clear = false
-					break
+			for _, other in folder:GetChildren() do
+				if other:IsA("Model") then
+					local gap = ((other:GetPivot().Position - spot) * Vector3.new(1, 0, 1)).Magnitude
+					local otherFootprint = FOOTPRINT * (other:GetAttribute("CloudScale") or 1)
+					if gap < footprint + otherFootprint + Config.Hunt.MinSpacing then
+						clear = false
+						break
+					end
 				end
 			end
 			if clear then
@@ -274,17 +291,6 @@ local function homeOf(spawn: BasePart): (Vector3, number)
 	return home, groundY
 end
 
-local function cloudPositions(d: Dressing): { Vector3 }
-	local list = {}
-	for _, model in if d.cloud then { d.cloud, table.unpack(d.decoys) } else d.decoys do
-		if model.Parent then
-			local pivot = model:GetPivot().Position
-			table.insert(list, pivot)
-		end
-	end
-	return list
-end
-
 local function puffAway(model: Model)
 	if model.Parent then
 		poofRemote:FireAllClients(model:GetPivot().Position, model:GetAttribute("CloudScale") or 1)
@@ -311,6 +317,7 @@ local function pokeDecoy(player: Player, spawn: BasePart, d: Dressing, decoy: Mo
 	end
 	puffAway(decoy)
 	toastRemote:FireClient(player, "Just a cloud...")
+	print(string.format("[Hunt] %s poked a decoy (%s)", player.Name, decoy.Name))
 	task.delay(Config.Hunt.DecoyReformSeconds, function()
 		if dressed[spawn] == d then
 			addDecoy(spawn, d)
@@ -320,12 +327,13 @@ end
 
 addDecoy = function(spawn: BasePart, d: Dressing)
 	local home, groundY = homeOf(spawn)
-	local spot = pickSpot(home, groundY, Config.Hunt.DecoyRadius, cloudPositions(d))
+	local scale = cloudScale(randomBucket())
+	local spot = pickSpot(home, groundY, Config.Hunt.DecoyRadius, scale)
 	if not spot then
 		return
 	end
-	local decoy = buildCloud(randomKind(), cloudScale(randomBucket()), spot, nil, false)
-	decoy.Name = spawn.Name .. "_Decoy"
+	local decoy = buildCloud(randomKind(), scale, spot, nil, false)
+	decoy.Name = HuntService.cloudName(spawn, "Decoy")
 	local main = decoy.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Poke"
@@ -341,6 +349,11 @@ addDecoy = function(spawn: BasePart, d: Dressing)
 	table.insert(d.decoys, decoy)
 end
 
+-- Cloud names in Workspace.CritterHunt: "L1_CritterSpawn2_Critter", "L1_CritterSpawn2_Decoy".
+function HuntService.cloudName(spawn: BasePart, role: string): string
+	return string.format("L%d_%s_%s", spawn:GetAttribute("Layer") or 1, spawn.Name, role)
+end
+
 -- Puts the spawn's critter (rolling it if it's new) and its decoys out.
 function HuntService.dress(spawn: BasePart)
 	HuntService.clear(spawn, false)
@@ -349,12 +362,13 @@ function HuntService.dress(spawn: BasePart)
 	local home, groundY = homeOf(spawn)
 	local d: Dressing = { cloud = nil, decoys = {} }
 
-	local spot = pickSpot(home, groundY, Config.Hunt.CritterRadius, {}) or Vector3.new(home.X, groundY, home.Z)
+	local scale = cloudScale(roll.bucket)
+	local spot = pickSpot(home, groundY, Config.Hunt.CritterRadius, scale) or Vector3.new(home.X, groundY, home.Z)
 	local tells = Config.Hunt.Tells
 	local tell = tells[rng:NextInteger(1, #tells)]
 	local shimmer = Config.Hunt.MutationShimmer and roll.mutation ~= nil
-	local cloud = buildCloud(randomKind(), cloudScale(roll.bucket), spot, tell, shimmer)
-	cloud.Name = spawn.Name .. "_Critter"
+	local cloud = buildCloud(randomKind(), scale, spot, tell, shimmer)
+	cloud.Name = HuntService.cloudName(spawn, "Critter")
 	cloud.Parent = folder
 	d.cloud = cloud
 	-- the marker (and its prompt) sits in the critter's cloud
@@ -512,6 +526,20 @@ function HuntService.start(remotes: Folder, toast: RemoteEvent)
 	Players.PlayerRemoving:Connect(function(player)
 		lastWrongPoke[player] = nil
 	end)
+
+	-- Studio: changing HuntForce re-rolls every critter that's out, so a forced roll applies at once.
+	if RunService:IsStudio() then
+		workspace:GetAttributeChangedSignal("HuntForce"):Connect(function()
+			local spawns = {}
+			for spawn in dressed do
+				table.insert(spawns, spawn)
+			end
+			for _, spawn in spawns do
+				HuntService.forget(spawn)
+				HuntService.dress(spawn)
+			end
+		end)
+	end
 end
 
 return HuntService
