@@ -11,8 +11,10 @@
 	- Drop rule: checked at Config.Carry.CheckRate per second from the HumanoidRootPart position
 	  against the tagged zones (see Zones). No Touched events, which miss fast falls. The critter drops
 	  if the player is
-	    (a) inside a CatchCloud                                   -> reason "catchcloud"
-	    (b) outside every RouteZone and the hub SafeZone for
+	    (a) inside a CatchCloud, having fallen into it from above
+	        (the last floor they stood on was above the ground
+	        under it; see Config.Carry.CatchGroundClearance)       -> reason "catchcloud"
+	    (b) outside every RouteZone and SafeZone for
 	        Config.Carry.OffRouteGrace seconds or more            -> reason "offroute"
 	    (c) more than Config.Carry.FallBelowFloor below the layer -> reason "fell"
 	  Dying ("died") and leaving ("left") drop it too. A drop-immunity window (setDropImmune) skips
@@ -38,6 +40,8 @@ type CarryState = {
 	spawn: BasePart,
 	species: string,
 	visual: BasePart,
+	-- Height of the last floor the player stood on (raycast), nil until known.
+	lastFloorY: number?,
 }
 
 local carrying: { [Player]: CarryState } = {}
@@ -60,6 +64,37 @@ end
 local function layerBaseY(part: Instance): number
 	local layer = Config.World.Layers[part:GetAttribute("Layer") or 1]
 	return layer and layer.baseY or 0
+end
+
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Exclude
+floorParams.RespectCanCollide = true
+
+-- The top of the floor right under the player, or nil if they're in the air.
+local function floorBelow(player: Player, root: BasePart): number?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	floorParams.FilterDescendantsInstances = { character }
+	local reach = humanoid.HipHeight + root.Size.Y / 2 + Config.Carry.FloorProbe
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), floorParams)
+	return hit and hit.Position.Y
+end
+
+-- Inside a SafeZone that counts for this player. A zone with MaxFloorY (the hub ground) only counts
+-- if the last floor they stood on was no higher than that.
+local function inSafeZone(position: Vector3, lastFloorY: number?): boolean
+	for _, zone in CollectionService:GetTagged("SafeZone") do
+		if zone:IsA("BasePart") and Zones.containsPoint(zone, position) then
+			local maxFloor = zone:GetAttribute("MaxFloorY")
+			if maxFloor == nil or (lastFloorY ~= nil and lastFloorY <= maxFloor) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function setSpawnAvailable(spawn: BasePart, available: boolean)
@@ -169,6 +204,7 @@ local function grab(player: Player, spawn: BasePart)
 		spawn = spawn,
 		species = species,
 		visual = makeCarriedVisual(player, species, root),
+		lastFloorY = floorBelow(player, root),
 	}
 	offRouteSince[player] = nil
 	player:SetAttribute("Carrying", species)
@@ -199,14 +235,29 @@ local function checkPlayer(player: Player, state: CarryState, now: number)
 		return
 	end
 
+	-- The floor the player stood on before this check is what tells a fall into a catch cloud from
+	-- a walk across the ground under it: the landing sample itself already stands on the ground.
+	-- Tracked during drop immunity too, so a ride down doesn't leave a stale floor from the layer.
+	local previousFloorY = state.lastFloorY
+	local floorY = floorBelow(player, root)
+	if floorY then
+		state.lastFloorY = floorY
+	end
+
 	if immuneUntil[player] and now < immuneUntil[player] then
 		return
 	end
+	local catch = Zones.taggedAt("CatchCloud", position)
+	local fellIntoCatch = catch ~= nil
+		and (
+			previousFloorY == nil
+			or previousFloorY > catch.Position.Y + catch.Size.Y / 2 - Config.Carry.CatchGroundClearance
+		)
 
 	-- The hub ground (and landing areas) is checked before "fell", so a critter from a higher layer
 	-- that rode the Home Cloud down to the plaza isn't treated as having fallen off its layer.
-	local onSafeGround = Zones.inTagged("SafeZone", position)
-	if Zones.inTagged("CatchCloud", position) then
+	local onSafeGround = inSafeZone(position, state.lastFloorY)
+	if fellIntoCatch then
 		CarryService.dropCritter(player, "catchcloud")
 	elseif not onSafeGround and position.Y < layerBaseY(state.spawn) - Config.Carry.FallBelowFloor then
 		CarryService.dropCritter(player, "fell")

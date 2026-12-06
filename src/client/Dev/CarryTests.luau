@@ -16,6 +16,8 @@
 	4 standstill:   stand on the ledge for 3 s while carrying -> no drop
 	5 offroute:     teleport to a spot outside every zone -> dropped after ~0.4 s, reason "offroute"
 	6 otherplot:    walk onto another player's plot while carrying -> nothing happens
+	7 groundWalk:   from the plaza to your nest on the ground through layer 1's catch-cloud area,
+	                jumping on the ground there twice -> delivered, no drop
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -140,19 +142,15 @@ local function counts()
 	}
 end
 
--- Ground waypoints from the plaza to the plot, going around the catch clouds under layer 1
--- (x -58..44, z -122..-46): east of them, and for plots north-west, round their north side.
+-- Ground waypoints from the plaza to the plot. Walking on the ground under layer 1 is safe while
+-- carrying (the catch clouds only catch falls), so northern plots are reached almost straight:
+-- up x = -8, just west of the climb's pillars, then across to the plot north of the course.
 local function waypointsToPlot(plot)
 	local target = Vector3.new(plot.Position.X, 0, plot.Position.Z)
 	local points = {}
 	if target.Z < -25 then
-		table.insert(points, Vector3.new(60, 0, -12))
-		if target.X < 50 then
-			table.insert(points, Vector3.new(60, 0, -135))
-			table.insert(points, Vector3.new(target.X, 0, -135))
-		else
-			table.insert(points, Vector3.new(60, 0, target.Z))
-		end
+		table.insert(points, Vector3.new(-8, 0, -30))
+		table.insert(points, Vector3.new(-8, 0, -125))
 	end
 	table.insert(points, target)
 	return points
@@ -345,6 +343,59 @@ tests[6] = {
 		result.dropDelta = after.drops - before.drops
 		result.stillCarrying = carrying() ~= nil
 		return result.deliveredDelta == 0 and result.dropDelta == 0 and result.stillCarrying
+	end,
+}
+
+tests[7] = {
+	name = "groundWalk",
+	-- From the plaza to your nest on the ground while carrying, through layer 1's catch-cloud area,
+	-- jumping twice on the ground under the course: no drop.
+	timeout = 45,
+	run = function(result)
+		local before = counts()
+		result.grabbed = grab(1)
+		if not result.grabbed then
+			return false
+		end
+		local humanoid, root = character()
+		teleport(Vector3.new(0, 4, 14))
+		local plot = plotByIndex(player:GetAttribute("PlotIndex"))
+		result.plotIndex = player:GetAttribute("PlotIndex")
+		local inCatchSamples, jumps = 0, 0
+		local catchClouds = Layouts.Layer1.catchClouds
+		local watcher = RunService.PreSimulation:Connect(function()
+			local p = root.Position
+			for _, cloud in catchClouds do
+				if p.X >= cloud.min.X and p.X <= cloud.max.X and p.Z >= cloud.min.Z and p.Z <= cloud.max.Z then
+					inCatchSamples += 1
+					-- Two jumps on the ground under the course.
+					if (jumps == 0 and p.Z < -60) or (jumps == 1 and p.Z < -100) then
+						if GrayboxWalk.isGrounded(humanoid) then
+							humanoid:ChangeState(State.Jumping)
+							jumps += 1
+						end
+					end
+					break
+				end
+			end
+		end)
+		local start = os.clock()
+		result.walked = walkGround(waypointsToPlot(plot))
+		waitUntil(function()
+			return carrying() == nil
+		end, 2)
+		result.seconds = math.floor((os.clock() - start) * 100) / 100
+		watcher:Disconnect()
+		result.framesOverCatchCloud = inCatchSamples
+		result.groundJumps = jumps
+		local after = counts()
+		result.deliveredDelta = after.delivered - before.delivered
+		result.dropDelta = after.drops - before.drops
+		return result.walked
+			and inCatchSamples > 0
+			and jumps == 2
+			and result.deliveredDelta == 1
+			and result.dropDelta == 0
 	end,
 }
 

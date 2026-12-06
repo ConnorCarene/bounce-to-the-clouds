@@ -415,10 +415,12 @@ local function buildHub(parent)
 	})
 
 	-- Hub SafeZone: the ground around the plaza and the nest ring, where the drop rule doesn't apply.
-	-- From 6 below the ground to 14 above it, so jumping on the hub stays inside.
+	-- From 6 below the ground to 14 above it, so jumping on the hub stays inside. It only counts for
+	-- players standing on (or jumping from) the ground: MaxFloorY leaves out layer 1's pads and paths
+	-- above it, which have their own route zones.
 	local safeZones = folder("SafeZones", hub)
 	local half = NEST_RING_RADIUS + 20
-	boxVolume(
+	local hubZone = boxVolume(
 		"SafeZone_Hub",
 		Vector3.new(-half, HUB_BASE - 6, -half),
 		Vector3.new(half, HUB_BASE + 14, half),
@@ -426,6 +428,7 @@ local function buildHub(parent)
 		safeZones,
 		1
 	)
+	hubZone:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
 
 	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
 	local nests = folder("NestPlots", hub)

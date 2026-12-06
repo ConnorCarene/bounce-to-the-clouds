@@ -77,7 +77,7 @@ All inside the Safe band as tightened for layers 1–2 (gaps 2–5, rises ≤ 4,
 | 9 | Layer 2, carrying: **fast drop** → deck → Home Cloud → plaza | **Pass**: 5/5 jumps, 4.4 s to the cloud, 4.1 s ride, still carrying, no drop |
 | 10 | Layer 2, carrying: jump off the ledge | **Pass**: dropped (`catchcloud`), critter back on its marker; the return cloud picked you up 1.5 s after the jump and set you down on the landing ledge 3.6 s later, 0.01 studs from its middle |
 | 11 | Skill ledge (7.5 flat), 3 tries; grab its critter | **Pass**: 3/3 made, Flitwing grabbed. The bot takes off within 0.1 stud of the edge every time, so this says the jump is possible, not how hard it is for people |
-| 12 | **Full loop** | **Pass**, 38.5 s in all (below) |
+| 12 | **Full loop** | **Pass**, 32.4 s in all (below) |
 
 **Safe vs fast, carrying (bot):** layer 1 **13.2 s vs 4.5 s (2.96×)**, layer 2 **13.3 s vs 4.4 s (3.0×)**. The first build was 14.8 vs 4.5 and 14.4 vs 4.4 (3.3×); I trimmed both safe paths. A person loses more time than the bot on jumps, so for players the ratio should come out a bit lower, inside the 2.5–3× target.
 
@@ -91,17 +91,17 @@ All inside the Safe band as tightened for layers 1–2 (gaps 2–5, rises ≤ 4,
 | Walk to a Flitwing and grab it | 0.4 |
 | Fast drop to the Home deck | 4.0 |
 | Onto the Home Cloud, ride to the plaza | 5.1 |
-| Walk to nest 1 and deliver | 16.3 |
-| **Total** | **38.5** |
+| Walk to nest 1 and deliver | 10.3 |
+| **Total** | **32.4** |
 
 Delivered +1, no drops.
 
-**Regression, rerun on this layout:** GrayboxWalk 3/3 (layer 1 climb 4.6 s, safe walk home 13.2 s, [data](data/graybox-walk-2026-12-05-switchback.json)). CarryTests 6/6 ([data](data/carry-tests-2026-12-05-layer2.json)). SkySpringTests 12/12 ([data](data/sky-spring-tests-2026-12-05-layer2.json)).
+**Regression, rerun on this layout:** GrayboxWalk 3/3 (layer 1 climb 4.6 s, safe walk home 13.2 s, [data](data/graybox-walk-2026-12-05-switchback.json)). CarryTests 7/7, including the new ground walk ([data](data/carry-tests-2026-12-05-layer2.json)). SkySpringTests 12/12 ([data](data/sky-spring-tests-2026-12-05-layer2.json)).
 
 ## Open points
 
 - **The climb is short for a bot: 8.3 s.** The target is ~15 s for a player. On layer 1 the bot takes 4.6 s for a climb planned at ~10 s, so by the same ratio this lands near 15–18 s for a person. Check it in the first real playtest.
-- **The walk to nest 1 is the longest leg (16 s).** Plot 1 sits due north, behind layer 1, and a carrying player has to go round layer 1's catch cloud on the ground or lose the critter. See the open point in [graybox-layer1.md](graybox-layer1.md). It needs a decision.
+- **Fixed after the first run:** the walk to nest 1 used to be 16.3 s, because a carrying player had to go round layer 1's catch cloud on the ground. Catch clouds now only catch falls, so it's an almost straight 10.3 s walk. See [graybox-layer1.md](graybox-layer1.md). The first full-loop run after that fix failed: the floor tracker wasn't updated during the Home Cloud ride's drop immunity, so it still remembered the deck and counted the walk as a fall. It now tracks the floor during immunity too, and all suites pass.
 - **Known shortcuts:**
   - From the truss top, a diagonal jump straight to K2 (+6) may be possible for a strong jumper. It skips K1 only.
   - The switchback legs are 11 studs apart (5 between their lips), so a player can hop a lip and drop onto the next leg down. It's risky, since a miss falls into the catch cloud.

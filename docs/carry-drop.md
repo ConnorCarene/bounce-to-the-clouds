@@ -10,8 +10,8 @@
 - **Drop rule** (ON at launch). Checked on the server `CheckRate` (8) times a second from the HumanoidRootPart position. Point-in-box math against the tagged volumes, no Touched events. In order:
   1. on your own plot → deliver
   2. inside a `DropImmune` window → skip (`CarryService.setDropImmune(player, seconds?)`, default 1.5 s, for launches and teleports)
-  3. inside a `CatchCloud` → drop, reason `catchcloud`
-  4. inside a `SafeZone` (the hub ground, the layer-2 landing area) → fine, the off-route timer resets. This comes before step 5 so a critter from a higher layer that rides the Home Cloud down isn't counted as fallen
+  3. inside a `CatchCloud`, having **fallen** into it → drop, reason `catchcloud`. "Fallen" means the last floor the player stood on was higher than the volume's top minus `CatchGroundClearance` (2.3). The server finds the floor with a raycast under the root at every check, during drop immunity too. So walking or jumping on the ground under layer 1 is safe (2026-12-05 fix)
+  4. inside a `SafeZone` (the hub ground, layer 2's landing ledge and Home deck) → fine. The hub zone has `MaxFloorY = 4.5`: it only counts while the last floor was the ground, so layer 1's raised pads rely on their route zones, the off-route timer resets. This comes before step 5 so a critter from a higher layer that rides the Home Cloud down isn't counted as fallen
   5. more than `FallBelowFloor` (10) below the layer's base → `fell`
   6. inside a `RouteZone` → fine, the off-route timer resets
   7. otherwise the off-route timer runs; at `OffRouteGrace` (0.4 s) → `offroute`. Exception: while falling straight down into a catch cloud, it waits up to twice the grace, so the drop is named `catchcloud`.
@@ -36,7 +36,7 @@ All at ~60 FPS. It took 3 runs. Run 1 failed tests 1 and 5 at the grab: the clie
 
 ## Caveats and open points
 
-- **The ground right under layer 1 is a catch cloud.** Walking there while carrying drops the critter (it's checked before the SafeZone). Players coming home use the safe path, which ends at the plaza edge (27, 0, −12), outside the cloud. If playtests show people walking under the climb, add a lip or shrink the cloud.
+- **The ground under layer 1 is safe to walk on while carrying** (fixed 2026-12-05). Only a fall into the catch cloud drops the critter. CarryTests 7 `groundWalk` checks it: from the plaza straight to nest 1, jumping twice under the course, 10.3 s, delivered, no drop.
 - Respawn time (0.5 s) is set but not tested. The `died` drop is wired but not tested.
 - `setDropImmune` exists but nothing calls it yet (the springboards come later).
 - The Studio tests press prompts with `InputHoldBegin/End` and drive the character with `MoveTo` / `ChangeState`. Real players use the E key and the controls.

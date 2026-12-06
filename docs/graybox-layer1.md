@@ -75,10 +75,11 @@ All are invisible, with CanCollide, CanTouch and CanQuery off, attribute `Layer 
 - **CatchCloud** (2, tag `CatchCloud`, folder `CatchClouds`), both y −6 to 3.8:
   - `CatchCloud_Layer1`: x −40 to 44, z −122 to −46. The ground under the climb, ledge, bridge, the first switchbacks and the fast drop, plus ~12 studs around them. It stops at z −46, so the fast drop's exit pad steps out onto plain hub ground.
   - `CatchCloud_West`: x −58 to −48, z −122 to −46, west of the last leg.
-  - They leave out a strip (x −48 to −40) under the safe path's last leg. That leg ramps from 3 studs high down to the ground, and a catch cloud under it (top 3.8) would catch players walking on it.
+  - They leave out a strip (x −48 to −40) under the safe path's last leg, which ramps from 3 studs high down to the ground.
+  - They only catch falls (see Open points): walking on the ground through them is safe.
 - **RouteZone** for the routes: one per safe-path segment, one per fast-drop jump, plus the lanes.
 - **CritterSpawn** (3, tag `CritterSpawn`): balls on the critter ledge.
-- **SafeZone** (1, tag `SafeZone`, folder `Hub/SafeZones`): the hub ground, 340×340 centered on the plaza, y −6 to 14. It covers the plaza and the nest ring, so walking home on the ground never counts as off-route. The CatchCloud is checked first, so the ground right under layer 1 still drops a critter.
+- **SafeZone** (1, tag `SafeZone`, folder `Hub/SafeZones`): the hub ground, 340×340 centered on the plaza, y −6 to 14, attribute `MaxFloorY = 4.5`. It counts only for players whose last floor was the ground (not layer 1's raised pads), so walking home on the ground, under layer 1 included, never counts as off-route.
 
 Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 
@@ -98,5 +99,5 @@ Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 
 - The scripted climb (4.6 s, plus ~2.5 s to walk from the spawn) is shorter than the plan's ~10 s. A real first-timer will be slower, but layer 1 may want one or two more jumps after the first playtest.
 - Players now spawn on their own nest plot (PlotService). The template SpawnLocation is only a fallback.
-- **Nests behind layer 1:** plot 1 is due north at (0, −150), behind the course. Walking there in a straight line from the plaza crosses the catch cloud on the ground, which drops a carried critter. The test bots go round it (~16 s from the plaza). Players won't know to. Fix options: move the nest ring's northern plots, shrink the catch cloud to the course's real fall zone, or only count the catch cloud for players who came from above (falling). Decide before playtests.
+- **Fixed: walking on the ground under layer 1 no longer drops a carried critter.** A CatchCloud now only catches a player who fell into it: the last floor they stood on (a server raycast under the root, tracked at every check, during rides too) must be higher than the volume's top minus `Config.Carry.CatchGroundClearance` (2.3). The ground under layer 1 is lower, so walking or jumping there is safe. Falls off the pads, the safe path and the fast drop still drop the critter. The hub SafeZone also only counts while your last floor was the ground (attribute `MaxFloorY` = 4.5), so layer 1's raised pads rely on their own route zones. The walk from the plaza to nest 1 (due north, behind the course) is now almost straight: 10.3 s, down from 16.3 s for the detour (CarryTests 7 `groundWalk`, which also jumps twice on the ground under the course).
 - The builder also makes layer 2 (`Workspace.Graybox.Layer2_KiteCliffs`), described in [layer2-kite-cliffs.md](layer2-kite-cliffs.md).

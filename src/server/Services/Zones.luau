@@ -4,7 +4,9 @@
 	Tags (set by the map; see docs/graybox-layer1.md):
 	  RouteZone  - the climb, the safe path and the air gaps between them
 	  CatchCloud - where falls off a layer end up
-	  SafeZone   - the hub ground, where the drop rule doesn't apply
+	  SafeZone   - the hub ground, where the drop rule doesn't apply. A zone with the attribute
+	               MaxFloorY only counts for players whose last floor was at or below that height
+	               (the hub ground, not the layer-1 pads above it)
 
 	Why math instead of Workspace:GetPartBoundsInBox: the helper volumes have CanQuery off so they
 	never block raycasts (camera, clicks, ProximityPrompt line of sight), and spatial queries skip
@@ -31,6 +33,16 @@ function Zones.inTagged(tag: string, point: Vector3): boolean
 		end
 	end
 	return false
+end
+
+-- The first part with `tag` that contains `point`, or nil.
+function Zones.taggedAt(tag: string, point: Vector3): BasePart?
+	for _, instance in CollectionService:GetTagged(tag) do
+		if instance:IsA("BasePart") and Zones.containsPoint(instance, point) then
+			return instance
+		end
+	end
+	return nil
 end
 
 -- True if `point` is directly above any part with `tag`: inside its footprint (local X/Z) and

@@ -92,6 +92,12 @@ Config.Carry = {
 	RespawnAfterDeliverSeconds = 2,
 	-- How high above a nest plot still counts as being on it, studs.
 	PlotHeight = 12,
+	-- A CatchCloud only catches players who fell into it from above: the last floor they stood on
+	-- must be higher than (the volume's top - CatchGroundClearance). Floors lower than that are the
+	-- ground under the cloud, so walking (or jumping) on the ground through it is safe.
+	CatchGroundClearance = 2.3,
+	-- The raycast that finds the floor under a player reaches this far below their feet, studs.
+	FloorProbe = 1.5,
 }
 
 -- Player settings applied by the server.
