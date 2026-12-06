@@ -4,7 +4,8 @@
 	Tags (set by the map; see docs/graybox-layer1.md):
 	  RouteZone  - the climb, the safe path and the air gaps between them
 	  CatchCloud - where falls off a layer end up
-	  SafeZone   - the hub ground, where the drop rule doesn't apply. A zone with the attribute
+	  SafeZone   - the hub ground and the sky layers' landing ledges and Home decks, where the drop
+	               rule doesn't apply and the Plot button works. A zone with the attribute
 	               MaxFloorY only counts for players whose last floor was at or below that height
 	               (the hub ground, not the layer-1 pads above it)
 
@@ -15,8 +16,15 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local Zones = {}
+
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Exclude
+floorParams.RespectCanCollide = true
 
 -- True if `point` is inside the box `part` (any rotation). `margin` grows the box on every side.
 function Zones.containsPoint(part: BasePart, point: Vector3, margin: number?): boolean
@@ -58,6 +66,33 @@ function Zones.aboveTagged(tag: string, point: Vector3): boolean
 		end
 	end
 	return false
+end
+
+-- Inside a SafeZone that counts for a player whose last floor was at `lastFloorY`. A zone with
+-- MaxFloorY (the hub ground) only counts if that floor was no higher than it, so standing on (or
+-- jumping off) layer 1's raised pads above the hub ground doesn't count.
+function Zones.inSafeZone(position: Vector3, lastFloorY: number?): boolean
+	for _, zone in CollectionService:GetTagged("SafeZone") do
+		if zone:IsA("BasePart") and Zones.containsPoint(zone, position) then
+			local maxFloor = zone:GetAttribute("MaxFloorY")
+			if maxFloor == nil or (lastFloorY ~= nil and lastFloorY <= maxFloor) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- The top of the floor right under a character, or nil if it's in the air.
+function Zones.floorBelow(character: Model, root: BasePart): number?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	floorParams.FilterDescendantsInstances = { character }
+	local reach = humanoid.HipHeight + root.Size.Y / 2 + Config.Carry.FloorProbe
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), floorParams)
+	return hit and hit.Position.Y
 end
 
 return Zones

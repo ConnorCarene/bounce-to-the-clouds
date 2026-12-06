@@ -74,36 +74,13 @@ local function layerBaseY(part: Instance): number
 	return layer and layer.baseY or 0
 end
 
-local floorParams = RaycastParams.new()
-floorParams.FilterType = Enum.RaycastFilterType.Exclude
-floorParams.RespectCanCollide = true
-
 -- The top of the floor right under the player, or nil if they're in the air.
 local function floorBelow(player: Player, root: BasePart): number?
 	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return nil
-	end
-	floorParams.FilterDescendantsInstances = { character }
-	local reach = humanoid.HipHeight + root.Size.Y / 2 + Config.Carry.FloorProbe
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), floorParams)
-	return hit and hit.Position.Y
+	return character and Zones.floorBelow(character, root)
 end
 
--- Inside a SafeZone that counts for this player. A zone with MaxFloorY (the hub ground) only counts
--- if the last floor they stood on was no higher than that.
-local function inSafeZone(position: Vector3, lastFloorY: number?): boolean
-	for _, zone in CollectionService:GetTagged("SafeZone") do
-		if zone:IsA("BasePart") and Zones.containsPoint(zone, position) then
-			local maxFloor = zone:GetAttribute("MaxFloorY")
-			if maxFloor == nil or (lastFloorY ~= nil and lastFloorY <= maxFloor) then
-				return true
-			end
-		end
-	end
-	return false
-end
+local inSafeZone = Zones.inSafeZone
 
 -- An available spawn has its critter out, hiding as a cloud among decoys (HuntService). The marker
 -- itself stays invisible; it sits inside the critter's cloud and carries its prompt.

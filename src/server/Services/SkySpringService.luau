@@ -185,6 +185,24 @@ local function reject(player: Player, reason: string)
 	end
 end
 
+-- The kind of flight the player is in: "launch", "ride" or "return", "preparing" while a launch or
+-- ride waits for streaming, or nil.
+function SkySpringService.flightKind(player: Player): string?
+	local flight = flights[player]
+	if flight == true then
+		return "preparing"
+	end
+	return flight and flight.kind or nil
+end
+
+-- Ends the player's flight where it is (the Plot button, mid-ride). The caller moves them.
+function SkySpringService.cancelFlight(player: Player)
+	if flights[player] then
+		endFlight(player)
+		remote:FireClient(player, "cancel")
+	end
+end
+
 local function startFlight(player: Player, flight: Flight)
 	flights[player] = flight
 	player:SetAttribute("InFlight", flight.kind)

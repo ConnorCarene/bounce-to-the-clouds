@@ -7,6 +7,7 @@
 -- SkySpringTests runs whenever "SkySpringTestRun" is set to true ("SkySpringTestOnly" = "a,b" runs
 -- only those tests).
 -- LayerTests runs whenever "LayerTestRun" is set to true ("LayerTestOnly" = "a,b" runs only those).
+-- PlotTeleportTests runs whenever "PlotTestRun" is set to true ("PlotTestOnly" = "a,b" runs only those).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ local GrayboxWalk = require(script.Parent.GrayboxWalk)
 local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
 local LayerTests = require(script.Parent.LayerTests)
+local PlotTeleportTests = require(script.Parent.PlotTeleportTests)
 local SkySpringTests = require(script.Parent.SkySpringTests)
 local player = Players.LocalPlayer
 
@@ -61,6 +63,7 @@ while true do
 		player:GetAttribute("CarryTestRun")
 		or player:GetAttribute("SkySpringTestRun")
 		or player:GetAttribute("LayerTestRun")
+		or player:GetAttribute("PlotTestRun")
 	then
 		player:SetAttribute("DevSkipReveal", true)
 	end
@@ -77,5 +80,10 @@ while true do
 		player:SetAttribute("LayerTestRun", false)
 		local only = player:GetAttribute("LayerTestOnly")
 		LayerTests.runAll(if only then string.split(only, ",") else nil)
+	end
+	if player:GetAttribute("PlotTestRun") then
+		player:SetAttribute("PlotTestRun", false)
+		local only = player:GetAttribute("PlotTestOnly")
+		PlotTeleportTests.runAll(if only then string.split(only, ",") else nil)
 	end
 end

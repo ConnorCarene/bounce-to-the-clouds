@@ -1,6 +1,7 @@
 --[[
 	Toast: a short placeholder message in the middle of the screen ("+1 Puff", "Dropped!").
-	Listens to ReplicatedStorage.Remotes.Toast. Placeholder until the real HUD (week 7).
+	Listens to ReplicatedStorage.Remotes.Toast; client code can call Toast.show too. Placeholder
+	until the real HUD (week 7).
 ]]
 
 local Players = game:GetService("Players")
@@ -10,6 +11,26 @@ local Toast = {}
 
 local SHOW_SECONDS = 1.6
 
+local label: TextLabel?
+local shownAt = 0
+
+-- Shows `text` for SHOW_SECONDS (once start has made the label).
+function Toast.show(text: string)
+	local current = label
+	if not current then
+		return
+	end
+	current.Text = text
+	current.Visible = true
+	local myShow = os.clock()
+	shownAt = myShow
+	task.delay(SHOW_SECONDS, function()
+		if shownAt == myShow then
+			current.Visible = false
+		end
+	end)
+end
+
 function Toast.start()
 	local player = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
@@ -17,33 +38,23 @@ function Toast.start()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 
-	local label = Instance.new("TextLabel")
-	label.Name = "Message"
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.35)
-	label.Size = UDim2.fromScale(0.5, 0.08)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.2
-	label.Visible = false
-	label.Parent = gui
+	local message = Instance.new("TextLabel")
+	message.Name = "Message"
+	message.AnchorPoint = Vector2.new(0.5, 0.5)
+	message.Position = UDim2.fromScale(0.5, 0.35)
+	message.Size = UDim2.fromScale(0.5, 0.08)
+	message.BackgroundTransparency = 1
+	message.TextScaled = true
+	message.Font = Enum.Font.GothamBlack
+	message.TextColor3 = Color3.new(1, 1, 1)
+	message.TextStrokeTransparency = 0.2
+	message.Visible = false
+	message.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
+	label = message
 
-	local shownAt = 0
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Toast") :: RemoteEvent
-	remote.OnClientEvent:Connect(function(text: string)
-		label.Text = text
-		label.Visible = true
-		local myShow = os.clock()
-		shownAt = myShow
-		task.delay(SHOW_SECONDS, function()
-			if shownAt == myShow then
-				label.Visible = false
-			end
-		end)
-	end)
+	remote.OnClientEvent:Connect(Toast.show)
 end
 
 return Toast

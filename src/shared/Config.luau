@@ -165,6 +165,19 @@ Config.Hunt = {
 	},
 }
 
+-- The Plot button in the top HUD (src/server/Services/PlotTeleportService, src/client/Ui/PlotButton):
+-- a teleport home to your nest plot, carried critter included. It only works on safe ground (a
+-- SafeZone that counts for you: the hub ground, a sky layer's landing ledge, bridge and Home deck)
+-- or during a Home Cloud ride; it's greyed out on the courses.
+Config.PlotTeleport = {
+	-- How often the server re-checks who may use it (the PlotReady attribute), per second.
+	CheckRate = 5,
+	-- Seconds between two uses by the same player.
+	Cooldown = 3,
+	-- The drop rule is skipped this long after the teleport, seconds.
+	DropImmuneSeconds = 2,
+}
+
 -- Player settings applied by the server.
 Config.Players = {
 	-- Seconds before a character respawns after dying (Roblox default is 5).

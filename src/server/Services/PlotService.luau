@@ -58,6 +58,12 @@ function PlotService.plotAt(point: Vector3): (BasePart?, number?)
 	return nil, nil
 end
 
+-- Where a player stands on their plot: beside the nest box, facing the plaza (the plot's front
+-- faces the center). Used for spawning and for the Plot button.
+function PlotService.standCFrame(plot: BasePart): CFrame
+	return plot.CFrame * CFrame.new(0, 4, 4)
+end
+
 local function spawnOnPlot(player: Player, character: Model)
 	local plot = plotsByPlayer[player]
 	if not plot then
@@ -72,8 +78,7 @@ local function spawnOnPlot(player: Player, character: Model)
 	end
 	-- Wait a frame so the default spawn placement doesn't override us.
 	task.wait()
-	-- Stand on the plot, beside the nest box, facing the plaza (the plot's front faces the center).
-	character:PivotTo(plot.CFrame * CFrame.new(0, 4, 4))
+	character:PivotTo(PlotService.standCFrame(plot))
 end
 
 local function assign(player: Player)
