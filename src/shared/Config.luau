@@ -122,7 +122,8 @@ Config.Hunt = {
 	Buckets = {
 		small = { sizes = { 1, 2 }, scale = 0.75 },
 		medium = { sizes = { 2, 3, 4 }, scale = 1.05 },
-		large = { sizes = { 4, 5 }, scale = 1.5 },
+		-- large clouds are big enough to stand out from across the ledge
+		large = { sizes = { 4, 5 }, scale = 3.2 },
 	},
 	-- Chance the cloud undersells it: shown one bucket down, so the reveal lands one size above
 	-- the bucket ("Bigger than it looked!"). Only Big (shown small) and Giant (shown medium) can.
@@ -152,7 +153,8 @@ Config.Hunt = {
 	-- poke again for WrongPokeCooldown seconds.
 	DecoyReformSeconds = 6,
 	WrongPokeCooldown = 1,
-	-- The carried critter is this fraction of its true size.
+	-- The carried critter is this fraction of its true size (a Giant still rides about 14 studs
+	-- tall; carried parts have CanQuery off, so they never push the camera in).
 	CarryScale = 0.6,
 	-- Placeholder sounds from Roblox's built-in content. Swap for Creator Store sounds.
 	Sounds = {

@@ -199,7 +199,8 @@ local function pickSpot(center: Vector3, groundY: number, radius: number, scale:
 				break
 			end
 			local a = i * math.pi / 2 + math.pi / 4
-			local edge = p + Vector3.new(math.cos(a), 0, math.sin(a)) * footprint * 0.85
+			-- big clouds may hang over the edge, but their middle must be on the floor
+			local edge = p + Vector3.new(math.cos(a), 0, math.sin(a)) * math.min(footprint * 0.85, 2.5)
 			onFloor = groundAt(edge, groundY) ~= nil
 		end
 		if onFloor then

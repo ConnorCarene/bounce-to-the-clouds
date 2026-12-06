@@ -31,8 +31,8 @@ CritterRoll.SIZES = {
 	{ name = "Tiny", scale = 0.6 },
 	{ name = "Small", scale = 0.8 },
 	{ name = "Big", scale = 1.0 },
-	{ name = "Huge", scale = 1.4 },
-	{ name = "Giant", scale = 2.0 },
+	{ name = "Huge", scale = 2.5 }, -- 7 studs, taller than an avatar
+	{ name = "Giant", scale = 8.0 }, -- 23 studs: obnoxiously huge, on purpose
 }
 
 -- Mutations recolour the critter's slots (see art/puff/puff-variants.md). sparkle adds a
