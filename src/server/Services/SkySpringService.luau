@@ -50,6 +50,7 @@ type Flight = {
 	maxY: number,
 	cloud: BasePart?, -- for "short": the fall-short cloud it lands on
 	reportedAt: number?, -- when the client said the flight ended
+	approach: Vector3?, -- for "return": the point beside the landing ledge it rises past
 }
 
 local flights: { [Player]: Flight | boolean } = {} -- true while a launch is being prepared
@@ -195,6 +196,7 @@ local function startFlight(player: Player, flight: Flight)
 		peak = flight.peak,
 		target = flight.target,
 		duration = flight.duration,
+		approach = flight.approach,
 	})
 end
 
@@ -230,6 +232,32 @@ local function startRide(player: Player, from: Vector3)
 	})
 end
 
+-- A fall off a sky layer lands on its ReturnCloud, which carries you back up to the layer's landing
+-- ledge: a glide under the layer to beside the ledge, a rise past its edge, then onto it.
+local function startReturn(player: Player, from: Vector3, cloud: BasePart)
+	local returnTo = cloud:GetAttribute("ReturnTo")
+	if typeof(returnTo) ~= "Vector3" then
+		return
+	end
+	local target = returnTo + Vector3.new(0, standHeight(player), 0)
+	local peak = target.Y + Config.SkySpring.ReturnPeakAbove
+	flights[player] = true
+	streamAround(player, { target })
+	if flights[player] ~= true then
+		return
+	end
+	startFlight(player, {
+		kind = "return",
+		start = from,
+		peak = peak,
+		target = target,
+		duration = Config.SkySpring.ReturnRideSeconds,
+		startedAt = os.clock(),
+		maxY = peak + 5,
+		approach = target + Vector3.new(0, 0, Config.SkySpring.ReturnApproachOffset),
+	})
+end
+
 local function finishFlight(player: Player)
 	local flight = flights[player]
 	if typeof(flight) ~= "table" then
@@ -249,6 +277,11 @@ local function finishFlight(player: Player)
 		endFlight(player)
 		player:SetAttribute("RideCount", (player:GetAttribute("RideCount") or 0) + 1)
 		print(string.format("[SkySpring] %s rode home", player.Name))
+		return
+	elseif flight.kind == "return" then
+		endFlight(player)
+		player:SetAttribute("ReturnCount", (player:GetAttribute("ReturnCount") or 0) + 1)
+		print(string.format("[SkySpring] %s returned to the landing ledge", player.Name))
 		return
 	end
 	player:SetAttribute("LaunchOutcome", flight.outcome)
@@ -384,6 +417,12 @@ local function checkPlayer(player: Player, now: number)
 			return
 		end
 	end
+	for _, cloud in CollectionService:GetTagged("ReturnCloud") do
+		if cloud:IsA("BasePart") and standingOn(cloud, position) then
+			task.spawn(startReturn, player, position, cloud)
+			return
+		end
+	end
 end
 
 local function setupPlayer(player: Player)
@@ -393,6 +432,7 @@ local function setupPlayer(player: Player)
 	SkySpringService.setBounce(player, player:GetAttribute("Bounce") or 0)
 	player:SetAttribute("LaunchCount", 0)
 	player:SetAttribute("RideCount", 0)
+	player:SetAttribute("ReturnCount", 0)
 	player.CharacterAdded:Connect(function()
 		if flights[player] then
 			endFlight(player)

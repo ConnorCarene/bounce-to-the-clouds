@@ -14,8 +14,9 @@
 	The launch curve: the root rises to `peak` by 70% of the flight (fast first, slowing near the
 	top), then eases down to the target and slows to a soft touchdown. Sideways movement happens between 50% and 95%, when the
 	character is already up near the peak, so it rises beside the landing ledge and comes down onto
-	it from above instead of hitting it from below. A ride is a straight, eased glide from start to
-	target.
+	it from above instead of hitting it from below. A Home Cloud ride moves out sideways first (clear
+	of the layer's catch clouds) and then descends. A "return" ride (from a layer's return cloud)
+	glides under the layer to beside its landing ledge, rises past it, then settles onto it.
 
 	While the server prepares a launch (streaming in the destination), and whenever gameplay is
 	paused for streaming, a "Launching..." overlay shows.
@@ -47,8 +48,26 @@ end
 function SkyFlight.positionAt(data, t: number): Vector3
 	local start, target = data.start, data.target
 	if data.kind == "ride" then
-		local s = smoothstep(t)
-		return start:Lerp(target, s)
+		-- Out sideways first (clear of the layer's catch clouds below it), then down.
+		local h = smoothstep(t / 0.35)
+		local y = start.Y + (target.Y - start.Y) * smoothstep((t - 0.15) / 0.85)
+		local flat = Vector3.new(start.X, 0, start.Z):Lerp(Vector3.new(target.X, 0, target.Z), h)
+		return Vector3.new(flat.X, y, flat.Z)
+	elseif data.kind == "return" then
+		-- From the return cloud under a layer: glide level to beside the landing ledge, rise past
+		-- its edge to above it, then move over onto it and settle.
+		local approach = data.approach or target
+		if t <= 0.4 then
+			local u = smoothstep(t / 0.4)
+			local flat = Vector3.new(start.X, 0, start.Z):Lerp(Vector3.new(approach.X, 0, approach.Z), u)
+			return Vector3.new(flat.X, start.Y, flat.Z)
+		elseif t <= 0.8 then
+			local u = smoothstep((t - 0.4) / 0.4)
+			return Vector3.new(approach.X, start.Y + (data.peak - start.Y) * u, approach.Z)
+		end
+		local u = smoothstep((t - 0.8) / 0.2)
+		local flat = Vector3.new(approach.X, 0, approach.Z):Lerp(Vector3.new(target.X, 0, target.Z), u)
+		return Vector3.new(flat.X, data.peak + (target.Y - data.peak) * u, flat.Z)
 	end
 	local y
 	if t <= 0.7 then

@@ -1,31 +1,30 @@
 --[[
-	GrayboxBuilder: builds the week-1 graybox (ground hub + layer 1 "Meadow Hills") as plain anchored
-	parts in Workspace.Graybox. Studio-only developer tool; the geometry it makes is owned by the place
-	(Studio), not by Rojo, so run it once in Edit mode and save the place.
+	GrayboxBuilder: builds the graybox (ground hub, layer 1 "Meadow Hills", layer 2 "Kite Cliffs") as
+	plain anchored parts in Workspace.Graybox, from the layout data in ReplicatedStorage.Shared.Layouts.
+	Studio-only developer tool. The geometry it makes is owned by the place (Studio), not by Rojo, so
+	run it once in Edit mode and save the place.
 
 	Run from the Studio command bar (Edit mode):
 		require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
-	It replaces any existing Workspace.Graybox. GrayboxBuilder.audit() measures every jump on the climb
-	from the built parts and checks it against the Safe band (docs/jump-measurements.md).
+	It replaces any existing Workspace.Graybox. GrayboxBuilder.audit(layerIndex) measures every jump
+	on a layer's climb from the built parts against the Safe band, and auditFastDrop(layerIndex) the
+	fast drop against the Standard band plus its distance from the safe path
+	(docs/jump-measurements.md).
 
-	Coordinates: studs. The Baseplate's top is y = 0 and the template SpawnLocation at the origin is the
-	shared spawn (in the middle of the plaza). The climb runs north (-Z) from the plaza, turns east for
-	the last two jumps, and the safe path home runs back south to the plaza along x = 27. The fast drop
-leaves the ledge eastward, four jumps down, then a lane south to the hub ground (x ~52).
+	Coordinates: studs. The Baseplate's top is y = 0, and the template SpawnLocation at the origin is in
+	the middle of the plaza. Layer 1 is on the ground north of the plaza. Layer 2 floats at
+	Config.World.Layers[2].baseY above it, reached with the Sky Spring.
 
-Layer 2 (Kite Cliffs) is a mock-up for the Sky Spring work: a landing ledge and a plateau at
-Config.World.Layers[2].baseY above the plaza, a fall-short cloud below them and a Home Cloud.
-
-	Helper volumes for the carry/drop task (invisible, CanCollide/CanTouch/CanQuery off, tagged):
-	  RouteZone  - covers the climb, the safe path and the air gaps between them, with headroom
-	  CatchCloud - the ground region under layer 1: falling off the route ends up in here
-	  CritterSpawn - spawn markers on the critter ledge
-	  SafeZone   - the hub ground (plaza and nest ring) and the layer-2 plateau, where the drop rule
-               doesn't apply
-  SkySpring  - launch pads on the plaza (attribute TargetLayer)
-  HomeCloud  - pads that ride you down to the plaza (attribute Layer; Shortfall = true on the
-               fall-short cloud)
-  LandingLedge - where a full Sky Spring launch lands (attribute Layer)
+	Tags (helper volumes are invisible, with CanCollide/CanTouch/CanQuery off):
+	  RouteZone    - the climbs, the safe paths, the fast drops and the air gaps between pads
+	  CatchCloud   - where falls off a layer end up (drops a carried critter)
+	  SafeZone     - the hub ground, and layer 2's landing ledge, bridge and Home deck
+	  CritterSpawn - critter spawn markers (attributes Layer, Species; SkillLedge on the skill ledge)
+	  SkySpring    - launch pads on the plaza (attribute TargetLayer)
+	  LandingLedge - where a full Sky Spring launch lands (attribute Layer)
+	  HomeCloud    - pads that ride you down to the plaza (Shortfall = true on the fall-short cloud)
+	  ReturnCloud  - the soft cloud floor under a sky layer: it carries you back up to the layer's
+	                 landing ledge (attribute ReturnTo)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -33,18 +32,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local GrayboxBuilder = {}
 
-local LAYER_BASE = Config.World.Layers[1].baseY
+GrayboxBuilder.Layouts = Layouts
+
+local HUB_BASE = Config.World.Layers[1].baseY
 local LAYER2 = Config.World.Layers[2]
 
 -- Headroom for route zones: standing root height (~3.4) + jump apex (7.2) + 3 studs, rounded up.
 local ROUTE_HEADROOM = 14
 local ROUTE_FLOOR_MARGIN = 3
+local FLOAT_THICKNESS = 3
 
--- Nest plots sit on a ring this far from the plaza center, clear of layer 1's catch cloud (which
--- reaches z = -112).
+-- Nest plots sit on a ring this far from the plaza center, clear of layer 1's catch cloud.
 local NEST_RING_RADIUS = 150
 
 local COLORS = {
@@ -58,6 +60,7 @@ local COLORS = {
 	climb = Color3.fromRGB(110, 185, 90),
 	twist = Color3.fromRGB(235, 205, 80),
 	ledge = Color3.fromRGB(170, 225, 140),
+	cliff = Color3.fromRGB(150, 160, 175),
 	path = Color3.fromRGB(215, 190, 140),
 	lip = Color3.fromRGB(150, 125, 90),
 	cloud = Color3.fromRGB(245, 248, 255),
@@ -70,62 +73,14 @@ local COLORS = {
 	lane = Color3.fromRGB(235, 180, 120),
 	sky = Color3.fromRGB(150, 205, 235),
 	homeCloud = Color3.fromRGB(255, 255, 255),
+	truss = Color3.fromRGB(120, 120, 130),
+	deck = Color3.fromRGB(200, 225, 240),
 }
 
--- The climb, in order. Each pad is a pillar from the ground up to `top`.
--- x, z are the pad center; sx, sz the footprint. Gaps/rises are measured by audit(), not trusted here.
-GrayboxBuilder.Climb = {
-	{ name = "Climb00_Start", x = 0, z = -42, sx = 12, sz = 12, top = 1, color = "start" },
-	{ name = "Climb01", x = 0, z = -54, sx = 8, sz = 8, top = 3, color = "climb" },
-	{ name = "Climb02", x = 0, z = -65, sx = 8, sz = 8, top = 6, color = "climb" },
-	{ name = "Climb03", x = 0, z = -76, sx = 8, sz = 8, top = 9, color = "climb" },
-	{ name = "Climb04", x = 0, z = -88, sx = 8, sz = 8, top = 11, color = "climb" },
-	-- The twist (~70%): the route turns east and takes its biggest rise onto a smaller pad.
-	{ name = "Climb05_Twist", x = 10.5, z = -88, sx = 6, sz = 6, top = 15, color = "twist" },
-	{ name = "Climb06_CritterLedge", x = 23.5, z = -88, sx = 16, sz = 12, top = 18, color = "ledge" },
-}
-
--- The safe path home: ramps and a rest landing, each segment from one top point to the next.
--- Points are the centerline of the walking surface.
-GrayboxBuilder.SafePath = {
-	width = 6,
-	lipHeight = 1,
-	points = {
-		Vector3.new(27, 18, -82), -- south edge of the critter ledge
-		Vector3.new(27, 9, -52), -- rest landing (north edge)
-		Vector3.new(27, 9, -42), -- rest landing (south edge)
-		Vector3.new(27, 0, -12), -- ground, at the plaza's edge
-	},
-}
-
--- The fast drop: an optional way down off the critter ledge (design-plan.md §4 "Ways down"). Four
--- jumps DOWN, 4 studs each, over 6-stud gaps onto 4x4 pads (Standard band, docs/jump-measurements.md),
--- then an 8x8 exit pad. Pillars from the ground, like the climb. It heads east first so it stays more
--- than 15.5 studs from the safe path (x = 27, lips at 23.25 and 30.75) at every height where a fall
--- could cross between them.
-GrayboxBuilder.FastDrop = {
-	{ name = "Fast01", x = 39.5, z = -88, sx = 4, sz = 4, top = 14 },
-	{ name = "Fast02", x = 49.5, z = -88, sx = 4, sz = 4, top = 10 },
-	{ name = "Fast03", x = 49.5, z = -78, sx = 4, sz = 4, top = 6 },
-	{ name = "Fast04_Exit", x = 52.5, z = -66, sx = 8, sz = 8, top = 2 },
-}
--- From the exit pad, a lane on the ground runs south out of the catch cloud to the hub, then to the
--- plaza edge.
-GrayboxBuilder.FastLane = {
-	Vector3.new(52.5, 0, -62),
-	Vector3.new(52.5, 0, -28),
-	Vector3.new(27.5, 0, -15),
-}
-
--- Layer 2 mock-up, relative to its base height. Landing ledge: where a full launch lands. Plateau:
--- the layer's first big pad. Home Cloud: the ride back down. The fall-short cloud sits below the
--- ledge, out of the launch's rising column (the pad is at x -18, z 0).
-GrayboxBuilder.Layer2 = {
-	ledge = { x = -18, z = -22, sx = 16, sz = 12 },
-	plateau = { x = -8, z = -48, sx = 52, sz = 40 },
-	homeCloud = { x = 12, z = -60, sx = 8, sz = 8 },
-	shortfallCloud = { x = -18, z = -26, sx = 40, sz = 40 },
-}
+-- Back-compat names used by older tools.
+GrayboxBuilder.Climb = Layouts.Layer1.climb
+GrayboxBuilder.SafePath = Layouts.Layer1.safePath
+GrayboxBuilder.FastDrop = Layouts.Layer1.fastDrop
 
 local function makePart(props)
 	local part = Instance.new("Part")
@@ -147,12 +102,12 @@ local function folder(name, parent)
 end
 
 -- An invisible helper volume that physics and raycasts ignore.
-local function helperVolume(name, cframe, size, tag, color, parent, layerIndex)
+local function helperVolume(name, cframe, size, tag, parent, layerIndex)
 	local part = makePart({
 		Name = name,
 		CFrame = cframe,
 		Size = size,
-		Color = color,
+		Color = if tag == "CatchCloud" then COLORS.catch else COLORS.zone,
 		Transparency = 1,
 		CanCollide = false,
 		CanTouch = false,
@@ -161,8 +116,12 @@ local function helperVolume(name, cframe, size, tag, color, parent, layerIndex)
 		Parent = parent,
 	})
 	CollectionService:AddTag(part, tag)
-	part:SetAttribute("Layer", layerIndex or 1)
+	part:SetAttribute("Layer", layerIndex)
 	return part
+end
+
+local function boxVolume(name, min, max, tag, parent, layerIndex)
+	return helperVolume(name, CFrame.new((min + max) / 2), max - min, tag, parent, layerIndex)
 end
 
 -- A floating label over a part (graybox signage).
@@ -185,7 +144,6 @@ local function label(part, text, color, offset)
 	return billboard
 end
 
--- Axis-aligned bounds of a climb pad's top surface.
 local function padBounds(pad)
 	return {
 		minX = pad.x - pad.sx / 2,
@@ -195,220 +153,176 @@ local function padBounds(pad)
 	}
 end
 
-local function buildHub(parent)
-	local hub = folder("Hub", parent)
+-- A pad: a pillar from the layer's base (layer 1) or a floating slab (sky layers).
+local function buildPad(pad, layout, parent, color)
+	local bottom = pad.bottom or if layout.style == "pillar" then layout.base else pad.top - FLOAT_THICKNESS
+	local height = pad.top - bottom
+	local part = makePart({
+		Name = pad.name,
+		Size = Vector3.new(pad.sx, height, pad.sz),
+		Position = Vector3.new(pad.x, bottom + height / 2, pad.z),
+		Color = color or COLORS[pad.color or "climb"] or COLORS.climb,
+		Parent = parent,
+	})
+	part:SetAttribute("Top", pad.top)
+	return part
+end
 
-	-- Springboard plaza: a round pad around the shared spawn.
-	makePart({
-		Name = "Plaza",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, 60, 60),
-		CFrame = CFrame.new(0, LAYER_BASE + 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = COLORS.plaza,
-		Parent = hub,
-	})
-	makePart({
-		Name = "Springboard",
-		Size = Vector3.new(10, 1, 10),
-		Position = Vector3.new(18, LAYER_BASE + 0.5, 0),
-		Color = COLORS.springboard,
-		Parent = hub,
-	})
-	-- The layer-2 Sky Spring pad (SkySpringService launches from it). The plan puts one pad per layer
-	-- in a ring on the plaza; this is the first, in the ring's first slot.
-	local skySpring = makePart({
-		Name = "SkySpring_Layer2",
-		Size = Vector3.new(10, 1, 10),
-		Position = Vector3.new(-18, LAYER_BASE + 0.5, 0),
-		Color = COLORS.skySpring,
-		Parent = hub,
-	})
-	skySpring:SetAttribute("TargetLayer", 2)
-	skySpring:SetAttribute("BounceThreshold", LAYER2.bounce)
-	CollectionService:AddTag(skySpring, "SkySpring")
-	label(skySpring, string.format("%s · %s", LAYER2.name, "1,000"), Color3.fromRGB(220, 200, 255))
-	-- The footprint of the shared sky column above the plaza (visual marker, no collision).
-	makePart({
-		Name = "SkyColumnBase",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(80, 60, 60),
-		CFrame = CFrame.new(0, LAYER_BASE + 40, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = COLORS.column,
-		Transparency = 0.85,
-		CanCollide = false,
-		CanTouch = false,
-		CanQuery = false,
-		CastShadow = false,
-		Parent = hub,
-	})
+-- A route zone over one jump: both pads and the gap between them, from 3 below the lower top to 14
+-- above the higher one.
+local function jumpZone(name, a, b, parent, layerIndex)
+	local ab, bb = padBounds(a), padBounds(b)
+	local minX, maxX = math.min(ab.minX, bb.minX), math.max(ab.maxX, bb.maxX)
+	local minZ, maxZ = math.min(ab.minZ, bb.minZ), math.max(ab.maxZ, bb.maxZ)
+	local minY = math.min(a.top, b.top) - ROUTE_FLOOR_MARGIN
+	local maxY = math.max(a.top, b.top) + ROUTE_HEADROOM
+	return boxVolume(
+		name,
+		Vector3.new(minX, minY, minZ),
+		Vector3.new(maxX, maxY, maxZ),
+		"RouteZone",
+		parent,
+		layerIndex
+	)
+end
 
-	-- Hub SafeZone: the ground around the plaza and the nest ring, where the drop rule doesn't apply.
-	-- From 6 below the ground to 14 above it, so jumping on the hub stays inside.
-	local safeZones = folder("SafeZones", hub)
-	local safe = makePart({
-		Name = "SafeZone_Hub",
-		Size = Vector3.new(2 * NEST_RING_RADIUS + 40, 20, 2 * NEST_RING_RADIUS + 40),
-		Position = Vector3.new(0, LAYER_BASE + 4, 0),
-		Color = COLORS.zone,
-		Transparency = 1,
-		CanCollide = false,
-		CanTouch = false,
-		CanQuery = false,
-		CastShadow = false,
-		Parent = safeZones,
-	})
-	CollectionService:AddTag(safe, "SafeZone")
+local function padZone(name, pad, parent, layerIndex)
+	local b = padBounds(pad)
+	return boxVolume(
+		name,
+		Vector3.new(b.minX, pad.top - ROUTE_FLOOR_MARGIN, b.minZ),
+		Vector3.new(b.maxX, pad.top + ROUTE_HEADROOM, b.maxZ),
+		"RouteZone",
+		parent,
+		layerIndex
+	)
+end
 
-	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
-	local nests = folder("NestPlots", hub)
-	for index = 1, 12 do
-		local angle = math.rad((index - 1) * 30)
-		local position =
-			Vector3.new(NEST_RING_RADIUS * math.sin(angle), LAYER_BASE, -NEST_RING_RADIUS * math.cos(angle))
-		local facing = CFrame.lookAt(position, Vector3.new(0, LAYER_BASE, 0))
-		local plot = makePart({
-			Name = string.format("Nest%02d", index),
-			Size = Vector3.new(20, 0.4, 20),
-			CFrame = facing + Vector3.new(0, 0.2, 0),
-			Color = COLORS.nest,
-			Parent = nests,
-		})
-		plot:SetAttribute("PlotIndex", index)
+-- A path of ramps and landings through `spec.points` (centerline of the walking surface), `width`
+-- wide, with low lips on both sides. At each corner, a square corner pad with lips on its two outer
+-- sides; segment lips stop short of corners so the turn stays open. Optional supports to the ground.
+local function buildPath(name, spec, layout, parent)
+	local path = folder(name, parent)
+	local points, width, lipHeight = spec.points, spec.width, spec.lipHeight
+	local last = #points
+	local function lip(cframe, length, partParent)
 		makePart({
-			Name = "NestBox",
-			Size = Vector3.new(6, 2, 6),
-			CFrame = facing * CFrame.new(0, 1, -4),
-			Color = COLORS.nestBox,
-			Parent = plot,
+			Name = "Lip",
+			Size = Vector3.new(0.5, lipHeight, length),
+			CFrame = cframe,
+			Color = COLORS.lip,
+			Parent = partParent,
 		})
 	end
-end
-
-local function buildClimb(layer)
-	local climb = folder("Climb", layer)
-	for _, pad in GrayboxBuilder.Climb do
-		local height = pad.top - LAYER_BASE
-		local part = makePart({
-			Name = pad.name,
-			Size = Vector3.new(pad.sx, height, pad.sz),
-			Position = Vector3.new(pad.x, LAYER_BASE + height / 2, pad.z),
-			Color = COLORS[pad.color],
-			Parent = climb,
-		})
-		part:SetAttribute("Top", pad.top)
-	end
-
-	-- Critter spawn markers on the ledge (2-3 per the brief; 3 here).
-	local spawns = folder("CritterSpawns", layer)
-	local ledge = GrayboxBuilder.Climb[#GrayboxBuilder.Climb]
-	for index, offset in { Vector3.new(-4, 0, 3), Vector3.new(1, 0, -3), Vector3.new(5, 0, 3) } do
-		local marker = makePart({
-			Name = string.format("CritterSpawn%d", index),
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(2, 2, 2),
-			Position = Vector3.new(ledge.x, ledge.top + 1.5, ledge.z) + offset,
-			Color = COLORS.critter,
-			Transparency = 0.3,
-			CanCollide = false,
-			CanTouch = false,
-			CastShadow = false,
-			Parent = spawns,
-		})
-		marker:SetAttribute("Layer", 1)
-		marker:SetAttribute("Species", "Puff")
-		CollectionService:AddTag(marker, "CritterSpawn")
-	end
-end
-
-local function buildSafePath(layer)
-	local path = folder("SafePath", layer)
-	local spec = GrayboxBuilder.SafePath
-	local points = spec.points
-	for index = 1, #points - 1 do
+	for index = 1, last - 1 do
 		local a, b = points[index], points[index + 1]
 		local length = (b - a).Magnitude
 		local frame = CFrame.lookAt((a + b) / 2, b)
 		local isRamp = math.abs(b.Y - a.Y) > 0.01
 		local segment = makePart({
 			Name = string.format("%s%d", if isRamp then "Ramp" else "Landing", index),
-			Size = Vector3.new(spec.width, 1, length),
+			Size = Vector3.new(width, 1, length),
 			CFrame = frame * CFrame.new(0, -0.5, 0),
 			Color = COLORS.path,
 			Parent = path,
 		})
 		local run = ((b - a) * Vector3.new(1, 0, 1)).Magnitude
 		segment:SetAttribute("SlopeDegrees", math.deg(math.atan2(math.abs(b.Y - a.Y), run)))
-		-- Low lips on both sides.
+		-- Lips stop half a width short of corners (interior points).
+		local trimStart = if index > 1 then width / 2 + 0.5 else 0
+		local trimEnd = if index + 1 < last then width / 2 + 0.5 else 0
+		local lipLength = length - trimStart - trimEnd
+		local lipCenter = (trimStart - trimEnd) / 2 -- along the segment, from its middle toward b
 		for _, side in { -1, 1 } do
-			makePart({
-				Name = "Lip",
-				Size = Vector3.new(0.5, spec.lipHeight, length),
-				CFrame = frame * CFrame.new(side * (spec.width / 2 + 0.25), spec.lipHeight / 2, 0),
-				Color = COLORS.lip,
-				Parent = segment,
-			})
+			-- CFrame.lookAt faces -Z toward b, so "toward b" is -Z in the segment's frame.
+			lip(
+				frame * CFrame.new(side * (width / 2 + 0.25), lipHeight / 2, -lipCenter),
+				math.max(lipLength, 0.5),
+				segment
+			)
 		end
 	end
-	-- Supports under the rest landing, so it reads as a solid structure.
-	local landingTop = points[2].Y
-	makePart({
-		Name = "LandingSupport",
-		Size = Vector3.new(spec.width, landingTop - LAYER_BASE - 1, (points[3] - points[2]).Magnitude),
-		Position = Vector3.new(
-			points[2].X,
-			LAYER_BASE + (landingTop - LAYER_BASE - 1) / 2,
-			(points[2].Z + points[3].Z) / 2
-		),
-		Color = COLORS.lip,
-		Parent = path,
-	})
+	-- Corner pads.
+	for index = 2, last - 1 do
+		local corner = points[index]
+		local inDir = ((corner - points[index - 1]) * Vector3.new(1, 0, 1)).Unit
+		local outDir = ((points[index + 1] - corner) * Vector3.new(1, 0, 1)).Unit
+		if inDir:Dot(outDir) < 0.99 then
+			local pad = makePart({
+				Name = "Corner" .. index,
+				Size = Vector3.new(width, 1, width),
+				CFrame = CFrame.lookAt(corner, corner + outDir) * CFrame.new(0, -0.5, 0),
+				Color = COLORS.path,
+				Parent = path,
+			})
+			-- Outer sides: straight ahead (continuing inDir) and behind the outgoing direction.
+			for _, normal in { inDir, -outDir } do
+				local center = corner + normal * (width / 2 + 0.25) + Vector3.new(0, lipHeight / 2, 0)
+				lip(CFrame.lookAt(center, center + normal:Cross(Vector3.yAxis)), width + 1, pad)
+			end
+		end
+	end
+	-- Supports from the ground under each point (layer 1), so the path reads as a solid structure.
+	if layout.style == "pillar" then
+		for index, point in points do
+			local height = point.Y - layout.base - 1
+			if height > 1 then
+				makePart({
+					Name = "Support" .. index,
+					Size = Vector3.new(2, height, 2),
+					Position = Vector3.new(point.X, layout.base + height / 2, point.Z),
+					Color = COLORS.lip,
+					Parent = path,
+				})
+			end
+		end
+	end
+	return path
 end
 
-local function buildFastDrop(layer)
-	local fast = folder("FastDrop", layer)
-	for _, pad in GrayboxBuilder.FastDrop do
-		local height = pad.top - LAYER_BASE
-		local part = makePart({
-			Name = pad.name,
-			Size = Vector3.new(pad.sx, height, pad.sz),
-			Position = Vector3.new(pad.x, LAYER_BASE + height / 2, pad.z),
-			Color = COLORS.fast,
-			Parent = fast,
-		})
-		part:SetAttribute("Top", pad.top)
-	end
-	-- The lane: a flat strip on the ground (walk-through, no collision), with a low curb on its
-	-- west side so players don't wander back into the catch cloud.
-	local lane = GrayboxBuilder.FastLane
-	for index = 1, #lane - 1 do
-		local a, b = lane[index], lane[index + 1]
+local function pathZones(prefix, spec, parent, layerIndex)
+	local points = spec.points
+	local width = spec.width + 2
+	local pathHeadroom = 10
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
 		local frame = CFrame.lookAt((a + b) / 2, b)
+		-- Longer than the segment by half a width plus 1 at each end, so corners are covered.
+		helperVolume(
+			string.format("%s%d", prefix, index),
+			frame * CFrame.new(0, (pathHeadroom - ROUTE_FLOOR_MARGIN) / 2, 0),
+			Vector3.new(width, pathHeadroom + ROUTE_FLOOR_MARGIN, (b - a).Magnitude + spec.width + 2),
+			"RouteZone",
+			parent,
+			layerIndex
+		)
+	end
+end
+
+-- A flat strip on the ground through `points` (walk-through, no collision): a guide line.
+local function buildLane(name, points, parent)
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
 		makePart({
-			Name = "Lane" .. index,
+			Name = name .. index,
 			Size = Vector3.new(8, 0.1, (b - a).Magnitude),
-			CFrame = frame + Vector3.new(0, LAYER_BASE + 0.05, 0),
+			CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 0.05, 0),
 			Color = COLORS.lane,
 			CanCollide = false,
 			CanQuery = false,
-			Parent = fast,
+			Parent = parent,
 		})
 	end
-	local exitPad = GrayboxBuilder.FastDrop[#GrayboxBuilder.FastDrop]
-	makePart({
-		Name = "Curb",
-		Size = Vector3.new(0.5, 1, lane[2].Z - (exitPad.z - exitPad.sz / 2)),
-		Position = Vector3.new(exitPad.x - 4.25, LAYER_BASE + 0.5, ((exitPad.z - exitPad.sz / 2) + lane[2].Z) / 2),
-		Color = COLORS.lip,
-		Parent = fast,
-	})
+end
 
-	-- The choice at the critter ledge: a green arch over the safe path's start and an orange arch
-	-- over the fast drop's first jump, each with an icon as well as a color. Walk-through.
-	local ledge = GrayboxBuilder.Climb[#GrayboxBuilder.Climb]
-	local arches = folder("RouteArches", layer)
-	local function arch(name, color, text, a, b, labelHeight)
+-- The choice at the critter ledge: a green arch over the safe path's first step and an orange arch
+-- over the fast drop's first jump, each with an icon as well as a color. Walk-through.
+local function buildArches(layout, parent)
+	local arches = folder("RouteArches", parent)
+	local function arch(name, color, text, ends, labelHeight)
 		local model = folder(name, arches)
 		local height = 9
+		local a, b = ends[1], ends[2]
 		for _, base in { a, b } do
 			makePart({
 				Name = "Post",
@@ -430,49 +344,204 @@ local function buildFastDrop(layer)
 		-- Different label heights so the two signs never overlap on screen.
 		label(beam, text, color, Vector3.new(0, labelHeight, 0))
 	end
-	local safeStart = GrayboxBuilder.SafePath.points[1]
-	arch(
-		"SafeArch",
-		COLORS.safeArch,
-		"🛡 SAFE PATH",
-		Vector3.new(safeStart.X - 4, ledge.top, safeStart.Z),
-		Vector3.new(safeStart.X + 4, ledge.top, safeStart.Z),
-		2.5
+	arch("SafeArch", COLORS.safeArch, "🛡 SAFE PATH", layout.safeArch, 2.5)
+	arch("FastArch", COLORS.fastArch, "⚡ FAST DROP", layout.fastArch, 6)
+end
+
+local function spawnMarker(name, position, layout, parent)
+	local marker = makePart({
+		Name = name,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2, 2, 2),
+		Position = position,
+		Color = COLORS.critter,
+		Transparency = 0.3,
+		CanCollide = false,
+		CanTouch = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+	marker:SetAttribute("Layer", layout.index)
+	marker:SetAttribute("Species", layout.species)
+	CollectionService:AddTag(marker, "CritterSpawn")
+	return marker
+end
+
+local function buildHub(parent)
+	local hub = folder("Hub", parent)
+
+	-- Springboard plaza: a round pad around the shared spawn.
+	makePart({
+		Name = "Plaza",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 60, 60),
+		CFrame = CFrame.new(0, HUB_BASE + 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = COLORS.plaza,
+		Parent = hub,
+	})
+	makePart({
+		Name = "Springboard",
+		Size = Vector3.new(10, 1, 10),
+		Position = Vector3.new(18, HUB_BASE + 0.5, 0),
+		Color = COLORS.springboard,
+		Parent = hub,
+	})
+	-- The layer-2 Sky Spring pad (SkySpringService launches from it). The plan puts one pad per layer
+	-- in a ring on the plaza; this is the first, in the ring's first slot.
+	local skySpring = makePart({
+		Name = "SkySpring_Layer2",
+		Size = Vector3.new(10, 1, 10),
+		Position = Vector3.new(-18, HUB_BASE + 0.5, 0),
+		Color = COLORS.skySpring,
+		Parent = hub,
+	})
+	skySpring:SetAttribute("TargetLayer", 2)
+	skySpring:SetAttribute("BounceThreshold", LAYER2.bounce)
+	CollectionService:AddTag(skySpring, "SkySpring")
+	label(skySpring, string.format("%s · %s", LAYER2.name, "1,000"), Color3.fromRGB(220, 200, 255))
+	-- The footprint of the shared sky column above the plaza (visual marker, no collision).
+	makePart({
+		Name = "SkyColumnBase",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(80, 60, 60),
+		CFrame = CFrame.new(0, HUB_BASE + 40, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = COLORS.column,
+		Transparency = 0.85,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = hub,
+	})
+
+	-- Hub SafeZone: the ground around the plaza and the nest ring, where the drop rule doesn't apply.
+	-- From 6 below the ground to 14 above it, so jumping on the hub stays inside.
+	local safeZones = folder("SafeZones", hub)
+	local half = NEST_RING_RADIUS + 20
+	boxVolume(
+		"SafeZone_Hub",
+		Vector3.new(-half, HUB_BASE - 6, -half),
+		Vector3.new(half, HUB_BASE + 14, half),
+		"SafeZone",
+		safeZones,
+		1
 	)
-	local edgeX = ledge.x + ledge.sx / 2
-	arch(
-		"FastArch",
-		COLORS.fastArch,
-		"⚡ FAST DROP",
-		Vector3.new(edgeX - 0.3, ledge.top, ledge.z - 3.5),
-		Vector3.new(edgeX - 0.3, ledge.top, ledge.z + 3.5),
-		6
-	)
+
+	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
+	local nests = folder("NestPlots", hub)
+	for index = 1, 12 do
+		local angle = math.rad((index - 1) * 30)
+		local position = Vector3.new(NEST_RING_RADIUS * math.sin(angle), HUB_BASE, -NEST_RING_RADIUS * math.cos(angle))
+		local facing = CFrame.lookAt(position, Vector3.new(0, HUB_BASE, 0))
+		local plot = makePart({
+			Name = string.format("Nest%02d", index),
+			Size = Vector3.new(20, 0.4, 20),
+			CFrame = facing + Vector3.new(0, 0.2, 0),
+			Color = COLORS.nest,
+			Parent = nests,
+		})
+		plot:SetAttribute("PlotIndex", index)
+		makePart({
+			Name = "NestBox",
+			Size = Vector3.new(6, 2, 6),
+			CFrame = facing * CFrame.new(0, 1, -4),
+			Color = COLORS.nestBox,
+			Parent = plot,
+		})
+	end
+end
+
+-- Climb, critter spawns, safe path, fast drop, arches and their route zones: the same for every layer.
+local function buildRoutes(layout, layer)
+	local index = layout.index
+	local routeZones = folder("RouteZones", layer)
+
+	local climb = folder("Climb", layer)
+	for _, pad in layout.climb do
+		buildPad(pad, layout, climb)
+	end
+	local ledge = layout.climb[#layout.climb]
+	local spawns = folder("CritterSpawns", layer)
+	for spawnIndex, offset in layout.spawnOffsets do
+		spawnMarker(
+			string.format("CritterSpawn%d", spawnIndex),
+			Vector3.new(ledge.x, ledge.top + 1.5, ledge.z) + offset,
+			layout,
+			spawns
+		)
+	end
+
+	buildPath("SafePath", layout.safePath, layout, layer)
+	local fast = folder("FastDrop", layer)
+	for _, pad in layout.fastDrop do
+		buildPad(pad, layout, fast, COLORS.fast)
+	end
+	buildArches(layout, layer)
+
+	-- Route zones: climb jumps, the critter ledge, the safe path and the fast drop's jumps.
+	for i = 1, #layout.climb - 1 do
+		jumpZone(string.format("RouteZone_Climb%02d", i), layout.climb[i], layout.climb[i + 1], routeZones, index)
+	end
+	padZone("RouteZone_CritterLedge", ledge, routeZones, index)
+	pathZones("RouteZone_SafePath", layout.safePath, routeZones, index)
+	local fastChain = { ledge }
+	for _, pad in layout.fastDrop do
+		table.insert(fastChain, pad)
+	end
+	for i = 1, #fastChain - 1 do
+		jumpZone(string.format("RouteZone_Fast%02d", i), fastChain[i], fastChain[i + 1], routeZones, index)
+	end
+	return routeZones, fast
+end
+
+local function buildLayer1(root)
+	local layout = Layouts.Layer1
+	local layer = folder(layout.folder, root)
+	layer:SetAttribute("Layer", layout.index)
+	layer:SetAttribute("BaseY", layout.base)
+	local _, fast = buildRoutes(layout, layer)
+	buildLane("SafeLane", layout.safeLane, layer.SafePath)
+	buildLane("FastLane", layout.fastLane, fast)
+
+	-- Catch clouds: the CatchCloud volume plus a visible soft-cloud floor on the ground. Their tops
+	-- are below the root height of a character standing on the start pad (1 + ~3.4), but above one
+	-- standing on the ground (~3.4).
+	local catchClouds = folder("CatchClouds", layer)
+	for _, cloud in layout.catchClouds do
+		boxVolume(cloud.name, cloud.min, cloud.max, "CatchCloud", catchClouds, layout.index)
+		makePart({
+			Name = cloud.name .. "Floor",
+			Size = Vector3.new(cloud.max.X - cloud.min.X, 0.3, cloud.max.Z - cloud.min.Z),
+			Position = Vector3.new(
+				(cloud.min.X + cloud.max.X) / 2,
+				layout.base + 0.15,
+				(cloud.min.Z + cloud.max.Z) / 2
+			),
+			Color = COLORS.cloud,
+			Parent = catchClouds,
+		})
+	end
+	return layer
 end
 
 local function buildLayer2(root)
-	local spec = GrayboxBuilder.Layer2
-	local base = LAYER2.baseY
-	local layer = folder("Layer2_KiteCliffs", root)
-	layer:SetAttribute("Layer", 2)
+	local layout = Layouts.Layer2
+	local base = layout.base
+	local layer = folder(layout.folder, root)
+	layer:SetAttribute("Layer", layout.index)
 	layer:SetAttribute("BaseY", base)
 
-	local function pad(name, s, color, thickness, top)
-		return makePart({
-			Name = name,
-			Size = Vector3.new(s.sx, thickness, s.sz),
-			Position = Vector3.new(s.x, top - thickness / 2, s.z),
-			Color = color,
-			Parent = layer,
-		})
-	end
-	local ledge = pad("LandingLedge", spec.ledge, COLORS.ledge, 4, base)
-	ledge:SetAttribute("Layer", 2)
-	CollectionService:AddTag(ledge, "LandingLedge")
-	label(ledge, "Kite Cliffs", COLORS.sky, Vector3.new(0, 6, 0))
-	pad("Plateau", spec.plateau, COLORS.climb, 4, base)
-
-	local home = pad("HomeCloud", spec.homeCloud, COLORS.homeCloud, 0.6, base + 0.6)
+	-- Landing ledge (Sky Spring), bridge, Home deck and Home Cloud.
+	local landing = buildPad(layout.landing, layout, layer, COLORS.ledge)
+	landing:SetAttribute("Layer", 2)
+	CollectionService:AddTag(landing, "LandingLedge")
+	label(landing, "Kite Cliffs", COLORS.sky, Vector3.new(0, 6, 0))
+	buildPad(layout.bridge, layout, layer, COLORS.deck)
+	local deck = buildPad(layout.deck, layout, layer, COLORS.deck)
+	label(deck, "Home deck", COLORS.sky, Vector3.new(0, 9, 0))
+	local home = buildPad(layout.homeCloud, layout, layer, COLORS.homeCloud)
+	home.Size = Vector3.new(home.Size.X, 0.6, home.Size.Z)
+	home.Position = Vector3.new(layout.homeCloud.x, layout.homeCloud.top - 0.3, layout.homeCloud.z)
 	home.Material = Enum.Material.Neon
 	home:SetAttribute("Layer", 2)
 	CollectionService:AddTag(home, "HomeCloud")
@@ -480,142 +549,99 @@ local function buildLayer2(root)
 
 	-- Below the threshold a launch peaks short of the ledge and settles onto this cloud, which then
 	-- rides you home.
+	local s = layout.shortfallCloud
 	local cloudTop = base - Config.SkySpring.ShortfallMax - Config.SkySpring.ShortfallCloudBelow
-	local shortfall = pad("ShortfallCloud", spec.shortfallCloud, COLORS.cloud, 2, cloudTop)
+	local shortfall = makePart({
+		Name = "ShortfallCloud",
+		Size = Vector3.new(s.sx, 2, s.sz),
+		Position = Vector3.new(s.x, cloudTop - 1, s.z),
+		Color = COLORS.cloud,
+		Parent = layer,
+	})
 	shortfall:SetAttribute("Layer", 2)
 	shortfall:SetAttribute("Shortfall", true)
 	CollectionService:AddTag(shortfall, "HomeCloud")
 
-	-- The plateau and ledge are a landing area for now (no route on layer 2 yet): no drops there.
-	local minX = math.min(spec.ledge.x - spec.ledge.sx / 2, spec.plateau.x - spec.plateau.sx / 2) - 2
-	local maxX = math.max(spec.ledge.x + spec.ledge.sx / 2, spec.plateau.x + spec.plateau.sx / 2) + 2
-	local minZ = math.min(spec.ledge.z - spec.ledge.sz / 2, spec.plateau.z - spec.plateau.sz / 2) - 2
-	local maxZ = math.max(spec.ledge.z + spec.ledge.sz / 2, spec.plateau.z + spec.plateau.sz / 2) + 2
-	local safeZones = folder("SafeZones", layer)
-	helperVolume(
-		"SafeZone_Layer2Landing",
-		CFrame.new((minX + maxX) / 2, base + 8, (minZ + maxZ) / 2),
-		Vector3.new(maxX - minX, 24, maxZ - minZ),
-		"SafeZone",
-		COLORS.zone,
-		safeZones,
+	-- Climb, critter ledge, both ways down and their zones.
+	local routeZones = buildRoutes(layout, layer)
+	jumpZone("RouteZone_Climb00", layout.landing, layout.climb[1], routeZones, 2)
+
+	-- The truss: on the TrussPad, against TrussTop's south face. Climbing it is in a route zone too.
+	local t = layout.truss
+	local truss = Instance.new("TrussPart")
+	truss.Name = t.name
+	truss.Anchored = true
+	truss.Size = Vector3.new(2, t.top - t.bottom, 2)
+	truss.Position = Vector3.new(t.x, (t.top + t.bottom) / 2, t.z)
+	truss.Color = COLORS.truss
+	truss.Parent = layer.Climb
+	boxVolume(
+		"RouteZone_Truss",
+		Vector3.new(t.x - 4, t.bottom - ROUTE_FLOOR_MARGIN, t.z - 3),
+		Vector3.new(t.x + 4, t.top + ROUTE_HEADROOM, t.z + 3),
+		"RouteZone",
+		routeZones,
 		2
 	)
-	return layer
-end
 
-local function buildHelpers(layer)
-	local routeZones = folder("RouteZones", layer)
-	local catchClouds = folder("CatchClouds", layer)
+	-- The optional skill ledge (Tight band) with its own spawn marker.
+	local skill = layout.skillLedge
+	buildPad(skill, layout, layer.Climb)
+	local marker =
+		spawnMarker("CritterSpawnSkill", Vector3.new(skill.x, skill.top + 1.5, skill.z), layout, layer.CritterSpawns)
+	marker:SetAttribute("SkillLedge", true)
+	marker.Color = Color3.fromRGB(255, 170, 230)
+	label(marker, "★ skill", Color3.fromRGB(255, 170, 230), Vector3.new(0, 3, 0))
+	jumpZone("RouteZone_Skill", layout.climb[#layout.climb], skill, routeZones, 2)
 
-	-- Climb: one zone per jump, covering both pads and the gap between them.
-	local climb = GrayboxBuilder.Climb
-	for index = 1, #climb - 1 do
-		local a, b = padBounds(climb[index]), padBounds(climb[index + 1])
-		local minX, maxX = math.min(a.minX, b.minX), math.max(a.maxX, b.maxX)
-		local minZ, maxZ = math.min(a.minZ, b.minZ), math.max(a.maxZ, b.maxZ)
-		local minY = math.min(climb[index].top, climb[index + 1].top) - ROUTE_FLOOR_MARGIN
-		local maxY = math.max(climb[index].top, climb[index + 1].top) + ROUTE_HEADROOM
-		helperVolume(
-			string.format("RouteZone_Climb%02d", index),
-			CFrame.new((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2),
-			Vector3.new(maxX - minX, maxY - minY, maxZ - minZ),
-			"RouteZone",
-			COLORS.zone,
-			routeZones
-		)
-	end
-	local ledge = climb[#climb]
-	helperVolume(
-		"RouteZone_CritterLedge",
-		CFrame.new(ledge.x, ledge.top + (ROUTE_HEADROOM - ROUTE_FLOOR_MARGIN) / 2, ledge.z),
-		Vector3.new(ledge.sx, ROUTE_HEADROOM + ROUTE_FLOOR_MARGIN, ledge.sz),
-		"RouteZone",
-		COLORS.zone,
-		routeZones
-	)
+	-- The last fast-drop pad steps off onto the Home deck.
+	local lastFast = layout.fastDrop[#layout.fastDrop]
+	jumpZone("RouteZone_FastToDeck", lastFast, layout.deck, routeZones, 2)
 
-	-- Safe path: one zone per segment, following its slope, 1 stud wider than the lips.
-	local points = GrayboxBuilder.SafePath.points
-	local width = GrayboxBuilder.SafePath.width + 2
-	local pathHeadroom = 10
-	for index = 1, #points - 1 do
-		local a, b = points[index], points[index + 1]
-		local frame = CFrame.lookAt((a + b) / 2, b)
-		helperVolume(
-			string.format("RouteZone_SafePath%d", index),
-			frame * CFrame.new(0, (pathHeadroom - ROUTE_FLOOR_MARGIN) / 2, 0),
-			Vector3.new(width, pathHeadroom + ROUTE_FLOOR_MARGIN, (b - a).Magnitude + 2),
-			"RouteZone",
-			COLORS.zone,
-			routeZones
-		)
-	end
-
-	-- Fast drop: one zone per jump (ledge to Fast01, then pad to pad), like the climb, and one for the
-	-- exit pad and the lane out of the catch cloud.
-	local fastPads = { climb[#climb] }
-	for _, pad in GrayboxBuilder.FastDrop do
-		table.insert(fastPads, pad)
-	end
-	for index = 1, #fastPads - 1 do
-		local a, b = padBounds(fastPads[index]), padBounds(fastPads[index + 1])
-		local minX, maxX = math.min(a.minX, b.minX), math.max(a.maxX, b.maxX)
-		local minZ, maxZ = math.min(a.minZ, b.minZ), math.max(a.maxZ, b.maxZ)
-		local minY = math.min(fastPads[index].top, fastPads[index + 1].top) - ROUTE_FLOOR_MARGIN
-		local maxY = math.max(fastPads[index].top, fastPads[index + 1].top) + ROUTE_HEADROOM
-		helperVolume(
-			string.format("RouteZone_Fast%02d", index),
-			CFrame.new((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2),
-			Vector3.new(maxX - minX, maxY - minY, maxZ - minZ),
-			"RouteZone",
-			COLORS.zone,
-			routeZones
-		)
-	end
-	local exitPad = GrayboxBuilder.FastDrop[#GrayboxBuilder.FastDrop]
-	local laneEnd = GrayboxBuilder.FastLane[2]
-	local exitMinZ = exitPad.z - exitPad.sz / 2
-	helperVolume(
-		"RouteZone_FastExit",
-		CFrame.new(exitPad.x, LAYER_BASE + 5, (exitMinZ + laneEnd.Z) / 2),
-		Vector3.new(exitPad.sx + 2, 16, laneEnd.Z - exitMinZ),
-		"RouteZone",
-		COLORS.zone,
-		routeZones
-	)
-
-	-- Catch clouds: the ground under layer 1, where falls off a route end up. Their tops are below the
-	-- root height of a character standing on the start pad (1 + ~3.4), but above one standing on the
-	-- ground (~3.4).
-	-- A: the climb, ledge and safe path, plus ~13 studs around them (a running jump off the ledge
-	--    lands about 10 studs out).
-	-- B: the fast drop's first three pads, plus ~13 studs east of them. It stops at the exit pad's
-	--    north edge: the exit pad (top 2) and the lane south of it are ordinary hub ground.
-	local function catchCloud(name, catchMin, catchMax)
-		helperVolume(
+	-- SafeZones: the landing ledge, the bridge and the Home deck (no drop rule there).
+	local safeZones = folder("SafeZones", layer)
+	local function safeOver(name, pads)
+		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for _, pad in pads do
+			local b = padBounds(pad)
+			minX, maxX = math.min(minX, b.minX), math.max(maxX, b.maxX)
+			minZ, maxZ = math.min(minZ, b.minZ), math.max(maxZ, b.maxZ)
+		end
+		boxVolume(
 			name,
-			CFrame.new((catchMin + catchMax) / 2),
-			catchMax - catchMin,
-			"CatchCloud",
-			COLORS.catch,
-			catchClouds
+			Vector3.new(minX - 1, base - 4, minZ),
+			Vector3.new(maxX + 1, base + 16, maxZ + 1),
+			"SafeZone",
+			safeZones,
+			2
 		)
-		-- A visible soft-cloud floor so players can see where falls land.
-		makePart({
-			Name = name .. "Floor",
-			Size = Vector3.new(catchMax.X - catchMin.X, 0.3, catchMax.Z - catchMin.Z),
-			Position = Vector3.new((catchMin.X + catchMax.X) / 2, LAYER_BASE + 0.15, (catchMin.Z + catchMax.Z) / 2),
+	end
+	safeOver("SafeZone_Landing", { layout.landing })
+	safeOver("SafeZone_HomeDeck", { layout.bridge, layout.deck })
+
+	-- Catch clouds: the CatchCloud volume (drop rule) and, below it, a soft cloud floor that
+	-- carries you back up to the landing ledge.
+	local catchClouds = folder("CatchClouds", layer)
+	local returnTo = Vector3.new(layout.landing.x, layout.landing.top, layout.landing.z)
+	for _, cloud in layout.catchClouds do
+		boxVolume(cloud.name, cloud.min, cloud.max, "CatchCloud", catchClouds, 2)
+		local floor = makePart({
+			Name = cloud.name .. "Floor",
+			Size = Vector3.new(cloud.max.X - cloud.min.X, 2, cloud.max.Z - cloud.min.Z),
+			Position = Vector3.new(
+				(cloud.min.X + cloud.max.X) / 2,
+				layout.returnCloudTop - 1,
+				(cloud.min.Z + cloud.max.Z) / 2
+			),
 			Color = COLORS.cloud,
+			Transparency = 0.2,
 			Parent = catchClouds,
 		})
+		floor:SetAttribute("Layer", 2)
+		floor:SetAttribute("ReturnTo", returnTo)
+		CollectionService:AddTag(floor, "ReturnCloud")
 	end
-	catchCloud("CatchCloud_Layer1", Vector3.new(-26, LAYER_BASE - 6, -112), Vector3.new(44, LAYER_BASE + 3.8, -30))
-	catchCloud(
-		"CatchCloud_FastDrop",
-		Vector3.new(44, LAYER_BASE - 6, -112),
-		Vector3.new(68, LAYER_BASE + 3.8, exitMinZ)
-	)
+	return layer
 end
 
 function GrayboxBuilder.destroy()
@@ -631,102 +657,131 @@ function GrayboxBuilder.build()
 	local root = Instance.new("Folder")
 	root.Name = "Graybox"
 	buildHub(root)
-	local layer = folder("Layer1_MeadowHills", root)
-	layer:SetAttribute("Layer", 1)
-	layer:SetAttribute("BaseY", LAYER_BASE)
-	buildClimb(layer)
-	buildSafePath(layer)
-	buildFastDrop(layer)
-	buildHelpers(layer)
+	buildLayer1(root)
 	buildLayer2(root)
 	root.Parent = Workspace
 	return root
 end
 
--- Safe band from docs/jump-measurements.md, as the brief tightens it for layer 1:
--- flat gaps 2-4, rises at most 4, landings at least 5x5.
-GrayboxBuilder.SafeBand = { minGap = 2, maxGap = 4, maxRise = 4, minLanding = 5 }
+local function layerFolder(layout)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local layer = graybox and graybox:FindFirstChild(layout.folder)
+	assert(layer, "Workspace.Graybox is not built")
+	return layer
+end
 
--- Measures every jump on the climb from the built parts. Returns a list of jumps and whether all
--- are inside the Safe band.
-function GrayboxBuilder.audit()
-	local climbFolder = Workspace:FindFirstChild("Graybox")
-	climbFolder = climbFolder and climbFolder:FindFirstChild("Layer1_MeadowHills")
-	climbFolder = climbFolder and climbFolder:FindFirstChild("Climb")
-	assert(climbFolder, "Workspace.Graybox is not built")
+local function measure(a, b)
+	local aMin, aMax = a.Position - a.Size / 2, a.Position + a.Size / 2
+	local bMin, bMax = b.Position - b.Size / 2, b.Position + b.Size / 2
+	local gap = math.max(bMin.X - aMax.X, aMin.X - bMax.X, bMin.Z - aMax.Z, aMin.Z - bMax.Z)
+	return gap, bMax.Y - aMax.Y, math.min(b.Size.X, b.Size.Z)
+end
+
+-- Safe band (docs/jump-measurements.md), as tightened for layers 1-2: flat gaps 2-5, rises at most
+-- 4, landings at least 5x5. The truss is not a jump and is skipped.
+GrayboxBuilder.SafeBand = { minGap = 2, maxGap = 5, maxRise = 4, minLanding = 5 }
+
+function GrayboxBuilder.audit(layerIndex)
+	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layer = layerFolder(layout)
 	local parts = {}
-	for _, pad in GrayboxBuilder.Climb do
-		table.insert(parts, climbFolder:FindFirstChild(pad.name))
+	if layout.landing then
+		table.insert(parts, layer:FindFirstChild(layout.landing.name))
+	end
+	for _, pad in layout.climb do
+		table.insert(parts, layer.Climb:FindFirstChild(pad.name))
 	end
 	local band = GrayboxBuilder.SafeBand
 	local jumps, allSafe = {}, true
-	for index = 1, #parts - 1 do
-		local a, b = parts[index], parts[index + 1]
-		local aMin, aMax = a.Position - a.Size / 2, a.Position + a.Size / 2
-		local bMin, bMax = b.Position - b.Size / 2, b.Position + b.Size / 2
-		local gapX = math.max(bMin.X - aMax.X, aMin.X - bMax.X)
-		local gapZ = math.max(bMin.Z - aMax.Z, aMin.Z - bMax.Z)
-		local gap = math.max(gapX, gapZ)
-		local rise = bMax.Y - aMax.Y
-		local landing = math.min(b.Size.X, b.Size.Z)
-		local safe = gap >= band.minGap and gap <= band.maxGap and rise <= band.maxRise and landing >= band.minLanding
+	for i = 1, #parts - 1 do
+		local a, b = parts[i], parts[i + 1]
+		local gap, rise, landing = measure(a, b)
+		local isTruss = b.Name == "TrussTop"
+		local safe = isTruss
+			or (gap >= band.minGap and gap <= band.maxGap and rise <= band.maxRise and landing >= band.minLanding)
 		allSafe = allSafe and safe
-		table.insert(jumps, { from = a.Name, to = b.Name, gap = gap, rise = rise, landing = landing, safe = safe })
+		table.insert(jumps, {
+			from = a.Name,
+			to = b.Name,
+			gap = gap,
+			rise = rise,
+			landing = landing,
+			safe = safe,
+			truss = isTruss or nil,
+		})
 	end
 	return jumps, allSafe
 end
 
--- Standard band (docs/jump-measurements.md), for the fast drop's jumps down: gaps 5-7, landings at
--- least 4x4. Also measures how far each fast-drop pad is from the safe path's nearest lip, and the
--- safe path's height there, so the route separation can be checked (14.5 for a 5-stud drop, ~15.5
--- for 10).
+-- Distance (horizontal) from a point to a polyline (segments first..last), and its height there.
+local function nearestOnPath(points, p, first, last)
+	local best, bestY = math.huge, nil
+	local flatP = Vector3.new(p.X, 0, p.Z)
+	for i = first or 1, (last or #points) - 1 do
+		local a, b = points[i], points[i + 1]
+		local fa, fb = Vector3.new(a.X, 0, a.Z), Vector3.new(b.X, 0, b.Z)
+		local ab = fb - fa
+		local t = math.clamp((flatP - fa):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1)
+		local d = (flatP - (fa + ab * t)).Magnitude
+		if d < best then
+			best, bestY = d, a.Y + (b.Y - a.Y) * t
+		end
+	end
+	return best, bestY
+end
+
+-- Standard band, for the fast drops' jumps down: gaps 5-7, landings at least 4x4. Also measures how
+-- far each fast-drop pad is from the safe path's nearest lip, and the path's height there (the
+-- separation rule: 14.5 for a 5-stud drop, ~15.5 for 10). Both routes start on the critter ledge
+-- and (on layer 2) end on the Home deck, so `separationMid` leaves out the path's first and last
+-- segments, which run along those shared ends.
 GrayboxBuilder.StandardBand = { minGap = 5, maxGap = 7, minLanding = 4 }
 
-function GrayboxBuilder.auditFastDrop()
-	local layer = Workspace:FindFirstChild("Graybox")
-	layer = layer and layer:FindFirstChild("Layer1_MeadowHills")
-	assert(layer, "Workspace.Graybox is not built")
-	local parts = { layer.Climb:FindFirstChild(GrayboxBuilder.Climb[#GrayboxBuilder.Climb].name) }
-	for _, pad in GrayboxBuilder.FastDrop do
+function GrayboxBuilder.auditFastDrop(layerIndex)
+	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layer = layerFolder(layout)
+	local parts = { layer.Climb:FindFirstChild(layout.climb[#layout.climb].name) }
+	for _, pad in layout.fastDrop do
 		table.insert(parts, layer.FastDrop:FindFirstChild(pad.name))
 	end
 	local band = GrayboxBuilder.StandardBand
-	local lipEastX = GrayboxBuilder.SafePath.points[1].X + GrayboxBuilder.SafePath.width / 2 + 0.5
-	local points = GrayboxBuilder.SafePath.points
-	local function pathHeightAt(z)
-		if z <= points[1].Z then
-			return nil -- north of the safe path's start (the ledge itself)
-		end
-		for index = 1, #points - 1 do
-			local a, b = points[index], points[index + 1]
-			if z <= b.Z then
-				return a.Y + (b.Y - a.Y) * (z - a.Z) / (b.Z - a.Z)
+	local half = layout.safePath.width / 2 + 0.5
+	local jumps, allOk = {}, true
+	for i = 1, #parts - 1 do
+		local a, b = parts[i], parts[i + 1]
+		local gap, rise, landing = measure(a, b)
+		local ok = gap >= band.minGap and gap <= band.maxGap and landing >= band.minLanding and rise <= 0
+		-- Nearest approach of the pad's footprint corners/center to the safe path's lip.
+		local separation, pathY, separationMid = math.huge, nil, math.huge
+		local n = #layout.safePath.points
+		for _, offset in
+			{
+				Vector3.zero,
+				Vector3.new(b.Size.X / 2, 0, b.Size.Z / 2),
+				Vector3.new(-b.Size.X / 2, 0, b.Size.Z / 2),
+				Vector3.new(b.Size.X / 2, 0, -b.Size.Z / 2),
+				Vector3.new(-b.Size.X / 2, 0, -b.Size.Z / 2),
+			}
+		do
+			local d, y = nearestOnPath(layout.safePath.points, b.Position + offset)
+			if d - half < separation then
+				separation, pathY = d - half, y
+			end
+			if n > 3 then
+				separationMid =
+					math.min(separationMid, nearestOnPath(layout.safePath.points, b.Position + offset, 2, n - 1) - half)
 			end
 		end
-		return 0
-	end
-	local jumps, allOk = {}, true
-	for index = 1, #parts - 1 do
-		local a, b = parts[index], parts[index + 1]
-		local aMin, aMax = a.Position - a.Size / 2, a.Position + a.Size / 2
-		local bMin, bMax = b.Position - b.Size / 2, b.Position + b.Size / 2
-		local gap = math.max(bMin.X - aMax.X, aMin.X - bMax.X, bMin.Z - aMax.Z, aMin.Z - bMax.Z)
-		local drop = aMax.Y - bMax.Y
-		local landing = math.min(b.Size.X, b.Size.Z)
-		local ok = gap >= band.minGap and gap <= band.maxGap and landing >= band.minLanding and drop >= 0
-		-- Separation from the safe path: the nearest point of the pad to the east lip, where the path
-		-- exists alongside it.
-		local separation = bMin.X - lipEastX
-		local pathY = pathHeightAt(math.clamp(b.Position.Z, bMin.Z, bMax.Z))
 		allOk = allOk and ok
 		table.insert(jumps, {
 			to = b.Name,
 			gap = gap,
-			drop = drop,
+			drop = -rise,
 			landing = landing,
 			ok = ok,
 			separation = separation,
-			safePathHeightAlongside = pathY,
+			separationMid = separationMid,
+			safePathHeightThere = pathY,
 		})
 	end
 	return jumps, allOk

@@ -1,10 +1,10 @@
 # Graybox: ground hub and layer 1 (Meadow Hills)
 
-**Date:** 2026-12-05. Built by `src/server/Dev/GrayboxBuilder.luau` into `Workspace.Graybox`. Plain colors only, no art.
+**Date:** 2026-12-05 (switchback safe path and straight fast drop: later the same day, branch `week2-layer2`). Built by `src/server/Dev/GrayboxBuilder.luau` into `Workspace.Graybox` from the data in `src/shared/Layouts.luau` (`Layouts.Layer1`). Plain colors only, no art. Layer 2 is in [layer2-kite-cliffs.md](layer2-kite-cliffs.md).
 
 ![Overview](screenshots/graybox-overview.jpg)
 ![Climb](screenshots/graybox-climb.jpg)
-![Fast drop](screenshots/fast-drop.jpg)
+![Switchback safe path and fast drop](screenshots/layer1-switchback.jpg)
 
 ## Who owns it
 
@@ -33,10 +33,11 @@ require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
 | 12 nest plots | ring of radius 150, every 30°; plot 1 due north | 20×20 pads with a nest box facing the plaza; attribute `PlotIndex`. Radius 150 keeps plot 1 clear of where a jump off the critter ledge lands |
 | Layer 1 climb | runs north from the plaza (x = 0, z −36 to −94), then east | 6 jumps, pillars from the ground |
 | Critter ledge | 16×12 at top 18, centered (23.5, −88) | 3 `CritterSpawn` markers, Species "Puff" |
-| Safe path home | ledge → x = 27 → plaza edge at (27, 0, −12) | Two 16.7° ramps with a flat rest landing at height 9 between them; 6 wide; 1-stud lips both sides; no gaps, no hazards |
-| Fast drop | off the ledge's east edge, then south: Fast01 (39.5, −88) top 14 → Fast02 (49.5, −88) top 10 → Fast03 (49.5, −78) top 6 → exit pad (52.5, −66) top 2 | Optional quick way down. Orange pillars. See below |
-| Fast-drop lane | exit pad → (52.5, 0, −28) → plaza edge (27.5, 0, −15) | Flat strip on the ground, curb on its west side so you don't walk back into the catch cloud |
-| Route arches | green over the safe path's start, orange over the fast drop's first jump | Labels "🛡 SAFE PATH" / "⚡ FAST DROP" (icon + color), walk-through |
+| Safe path home (switchbacks) | ledge's north edge (20, −94) → north to z −106 → a bridge west behind the climb to x −20 → down to (−20, 7, −66) → west to x −32 → back north to (−32, 3, −83) → west to x −44 → south down to the ground at (−44, 0, −30) | About 186 studs. 6 wide, 1-stud lips on both sides, no gaps, no hazards. Ramps 13.2° at most. The bridge is 11+ studs from the climb's last pads, so it's no shortcut up. Wooden posts hold it up |
+| Safe lane | (−44, 0, −30) → plaza edge (−24.8, 0, −16.9) | Flat strip on the ground |
+| Fast drop | straight south off the ledge's south edge: Fast01 (27, −74) top 14 → Fast02 (27, −64) top 10 → Fast03 (27, −54) top 6 → exit pad (27, −42) 8×8 top 2 | Optional quick way down. Orange pillars. See below |
+| Fast lane | (27, 0, −38) → plaza edge (17.4, 0, −24.5) | Flat strip on the ground |
+| Route arches | green over the safe path's start (ledge's north edge), orange over the fast drop's first jump (south edge) | Labels "🛡 SAFE PATH" / "⚡ FAST DROP" (icon + color), walk-through |
 | Catch-cloud floors | white pads on the ground under layer 1 | Visual for the CatchCloud volumes |
 
 ### The climb (measured from the built parts by `GrayboxBuilder.audit()`)
@@ -52,18 +53,19 @@ require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
 
 All six are inside the Safe band as the brief tightened it: gaps 2–4, rises 4 or less, landings 5×5 or bigger.
 
-### The fast drop (measured by `GrayboxBuilder.auditFastDrop()`)
+### The fast drop (measured by `GrayboxBuilder.auditFastDrop(1)`)
 
-| Jump | Gap | Drop | Landing | Distance from the safe path's lip | Safe path height alongside |
-|---|---|---|---|---|---|
-| Ledge → Fast01 | 6.0 | 4 | 4×4 | 7 | none (the ledge is the shared start) |
-| Fast01 → Fast02 | 6.0 | 4 | 4×4 | 17 | none (north of the path's start) |
-| Fast02 → Fast03 | 6.0 | 4 | 4×4 | 17 | 16.8 (10.8 above the pad) |
-| Fast03 → exit pad | 6.0 | 4 | 8×8 | 18 | 13.2 (11.2 above the pad) |
+| Jump | Gap | Drop | Landing | Distance from the safe path's lip |
+|---|---|---|---|---|
+| Ledge → Fast01 | 6.0 | 4 | 4×4 | 15.2 (to the path's start on the ledge's north edge; 26.9 to the path proper) |
+| Fast01 → Fast02 | 6.0 | 4 | 4×4 | 24.9 |
+| Fast02 → Fast03 | 6.0 | 4 | 4×4 | 34.8 |
+| Fast03 → exit pad | 6.0 | 4 | 8×8 | 43.9 |
 
-- All four are in the **Standard** band (gaps 5–7, 4×4 landings). A −5 jump reaches 10.5, so a 6-stud gap leaves 4.5 studs of margin. That suits an optional route on layer 1. Later layers' fast drops get tighter.
-- **Separation:** where the two routes run side by side, the fast pads are 17–18 studs from the safe path and 10+ studs below it. The rule is 14.5 for a 5-stud drop and ~15.5 for 10, so no jump can cross between them. Fast01 sits next to the ledge itself, because both routes start there.
-- **Time:** 3 scripted runs took ~8–9 s from the ledge to the plaza edge, including the grab. The safe path takes ~6 s plus the walk from its end. **On layer 1 the fast drop saves little or no time**, because the safe path is short and straight. It's there to teach the choice. The real gap comes on taller layers, or by giving layer 1's safe path a switchback.
+- All four are in the **Standard** band (gaps 5–7, 4×4 landings). A −5 jump reaches 10.5, so a 6-stud gap leaves 4.5 studs of margin.
+- **Separation:** the fast drop now runs south, and the safe path leaves north and goes round the west side, so the two never run side by side: 25+ studs apart past the ledge. The 15.2 is the ledge itself, where both start (the rule is 14.5 for a 4–5-stud drop).
+- **Time (bot, carrying, from the ledge's middle to the plaza edge; [data](data/layer-tests-2026-12-05.json)):** safe path **13.2 s**, fast drop **4.5 s**, so the safe trip takes **~3.0×** as long (2 runs each, identical to 0.1 s). A person loses more time than the bot on jumps than on walking, so for players the ratio should come out a little lower, inside the 2.5–3× target.
+- **Known shortcut:** the switchback legs are 12 studs apart (6 between their lips) and up to ~10 studs apart in height, so a player can hop over a lip and drop onto the next leg down. It's risky (a miss lands in the catch cloud while carrying) but it skips part of a leg. Taller rails or wider spacing would close it if playtests show people doing it.
 
 ## Helper volumes (for the carry/drop task)
 
@@ -71,9 +73,10 @@ All are invisible, with CanCollide, CanTouch and CanQuery off, attribute `Layer 
 
 - **RouteZone** (10, tag `RouteZone`, folder `RouteZones`): one per climb jump covering both pads and the gap between them, from 3 studs below the lower top to 14 above the higher one. One for the critter ledge. One per safe-path segment, following its slope, 8 wide (1 more than the lips each side), 2 studs longer, from 3 below to 10 above the walking surface.
 - **CatchCloud** (2, tag `CatchCloud`, folder `CatchClouds`), both y −6 to 3.8:
-  - `CatchCloud_Layer1`: x −26 to 44, z −112 to −30. That's the ground under the climb, ledge and ramps, plus ~13 studs around them.
-  - `CatchCloud_FastDrop`: x 44 to 68, z −112 to −70. That's the ground under and east of the fast drop's first three pads. It stops at the exit pad, which (top 2) and the lane south of it are ordinary hub ground.
-- **RouteZone** for the fast drop (5 more, 15 in all): one per jump, like the climb, plus `RouteZone_FastExit` over the exit pad and the lane. Its top sits above the root height of a character standing on the ground (~3.4), but below one standing on the start pad (~4.4).
+  - `CatchCloud_Layer1`: x −40 to 44, z −122 to −46. The ground under the climb, ledge, bridge, the first switchbacks and the fast drop, plus ~12 studs around them. It stops at z −46, so the fast drop's exit pad steps out onto plain hub ground.
+  - `CatchCloud_West`: x −58 to −48, z −122 to −46, west of the last leg.
+  - They leave out a strip (x −48 to −40) under the safe path's last leg. That leg ramps from 3 studs high down to the ground, and a catch cloud under it (top 3.8) would catch players walking on it.
+- **RouteZone** for the routes: one per safe-path segment, one per fast-drop jump, plus the lanes.
 - **CritterSpawn** (3, tag `CritterSpawn`): balls on the critter ledge.
 - **SafeZone** (1, tag `SafeZone`, folder `Hub/SafeZones`): the hub ground, 340×340 centered on the plaza, y −6 to 14. It covers the plaza and the nest ring, so walking home on the ground never counts as off-route. The CatchCloud is checked first, so the ground right under layer 1 still drops a critter.
 
@@ -84,7 +87,7 @@ Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 `src/client/Dev/GrayboxWalk.luau`, Studio-only: set the LocalPlayer attribute `GrayboxWalkRun` to true in a playtest. It turns JumpAssist off (no coyote time, no buffer). It runs at each next pad and jumps 0.5 studs before the edge with the engine's normal jump. Then it walks the safe path home.
 
 - **Climb: 3 of 3 runs completed every jump.** The scripted climb takes 4.6 s from the start pad.
-- **Walk home: 3 of 3 runs** reached the plaza without dropping more than 2 studs below the path, in 6.1 s.
+- **Walk home: 3 of 3 runs** reached the plaza without dropping more than 2 studs below the path. With the switchback it takes 13.2 s (it was 6.1 s on the old straight path). Rerun on the new layout: [data](data/graybox-walk-2026-12-05-switchback.json).
 - Takeoffs ended up 0.0–0.2 studs before the edge. Jumps fire a frame after they're requested.
 
 **Two findings for later tasks:**
@@ -95,4 +98,5 @@ Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 
 - The scripted climb (4.6 s, plus ~2.5 s to walk from the spawn) is shorter than the plan's ~10 s. A real first-timer will be slower, but layer 1 may want one or two more jumps after the first playtest.
 - Players now spawn on their own nest plot (PlotService). The template SpawnLocation is only a fallback.
-- The builder also makes the layer-2 mock-up (`Workspace.Graybox.Layer2_KiteCliffs`), described in [sky-spring.md](sky-spring.md).
+- **Nests behind layer 1:** plot 1 is due north at (0, −150), behind the course. Walking there in a straight line from the plaza crosses the catch cloud on the ground, which drops a carried critter. The test bots go round it (~16 s from the plaza). Players won't know to. Fix options: move the nest ring's northern plots, shrink the catch cloud to the course's real fall zone, or only count the catch cloud for players who came from above (falling). Decide before playtests.
+- The builder also makes layer 2 (`Workspace.Graybox.Layer2_KiteCliffs`), described in [layer2-kite-cliffs.md](layer2-kite-cliffs.md).

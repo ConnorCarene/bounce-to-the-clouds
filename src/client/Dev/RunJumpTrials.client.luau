@@ -6,6 +6,7 @@
 -- CarryTests runs whenever the LocalPlayer attribute "CarryTestRun" is set to true.
 -- SkySpringTests runs whenever "SkySpringTestRun" is set to true ("SkySpringTestOnly" = "a,b" runs
 -- only those tests).
+-- LayerTests runs whenever "LayerTestRun" is set to true ("LayerTestOnly" = "a,b" runs only those).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,7 @@ local CarryTests = require(script.Parent.CarryTests)
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
 local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
+local LayerTests = require(script.Parent.LayerTests)
 local SkySpringTests = require(script.Parent.SkySpringTests)
 local player = Players.LocalPlayer
 
@@ -62,5 +64,10 @@ while true do
 		player:SetAttribute("SkySpringTestRun", false)
 		local only = player:GetAttribute("SkySpringTestOnly")
 		SkySpringTests.runAll(if only then string.split(only, ",") else nil)
+	end
+	if player:GetAttribute("LayerTestRun") then
+		player:SetAttribute("LayerTestRun", false)
+		local only = player:GetAttribute("LayerTestOnly")
+		LayerTests.runAll(if only then string.split(only, ",") else nil)
 	end
 end

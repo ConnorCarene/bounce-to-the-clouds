@@ -6,16 +6,17 @@
 ![Layer 2 landing](screenshots/layer2-landing.jpg)
 ![Layer 2 and the fall-short cloud](screenshots/layer2-sky.jpg)
 
-## Layout (mock-up)
+## Layout
+
+The mock-up plateau is gone. Layer 2 is now a full graybox: see [layer2-kite-cliffs.md](layer2-kite-cliffs.md).
 
 | Piece | Where | Notes |
 |---|---|---|
 | Layer-2 Sky Spring pad | plaza, (−18, 0, 0), 10×10, purple | Tag `SkySpring`, `TargetLayer = 2`, `BounceThreshold = 1000`, label "Kite Cliffs · 1,000". The first slot of the planned ring of pads |
-| Landing ledge | top y = 1024 (`Layers[2].baseY`), center (−18, −22), 16×12 | Tag `LandingLedge`. A full launch ends exactly in its middle |
-| Plateau | top 1024, center (−8, −48), 52×40, joined to the ledge | Layer 2's first big pad |
-| Home Cloud | on the plateau, (12, −60), 8×8, white | Tag `HomeCloud`. Step on it to ride down |
+| Landing ledge | top y = 1024 (`Layers[2].baseY`), center (−18, −22), 16×12 | Tag `LandingLedge`. A full launch ends exactly in its middle. The climb starts from it |
+| Home Cloud | on the Home deck, (14, −22), 8×8, white neon | Tag `HomeCloud`. Both ways down end on the deck. Step on it to ride down |
 | Fall-short cloud | top y = 704 (1024 − ShortfallMax − 20), center (−18, −26), 40×40 | Tag `HomeCloud` with `Shortfall = true`. Under the ledge, out of the launch's rising column |
-| SafeZone_Layer2Landing | around the ledge and plateau | No drop rule there yet (layer 2 has no route) |
+| Return clouds | top y = 974, under the rest of layer 2 | Tag `ReturnCloud`, attribute `ReturnTo` = the landing ledge's top. A fall off the course lands here and rides back up |
 
 ## How it works
 
@@ -37,7 +38,8 @@
   - Outside flights and rides, the **height ceiling** applies. A player more than `HeightCeiling` (80) above their highest unlocked layer's base is rejected.
   - A rejection sends the player back to the plaza and is logged (`[SkySpring] … rejected (reason)`, attributes `RejectCount` and `LastRejectReason`). Flights and rides are whitelisted from the ceiling.
 - **Debounce:** one flight at a time, plus a 2 s cooldown after each.
-- **Home Cloud ride:** a 4 s eased glide straight to the plaza at (0, 0, 14), drop-immune. A carried critter stays carried. The carry check now looks at the hub SafeZone before the "fell below the layer" check, so a layer-2 critter that rides down isn't counted as having fallen.
+- **Home Cloud ride:** a 4 s ride to the plaza at (0, 0, 14), drop-immune. A carried critter stays carried. It now moves out sideways first (in the first ~35%) and only then descends, so it leaves layer 2's footprint before it drops past the catch clouds underneath. The carry check looks at the hub SafeZone before the "fell below the layer" check, so a layer-2 critter that rides down isn't counted as having fallen.
+- **Return ride (new):** standing on a `ReturnCloud` (under layer 2) starts a 3.5 s "return" flight (`Config.SkySpring.ReturnRideSeconds`). It glides level under the layer to a point 14 studs south of the landing ledge (`ReturnApproachOffset`), rises to 8 above the ledge (`ReturnPeakAbove`), then moves over onto it and settles. Same server checks as a launch (peak + 5 ceiling, settle, 12-stud arrival tolerance). Attribute `ReturnCount`. It's drop-immune, but by then the critter has already dropped: the catch cloud above the return cloud took it.
 
 ## Tests
 
@@ -58,6 +60,8 @@
 
 The carry tests (CarryTests 1–6) were rerun after these changes. All 6 still pass: [data/carry-tests-2026-12-05-rerun.json](data/carry-tests-2026-12-05-rerun.json).
 
+**Rerun on the layer-2 graybox (branch `week2-layer2`):** all 12 pass again ([data](data/sky-spring-tests-2026-12-05-layer2.json)), with the fast-drop tests pointed at the new straight-south fast drop. CarryTests 6/6 ([data](data/carry-tests-2026-12-05-layer2.json)); its "deliver" test now has a 60 s limit because the walk home is longer.
+
 **It took 3 runs.** Runs 1 and 2 failed tests 1–2. Short flights ended with a ~300-stud drop at ~800 studs/s. When the client reported "arrived", the server still saw the character's position from a moment earlier, over 100 studs up, and rejected the flight. Two fixes:
 - The server now waits for the position to settle (up to `SettleSeconds`).
 - The descent is now eased to a soft touchdown, with a longer short flight.
@@ -69,5 +73,5 @@ Before that, run 2 also added the extra pre-streaming. It didn't fix this failur
 - **Carrying onto the pad:** blocked for now (above). Decide.
 - **The ring of pads:** only the layer-2 pad exists. The others go in a ring on the plaza as layers are built.
 - The fall-short cloud is one fixed height (704) for every short launch. A launch at Bounce 999 peaks ~300 studs above it and then sinks onto it. It reads fine in a test, but needs a look in a real playtest.
-- The ride and launch curves are placeholders for feel: no camera work, trail, sound or animation yet.
+- The ride, return and launch curves are placeholders for feel: no camera work, trail, sound or animation yet.
 - The height ceiling (80 above the highest unlocked layer) is generous until the Springboard exists. Tune it then.

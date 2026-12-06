@@ -30,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local CarryTests = require(script.Parent.CarryTests)
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local JumpAssist = require(script.Parent.Parent.Movement.JumpAssist)
 local SkyFlight = require(script.Parent.Parent.Movement.SkyFlight)
 
@@ -327,13 +328,13 @@ local function fastPads()
 	local layer = Workspace.Graybox:WaitForChild("Layer1_MeadowHills", 10)
 	local folder = layer:WaitForChild("FastDrop", 10)
 	local list = { H.pads()[7] }
-	for _, name in { "Fast01", "Fast02", "Fast03", "Fast04_Exit" } do
-		table.insert(list, folder:WaitForChild(name, 10))
+	for _, spec in Layouts.Layer1.fastDrop do
+		table.insert(list, folder:WaitForChild(spec.name, 10))
 	end
 	return list
 end
 
--- Grab, then walk to the ledge's east side, ready for the fast drop's first jump.
+-- Grab, then walk to the ledge's south edge in line with the fast drop, ready for its first jump.
 local function readyAtFastDrop(markerIndex, result)
 	result.grabbed = H.grab(markerIndex)
 	if not result.grabbed then
@@ -341,7 +342,9 @@ local function readyAtFastDrop(markerIndex, result)
 	end
 	local humanoid, root = H.character()
 	local ledge = H.pads()[7]
-	return GrayboxWalk.walkTo(humanoid, root, Vector3.new(27.5, topOf(ledge), ledge.Position.Z), function()
+	local first = Layouts.Layer1.fastDrop[1]
+	local spot = Vector3.new(first.x, topOf(ledge), ledge.Position.Z + ledge.Size.Z / 2 - 2)
+	return GrayboxWalk.walkTo(humanoid, root, spot, function()
 		return topOf(ledge)
 	end, H.standHeight(humanoid, root))
 end
@@ -367,7 +370,7 @@ local function fastDropRun(name, markerIndex)
 				end
 				result.carryingAtExit = H.carrying() ~= nil
 				if ok then
-					result.walkedOut = H.walkGround({ Vector3.new(52.5, 0, -28), Vector3.new(27.5, 0, -15) })
+					result.walkedOut = H.walkGround(Layouts.Layer1.fastLane)
 					ok = result.walkedOut
 				end
 			end

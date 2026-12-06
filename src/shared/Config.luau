@@ -60,6 +60,12 @@ Config.SkySpring = {
 	StreamTimeout = 5,
 	-- Home Cloud ride down to the plaza, seconds (the plan says 5 or less).
 	HomeRideSeconds = 4,
+	-- A fall off a sky layer lands on its return cloud, which carries you back up to the landing
+	-- ledge in this long: under the layer to a point ReturnApproachOffset studs south of the ledge,
+	-- up to ReturnPeakAbove over it, then onto it.
+	ReturnRideSeconds = 3.5,
+	ReturnApproachOffset = 14,
+	ReturnPeakAbove = 8,
 	-- Where Home Cloud rides land: a ground point on the plaza.
 	HomeArrival = Vector3.new(0, 0, 14),
 	-- Anti-exploit: a player more than this far above their highest unlocked layer's base, outside a

@@ -20,10 +20,12 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local CarryTests = {}
 
@@ -43,8 +45,12 @@ local function standHeight(humanoid, root)
 	return humanoid.HipHeight + root.Size.Y / 2
 end
 
-local function layer()
-	return Workspace:WaitForChild("Graybox", 10):WaitForChild("Layer1_MeadowHills", 10)
+local function layout(layerIndex)
+	return if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+end
+
+local function layer(layerIndex)
+	return Workspace:WaitForChild("Graybox", 10):WaitForChild(layout(layerIndex).folder, 10)
 end
 
 local function pads()
@@ -56,8 +62,8 @@ local function pads()
 	return list
 end
 
-local function marker(index)
-	return layer():WaitForChild("CritterSpawns", 10):WaitForChild("CritterSpawn" .. index, 10)
+local function marker(index, layerIndex)
+	return layer(layerIndex):WaitForChild("CritterSpawns", 10):WaitForChild("CritterSpawn" .. index, 10)
 end
 
 local function teleport(position, look)
@@ -90,17 +96,8 @@ local function ensureEmpty()
 	return ok
 end
 
--- Stand next to a spawn marker on the ledge and press its prompt. Returns true once carrying.
-local function grab(index)
-	local spawnMarker = marker(index)
-	waitUntil(function()
-		return spawnMarker:GetAttribute("Available") ~= false
-	end, 4)
-	local humanoid, root = character()
-	local ledgeTop = topOf(pads()[7])
-	local spot =
-		Vector3.new(spawnMarker.Position.X, ledgeTop + standHeight(humanoid, root) + 0.05, spawnMarker.Position.Z)
-	teleport(spot + Vector3.new(0, 0, 1.5))
+-- Press a spawn marker's prompt until it takes (the character must already be beside it).
+local function pressPrompt(spawnMarker)
 	local prompt = spawnMarker:WaitForChild("ProximityPrompt", 5)
 	-- The client only triggers a prompt it is currently showing. Right after a teleport, or right
 	-- after the prompt is re-enabled, it may not be shown yet, so press it again until it takes.
@@ -118,6 +115,23 @@ local function grab(index)
 	return false
 end
 
+-- Stand next to a spawn marker on a layer's critter ledge and press its prompt. Returns true once
+-- carrying. (Layer 2 needs Bounce at its threshold first, or the height ceiling sends you back.)
+local function grab(index, layerIndex)
+	local spec = layout(layerIndex)
+	local ledge = spec.climb[#spec.climb]
+	local humanoid, root = character()
+	-- Teleport beside where the marker should be first: on layer 2 it isn't streamed in until then.
+	local offset = spec.spawnOffsets[index] or Vector3.zero
+	local spot = Vector3.new(ledge.x + offset.X, ledge.top + standHeight(humanoid, root) + 0.05, ledge.z + offset.Z)
+	teleport(spot + Vector3.new(0, 0, 1.5))
+	local spawnMarker = marker(index, layerIndex)
+	waitUntil(function()
+		return spawnMarker:GetAttribute("Available") ~= false
+	end, 4)
+	return pressPrompt(spawnMarker)
+end
+
 local function counts()
 	return {
 		delivered = player:GetAttribute("Delivered") or 0,
@@ -127,13 +141,18 @@ local function counts()
 end
 
 -- Ground waypoints from the plaza to the plot, going around the catch clouds under layer 1
--- (x -26..68, z -112..-30).
+-- (x -58..44, z -122..-46): east of them, and for plots north-west, round their north side.
 local function waypointsToPlot(plot)
 	local target = Vector3.new(plot.Position.X, 0, plot.Position.Z)
 	local points = {}
 	if target.Z < -25 then
-		table.insert(points, Vector3.new(78, 0, -12))
-		table.insert(points, Vector3.new(78, 0, target.Z))
+		table.insert(points, Vector3.new(60, 0, -12))
+		if target.X < 50 then
+			table.insert(points, Vector3.new(60, 0, -135))
+			table.insert(points, Vector3.new(target.X, 0, -135))
+		else
+			table.insert(points, Vector3.new(60, 0, target.Z))
+		end
 	end
 	table.insert(points, target)
 	return points
@@ -166,6 +185,8 @@ local tests = {}
 
 tests[1] = {
 	name = "deliver",
+	-- The switchback safe path (~13 s) plus the walk round the catch cloud to a northern nest.
+	timeout = 60,
 	run = function(result)
 		local before = counts()
 		result.grabbed = grab(1)
@@ -174,11 +195,10 @@ tests[1] = {
 		end
 		local humanoid, root = character()
 		local h = standHeight(humanoid, root)
-		local ledge = pads()[7]
-		local home = GrayboxWalk.walkTo(humanoid, root, Vector3.new(27, topOf(ledge), -86), GrayboxWalk.surfaceAt, h)
-			and GrayboxWalk.walkTo(humanoid, root, Vector3.new(27, topOf(ledge), -78), GrayboxWalk.surfaceAt, h)
-			and GrayboxWalk.walkTo(humanoid, root, Vector3.new(27, 9, -47), GrayboxWalk.surfaceAt, h)
-			and GrayboxWalk.walkTo(humanoid, root, Vector3.new(27, 0, -12), GrayboxWalk.surfaceAt, h)
+		local home = GrayboxWalk.walkPath(humanoid, root, Layouts.Layer1.safePath.points, h)
+			and GrayboxWalk.walkPath(humanoid, root, Layouts.Layer1.safeLane, h, function()
+				return 0
+			end)
 		result.walkedHome = home
 		result.stillCarryingAtPlaza = carrying() ~= nil
 		local plot = plotByIndex(player:GetAttribute("PlotIndex"))
@@ -204,8 +224,11 @@ tests[2] = {
 		end
 		local humanoid, root = character()
 		local ledge = pads()[7]
-		-- Run north off the ledge's far edge and jump out over the catch cloud.
-		local target = Vector3.new(root.Position.X, topOf(ledge), ledge.Position.Z - ledge.Size.Z / 2 - 6)
+		-- Run north off the ledge's far edge and jump out over the catch cloud, east of the safe path
+		-- (which leaves the ledge's north edge at x 17-23).
+		local x = ledge.Position.X + ledge.Size.X / 2 - 1.5
+		teleport(Vector3.new(x, topOf(ledge) + standHeight(humanoid, root) + 0.05, root.Position.Z))
+		local target = Vector3.new(x, topOf(ledge), ledge.Position.Z - ledge.Size.Z / 2 - 6)
 		local jumped = false
 		waitUntil(function()
 			humanoid:MoveTo(target)
@@ -339,6 +362,9 @@ CarryTests.helpers = {
 	walkGround = walkGround,
 	plotByIndex = plotByIndex,
 	waypointsToPlot = waypointsToPlot,
+	pressPrompt = pressPrompt,
+	layer = layer,
+	layout = layout,
 }
 
 function CarryTests.runAll()
@@ -370,7 +396,7 @@ function CarryTests.runAll()
 				finished = true
 			end)
 			local start = os.clock()
-			while not finished and os.clock() - start < TEST_TIMEOUT do
+			while not finished and os.clock() - start < (test.timeout or TEST_TIMEOUT) do
 				RunService.PreSimulation:Wait()
 			end
 			if not finished then

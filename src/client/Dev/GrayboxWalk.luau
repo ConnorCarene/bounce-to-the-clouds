@@ -6,6 +6,7 @@
 	a little early would. The jump is the engine's normal one, requested with
 	Humanoid:ChangeState(Jumping): the core control scripts overwrite script writes to Humanoid.Jump. After the critter ledge it walks the safe path home to the plaza. Each step
 	has a timeout; nothing waits forever. The gap and rise of each jump are measured from the parts.
+	The path and lane come from Shared.Layouts, so the bot follows the layout as built.
 
 	Results go to the LocalPlayer attribute GrayboxWalkResults (JSON); GrayboxWalkStatus is "running"
 	or "done". Start it with the LocalPlayer attribute GrayboxWalkRun (see RunJumpTrials).
@@ -13,10 +14,12 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local JumpAssist = require(script.Parent.Parent.Movement.JumpAssist)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local GrayboxWalk = {}
 
@@ -165,27 +168,45 @@ local function walkTo(humanoid, root, point, surfaceAt, standHeight)
 	return reached and not fell
 end
 
--- Safe-path surface height along x = 27, from the builder's points.
-local pathPoints = {
-	Vector3.new(27, 18, -82),
-	Vector3.new(27, 9, -52),
-	Vector3.new(27, 9, -42),
-	Vector3.new(27, 0, -12),
-}
-local function surfaceAt(position)
-	local z = position.Z
-	if z <= pathPoints[1].Z then
-		return pathPoints[1].Y
+-- Height of a polyline (a safe path's centerline) at the point nearest to `position`, ignoring
+-- height when finding the nearest point.
+local function pathSurface(points)
+	return function(position)
+		local flatP = Vector3.new(position.X, 0, position.Z)
+		local best, bestY = math.huge, points[1].Y
+		for index = 1, #points - 1 do
+			local a, b = points[index], points[index + 1]
+			local fa, fb = Vector3.new(a.X, 0, a.Z), Vector3.new(b.X, 0, b.Z)
+			local ab = fb - fa
+			local t = math.clamp((flatP - fa):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1)
+			local d = (flatP - (fa + ab * t)).Magnitude
+			if d < best then
+				best, bestY = d, a.Y + (b.Y - a.Y) * t
+			end
+		end
+		return bestY
 	end
-	for index = 1, #pathPoints - 1 do
-		local a, b = pathPoints[index], pathPoints[index + 1]
-		if z <= b.Z then
-			local t = (z - a.Z) / (b.Z - a.Z)
-			return a.Y + (b.Y - a.Y) * t
+end
+
+-- Walks through `points` in order, checking the character stays on `surfaceAt` (default: the
+-- polyline itself). walkTo gives each leg 8 s, so long legs are split into steps of at most 40 studs.
+local function walkPath(humanoid, root, points, standHeight, surfaceAt)
+	surfaceAt = surfaceAt or pathSurface(points)
+	for _, point in points do
+		local from = root.Position
+		local flatDistance = ((point - from) * Vector3.new(1, 0, 1)).Magnitude
+		local steps = math.max(1, math.ceil(flatDistance / 40))
+		for stepIndex = 1, steps do
+			if not walkTo(humanoid, root, from:Lerp(point, stepIndex / steps), surfaceAt, standHeight) then
+				return false
+			end
 		end
 	end
-	return 0
+	return true
 end
+
+-- Layer 1's safe path surface, for older callers.
+local surfaceAt = pathSurface(Layouts.Layer1.safePath.points)
 
 -- Shared with other Studio tests (CarryTests).
 GrayboxWalk.CLIMB = CLIMB
@@ -196,6 +217,9 @@ GrayboxWalk.topOf = topOf
 GrayboxWalk.jump = jump
 GrayboxWalk.walkTo = walkTo
 GrayboxWalk.surfaceAt = surfaceAt
+GrayboxWalk.pathSurface = pathSurface
+GrayboxWalk.walkPath = walkPath
+GrayboxWalk.onPad = onPad
 
 function GrayboxWalk.run(runs)
 	task.spawn(function()
@@ -238,14 +262,11 @@ function GrayboxWalk.run(runs)
 
 			if run.climbOk then
 				local homeStart = os.clock()
-				local ledge = pads[#pads]
-				run.homeOk = walkTo(humanoid, root, Vector3.new(27, topOf(ledge), -86), surfaceAt, standHeight)
-					and walkTo(humanoid, root, Vector3.new(27, topOf(ledge), -78), surfaceAt, standHeight)
-					and walkTo(humanoid, root, Vector3.new(27, 9, -47), surfaceAt, standHeight)
-					and walkTo(humanoid, root, Vector3.new(27, 0, -12), surfaceAt, standHeight)
-					and walkTo(humanoid, root, Vector3.new(12, 0, -4), function()
-						return 0
-					end, standHeight)
+				local layout = Layouts.Layer1
+				run.homeOk = walkPath(humanoid, root, layout.safePath.points, standHeight)
+					and walkPath(humanoid, root, layout.safeLane, standHeight, function()
+						return layout.base
+					end)
 				run.homeSeconds = os.clock() - homeStart
 			end
 			humanoid:MoveTo(root.Position)
