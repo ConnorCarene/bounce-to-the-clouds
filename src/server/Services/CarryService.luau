@@ -2,10 +2,14 @@
 	CarryService: grabbing a critter, carrying it home, and the drop rule (design-plan.md §4 "Carry
 	and drop rules", obby-building.md §8.3). Everything here is decided on the server.
 
-	- Grab: a ProximityPrompt on each CritterSpawn marker. The server checks the player is within
-	  Config.Carry.GrabRange and not already carrying. One critter at a time. The marker hides until
-	  the critter respawns there.
-	- Carry: a placeholder critter (ball + name label) floats above the player's head.
+	- Hunt: the critter at each spawn hides as a cloud among decoys, and bursts to reveal its size
+	  and mutation when caught. That's all in HuntService; this module asks it to dress a spawn when
+	  it becomes available and to play the catch.
+	- Grab: a "Poke" ProximityPrompt on each CritterSpawn marker (which sits in the critter's
+	  cloud). The server checks the player is within Config.Carry.GrabRange and not already
+	  carrying. One critter at a time. Its clouds are gone until the critter respawns there.
+	- Carry: the Puff model at the caught size and colours rides above the player's head (a
+	  placeholder ball if the place has no Puff model).
 	- Deliver: standing on your OWN nest plot while carrying stores the critter (in-memory count for
 	  now; no economy or saving yet).
 	- Drop rule: checked at Config.Carry.CheckRate per second from the HumanoidRootPart position
@@ -21,7 +25,8 @@
 	  the checks during launches and teleports.
 	- A dropped critter goes straight back to its spawn ledge.
 
-	Player attributes (read by the UI and the Studio tests): Carrying (species or nil), Delivered
+	Player attributes (read by the UI and the Studio tests): Carrying (species or nil), CarryingSize,
+	CarryingMutation, Delivered
 	(count), DropCount, LastDropReason.
 ]]
 
@@ -31,6 +36,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local HuntService = require(script.Parent.HuntService)
 local PlotService = require(script.Parent.PlotService)
 local Zones = require(script.Parent.Zones)
 
@@ -39,7 +46,8 @@ local CarryService = {}
 type CarryState = {
 	spawn: BasePart,
 	species: string,
-	visual: BasePart,
+	roll: CritterRoll.Roll,
+	visual: Instance,
 	-- Height of the last floor the player stood on (raycast), nil until known.
 	lastFloorY: number?,
 }
@@ -97,12 +105,17 @@ local function inSafeZone(position: Vector3, lastFloorY: number?): boolean
 	return false
 end
 
+-- An available spawn has its critter out, hiding as a cloud among decoys (HuntService). The marker
+-- itself stays invisible; it sits inside the critter's cloud and carries its prompt.
 local function setSpawnAvailable(spawn: BasePart, available: boolean)
 	spawn:SetAttribute("Available", available)
-	spawn.Transparency = if available then (spawn:GetAttribute("VisibleTransparency") or 0) else 1
+	spawn.Transparency = 1
 	local prompt = spawn:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
 		prompt.Enabled = available
+	end
+	if available then
+		HuntService.dress(spawn)
 	end
 end
 
@@ -153,6 +166,8 @@ local function endCarry(player: Player): CarryState?
 		state.visual:Destroy()
 	end
 	player:SetAttribute("Carrying", nil)
+	player:SetAttribute("CarryingSize", nil)
+	player:SetAttribute("CarryingMutation", nil)
 	return state
 end
 
@@ -181,8 +196,10 @@ local function deliver(player: Player)
 	if stat then
 		stat.Value = delivered[player]
 	end
-	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, state.species, delivered[player]))
-	toast(player, "+1 " .. state.species)
+	local name = CritterRoll.describe(state.roll)
+	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, delivered[player]))
+	toast(player, "+1 " .. name)
+	HuntService.forget(state.spawn)
 	task.delay(Config.Carry.RespawnAfterDeliverSeconds, setSpawnAvailable, state.spawn, true)
 end
 
@@ -195,20 +212,24 @@ local function grab(player: Player, spawn: BasePart)
 	if not root or not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	if (root.Position - spawn.Position).Magnitude > Config.Carry.GrabRange then
+	if (root.Position - spawn.Position).Magnitude > Config.Carry.GrabRange or not HuntService.canPoke(player) then
 		return
 	end
 	local species = spawn:GetAttribute("Species") or "Critter"
 	setSpawnAvailable(spawn, false)
+	local roll = HuntService.catch(player, spawn)
 	carrying[player] = {
 		spawn = spawn,
 		species = species,
-		visual = makeCarriedVisual(player, species, root),
+		roll = roll,
+		visual = HuntService.makeCarriedVisual(player, roll, root) or makeCarriedVisual(player, species, root),
 		lastFloorY = floorBelow(player, root),
 	}
 	offRouteSince[player] = nil
+	player:SetAttribute("CarryingSize", CritterRoll.SIZES[roll.size].name)
+	player:SetAttribute("CarryingMutation", roll.mutation)
 	player:SetAttribute("Carrying", species)
-	print(string.format("[Carry] %s grabbed %s", player.Name, species))
+	print(string.format("[Carry] %s grabbed %s", player.Name, CritterRoll.describe(roll)))
 end
 
 -- Skip the drop checks for `seconds` (default Config.Carry.DropImmuneSeconds). Call it before
@@ -281,12 +302,12 @@ local function setupSpawn(spawn: Instance)
 	if not spawn:IsA("BasePart") or spawn:FindFirstChildOfClass("ProximityPrompt") then
 		return
 	end
-	spawn:SetAttribute("VisibleTransparency", spawn.Transparency)
+	-- Same prompt as every decoy cloud (HuntService), so it gives nothing away.
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Grab"
-	prompt.ObjectText = spawn:GetAttribute("Species") or "Critter"
+	prompt.ActionText = "Poke"
+	prompt.ObjectText = "Cloud"
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = Config.Carry.GrabRange
+	prompt.MaxActivationDistance = Config.Hunt.PokeRange
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spawn
 	prompt.Triggered:Connect(function(player)
@@ -330,6 +351,7 @@ function CarryService.start()
 	toastRemote = Instance.new("RemoteEvent")
 	toastRemote.Name = "Toast"
 	toastRemote.Parent = remotes
+	HuntService.start(remotes, toastRemote)
 
 	for _, spawn in CollectionService:GetTagged("CritterSpawn") do
 		setupSpawn(spawn)

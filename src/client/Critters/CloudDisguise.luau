@@ -1,0 +1,227 @@
+--[[
+	CloudDisguise: brings the hunt's clouds to life on each player's device (visual only).
+
+	HuntService puts out Models tagged "CloudDisguise": a critter's cloud and its decoys. Every
+	cloud bobs gently; a wisp ("Kind" = "Wisp") floats and drifts in a small loop. The critter's
+	cloud also shows its tell ("Tell" attribute), now and then, so it takes a moment of watching:
+	  Nub   the little nub on top twitches
+	  Feet  two blue feet poke out, shuffle, and tuck back in
+	  Zzz   z's float up in short bursts (SleepZzz)
+	A cloud with "Shimmer" (a mutated critter) glints every few seconds.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+
+local SleepZzz = require(script.Parent.SleepZzz)
+
+local CloudDisguise = {}
+
+local TAG = "CloudDisguise"
+local ANIMATE_WITHIN = 160 -- studs from the camera
+
+local LUMP_BOB = 0.05 -- studs at scale 1
+local LUMP_SWAY_DEG = 1.5
+local WISP_BOB = 0.3
+local WISP_DRIFT = 0.45 -- radius of the wisp's drift loop, studs at scale 1
+
+local NUB_EVERY = NumberRange.new(1.5, 4)
+local NUB_TIME = 0.45
+local FEET_HIDDEN = NumberRange.new(3, 7)
+local FEET_OUT = NumberRange.new(1.2, 2.2)
+local FEET_MOVE = 0.22 -- seconds to poke out or tuck in
+local ZZZ_ON = 2.5
+local ZZZ_OFF = NumberRange.new(2.5, 5)
+local GLINT_EVERY = NumberRange.new(3, 6)
+
+local rng = Random.new()
+local clouds: { [Model]: any } = {}
+
+local function makeGlint(parent: BasePart): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Glint"
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Rate = 0
+	emitter.Lifetime = NumberRange.new(0.5, 0.8)
+	emitter.Speed = NumberRange.new(0.5, 1.5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.45),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Color = ColorSequence.new(Color3.fromHex("FFF6C8"))
+	emitter.Parent = parent
+	return emitter
+end
+
+local function add(model: Instance)
+	if not model:IsA("Model") or clouds[model] then
+		return
+	end
+	local pivot = model:GetPivot()
+	local c = {
+		pivot = pivot,
+		kind = model:GetAttribute("Kind") or "Lump",
+		tell = model:GetAttribute("Tell"),
+		scale = model:GetAttribute("CloudScale") or 1,
+		phase = rng:NextNumber(0, 2 * math.pi),
+		parts = {},
+		rest = {},
+		roles = {},
+		cframes = {},
+		timer = 0,
+		tellAge = -1,
+		feetState = "hidden",
+		zzz = nil,
+		glint = nil,
+		glintTimer = rng:NextNumber(GLINT_EVERY.Min, GLINT_EVERY.Max),
+	}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(c.parts, part)
+			table.insert(c.rest, pivot:ToObjectSpace(part.CFrame))
+			local role = if part.Name == "Tell_Nub"
+				then "nub"
+				elseif string.find(part.Name, "Tell_Foot") then "foot"
+				else "cloud"
+			table.insert(c.roles, role)
+		end
+	end
+	if c.tell == "Nub" then
+		c.timer = rng:NextNumber(NUB_EVERY.Min, NUB_EVERY.Max)
+	elseif c.tell == "Feet" then
+		c.timer = rng:NextNumber(FEET_HIDDEN.Min, FEET_HIDDEN.Max)
+	elseif c.tell == "Zzz" and model.PrimaryPart then
+		c.zzz = SleepZzz.new(model.PrimaryPart, c.scale * 0.8)
+		c.timer = rng:NextNumber(0.5, 2)
+	end
+	if model:GetAttribute("Shimmer") and model.PrimaryPart then
+		c.glint = makeGlint(model.PrimaryPart)
+	end
+	clouds[model] = c
+end
+
+local function remove(model: Instance)
+	local c = clouds[model :: Model]
+	if c then
+		if c.zzz then
+			c.zzz:destroy()
+		end
+		clouds[model :: Model] = nil
+	end
+end
+
+-- 0 = tucked in, 1 = all the way out
+local function feetOut(c): number
+	if c.feetState == "out" then
+		return 1
+	elseif c.feetState == "poking" then
+		return 1 - math.max(0, c.timer) / FEET_MOVE
+	elseif c.feetState == "tucking" then
+		return math.max(0, c.timer) / FEET_MOVE
+	end
+	return 0
+end
+
+local function updateTell(c, dt: number)
+	c.timer -= dt
+	if c.tell == "Nub" then
+		if c.tellAge >= 0 then
+			c.tellAge += dt
+			if c.tellAge > NUB_TIME then
+				c.tellAge = -1
+			end
+		elseif c.timer <= 0 then
+			c.tellAge = 0
+			c.timer = rng:NextNumber(NUB_EVERY.Min, NUB_EVERY.Max)
+		end
+	elseif c.tell == "Feet" then
+		c.tellAge += dt
+		if c.timer <= 0 then
+			if c.feetState == "hidden" then
+				c.feetState, c.timer = "poking", FEET_MOVE
+			elseif c.feetState == "poking" then
+				c.feetState, c.timer = "out", rng:NextNumber(FEET_OUT.Min, FEET_OUT.Max)
+			elseif c.feetState == "out" then
+				c.feetState, c.timer = "tucking", FEET_MOVE
+			else
+				c.feetState, c.timer = "hidden", rng:NextNumber(FEET_HIDDEN.Min, FEET_HIDDEN.Max)
+			end
+		end
+	elseif c.zzz then
+		if c.timer <= 0 then
+			c.zzz.active = not c.zzz.active
+			c.timer = if c.zzz.active then ZZZ_ON else rng:NextNumber(ZZZ_OFF.Min, ZZZ_OFF.Max)
+		end
+		c.zzz:update(dt)
+	end
+end
+
+local function step(c, dt: number, now: number)
+	updateTell(c, dt)
+	if c.glint then
+		c.glintTimer -= dt
+		if c.glintTimer <= 0 then
+			c.glintTimer = rng:NextNumber(GLINT_EVERY.Min, GLINT_EVERY.Max)
+			c.glint:Emit(2)
+		end
+	end
+
+	local s = c.scale
+	local t = now + c.phase
+	local base
+	if c.kind == "Wisp" then
+		local drift = Vector3.new(math.cos(t * 0.35), 0, math.sin(t * 0.35)) * WISP_DRIFT * s
+		base = c.pivot
+			* CFrame.new(drift + Vector3.new(0, math.sin(t * 1.1) * WISP_BOB * s, 0))
+			* CFrame.Angles(0, 0, math.rad(math.sin(t * 0.7) * 3))
+	else
+		base = c.pivot
+			* CFrame.new(0, (math.sin(t * 1.4) * 0.5 + 0.5) * LUMP_BOB * s, 0)
+			* CFrame.Angles(0, 0, math.rad(math.sin(t * 0.9) * LUMP_SWAY_DEG))
+	end
+
+	local out = if c.tell == "Feet" then feetOut(c) else 0
+	for i, part in c.parts do
+		local rest = c.rest[i]
+		local role = c.roles[i]
+		if role == "nub" and c.tellAge >= 0 then
+			local a = c.tellAge
+			local hop = math.abs(math.sin(a / NUB_TIME * math.pi)) * 0.18 * s
+			local jiggle = math.sin(a * 45) * 0.07 * s * (1 - a / NUB_TIME)
+			rest = CFrame.new(jiggle, hop, 0) * rest
+		elseif role == "foot" and out > 0 then
+			local poke = part:GetAttribute("PokeOut")
+			if typeof(poke) == "Vector3" then
+				local side = if rest.Position.X < 0 then 0 else math.pi
+				local tap = if c.feetState == "out" then math.max(0, math.sin(c.tellAge * 9 + side)) * 0.1 * s else 0
+				rest = CFrame.new(poke * out + Vector3.new(0, tap, 0)) * rest
+			end
+		end
+		c.cframes[i] = base * rest
+	end
+	workspace:BulkMoveTo(c.parts, c.cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+function CloudDisguise.start()
+	for _, model in CollectionService:GetTagged(TAG) do
+		add(model)
+	end
+	CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(TAG):Connect(remove)
+
+	RunService.RenderStepped:Connect(function(dt)
+		local now = os.clock()
+		local camera = workspace.CurrentCamera
+		local eye = camera and camera.CFrame.Position or Vector3.zero
+		for model, c in clouds do
+			if model.Parent and (c.pivot.Position - eye).Magnitude < ANIMATE_WITHIN then
+				step(c, dt, now)
+			end
+		end
+	end)
+end
+
+return CloudDisguise

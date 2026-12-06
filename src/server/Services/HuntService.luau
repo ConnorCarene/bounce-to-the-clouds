@@ -1,0 +1,517 @@
+--[[
+	HuntService: critters hide as clouds, and burst to reveal what they are when caught.
+	CarryService owns the carry itself; this module owns what sits at a spawn and what a catch is.
+
+	- Dress: while a CritterSpawn marker is available, its critter waits near it disguised as a
+	  cloud: a lump on the ground or a floating wisp. Config.Hunt.DecoysPerSpawn decoy clouds are
+	  scattered around it. The marker itself is invisible and moves onto the critter's cloud, so its
+	  "Poke" prompt is the critter's. Every decoy has the same prompt.
+	- Hints: the critter's cloud is sized by its bucket (small / medium / large, Config.Hunt.Buckets)
+	  and shows one tell (Config.Hunt.Tells): a twitching nub, feet poking out, or floating z's. A
+	  mutated critter's cloud glints now and then. Decoys get a random bucket size and no tell.
+	  The tells are animated on each player's device (src/client/Critters/CloudDisguise).
+	- Roll: the critter is rolled when it first appears (CritterRoll.roll) and the roll stays on the
+	  server, so nobody can read it off the cloud. A dropped critter comes back with the same roll;
+	  a delivered one is forgotten, and its spawn rolls a new one.
+	- Poke a decoy: it puffs away ("Just a cloud..."), the player can't poke again for
+	  Config.Hunt.WrongPokeCooldown, and it reforms somewhere else later.
+	- Catch: every cloud at the spawn puffs away, and Remotes.CatchReveal tells every client what
+	  was caught, where (src/client/Critters/CatchReveal plays it). The carried critter is a copy of
+	  the Puff model at its size and mutation colours.
+
+	The Puff model is read from ServerStorage.Puff and copied to ReplicatedStorage.CritterModels
+	so clients can show it. Without it, the carry falls back to CarryService's placeholder ball.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+
+type Roll = CritterRoll.Roll
+
+local HuntService = {}
+
+local CLOUD_COLOR = Color3.fromHex("F4F7FC")
+local FEET_COLOR = Color3.fromHex("7E9DDA")
+local WISP_HEIGHT = 2.6 -- studs above the ground at scale 1
+
+-- Ball layouts, { offset from the cloud's ground point (or wisp centre), diameter } at scale 1.
+-- The first ball is "Main".
+local LUMP = {
+	{ Vector3.new(0, 1.05, 0), 2.3 },
+	{ Vector3.new(-1.0, 0.75, 0.15), 1.6 },
+	{ Vector3.new(1.05, 0.7, -0.1), 1.5 },
+	{ Vector3.new(0.35, 1.75, 0.1), 1.4 },
+	{ Vector3.new(-0.4, 0.55, -0.7), 1.1 },
+}
+local WISP = {
+	{ Vector3.new(0, 0, 0), 1.5 },
+	{ Vector3.new(-0.95, -0.1, 0.1), 1.1 },
+	{ Vector3.new(0.9, 0.05, -0.05), 1.2 },
+	{ Vector3.new(0.2, 0.45, 0.2), 0.9 },
+}
+-- Where tells sit: nub on top; feet tucked inside, with the offset they poke out by.
+local TELL_SPOTS = {
+	Lump = {
+		nub = Vector3.new(0.35, 2.35, 0.1),
+		feet = { Vector3.new(-0.45, 0.3, -0.45), Vector3.new(0.45, 0.3, -0.45) },
+		pokeOut = Vector3.new(0, -0.05, -0.75),
+	},
+	Wisp = {
+		nub = Vector3.new(0.2, 0.85, 0.2),
+		feet = { Vector3.new(-0.35, -0.1, 0), Vector3.new(0.35, -0.1, 0) },
+		pokeOut = Vector3.new(0, -0.75, -0.1),
+	},
+}
+
+type Dressing = { cloud: Model?, decoys: { Model } }
+
+local rng = Random.new()
+local rolls: { [BasePart]: Roll } = {}
+local dressed: { [BasePart]: Dressing } = {}
+local lastWrongPoke: { [Player]: number } = {}
+
+local folder: Folder
+local revealRemote: RemoteEvent
+local poofRemote: RemoteEvent
+local toastRemote: RemoteEvent
+local template: Model? = nil
+
+local function part(props: { [string]: any }): BasePart
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	return p
+end
+
+local function jitter(amount: number): number
+	return rng:NextNumber(-amount, amount)
+end
+
+-- A cloud: lumpy balls with an optional tell. `ground` is the point on the floor under it.
+local function buildCloud(kind: string, scale: number, ground: Vector3, tell: string?, shimmer: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "Cloud"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local yaw = CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
+	local base = CFrame.new(ground) * yaw
+	if kind == "Wisp" then
+		base *= CFrame.new(0, WISP_HEIGHT * scale, 0)
+	end
+
+	for i, ball in if kind == "Wisp" then WISP else LUMP do
+		local offset = ball[1] + Vector3.new(jitter(0.12), jitter(0.08), jitter(0.12))
+		local d = ball[2] * (1 + jitter(0.1)) * scale
+		part({
+			Name = if i == 1 then "Main" else "Puff" .. i,
+			Size = Vector3.new(d, d, d),
+			CFrame = base * CFrame.new(offset * scale),
+			Color = CLOUD_COLOR,
+			CastShadow = kind ~= "Wisp",
+			Parent = model,
+		})
+	end
+	model.PrimaryPart = model:FindFirstChild("Main") :: BasePart
+
+	local spots = TELL_SPOTS[kind]
+	if tell == "Nub" then
+		local d = 0.5 * scale
+		part({
+			Name = "Tell_Nub",
+			Size = Vector3.new(d, d, d),
+			CFrame = base * CFrame.new(spots.nub * scale),
+			Color = CLOUD_COLOR,
+			Parent = model,
+		})
+	elseif tell == "Feet" then
+		for i, spot in spots.feet do
+			local d = 0.6 * scale
+			local foot = part({
+				Name = if i == 1 then "Tell_FootL" else "Tell_FootR",
+				Size = Vector3.new(d, d, d),
+				CFrame = base * CFrame.new(spot * scale),
+				Color = FEET_COLOR,
+				Parent = model,
+			})
+			foot:SetAttribute("PokeOut", spots.pokeOut * scale)
+		end
+	end
+
+	model.WorldPivot = base
+	model:SetAttribute("Kind", kind)
+	model:SetAttribute("CloudScale", scale)
+	model:SetAttribute("Tell", tell)
+	model:SetAttribute("Shimmer", shimmer)
+	model:AddTag("CloudDisguise")
+	return model
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+local function refreshGroundFilter()
+	local ignore: { Instance } = { folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	groundParams.FilterDescendantsInstances = ignore
+end
+
+-- The floor height at `point`, if there's floor there within a stud and a half of `nearY`.
+local function groundAt(point: Vector3, nearY: number): number?
+	local hit = workspace:Raycast(Vector3.new(point.X, nearY + 3, point.Z), Vector3.new(0, -6, 0), groundParams)
+	if hit and math.abs(hit.Position.Y - nearY) <= 1.5 then
+		return hit.Position.Y
+	end
+	return nil
+end
+
+-- A random spot on the floor within `radius` of `center`, clear of `taken`.
+local function pickSpot(center: Vector3, groundY: number, radius: number, taken: { Vector3 }): Vector3?
+	for _ = 1, 20 do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local dist = math.sqrt(rng:NextNumber()) * radius
+		local p = center + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+		local y = groundAt(p, groundY)
+		if y then
+			local spot = Vector3.new(p.X, y, p.Z)
+			local clear = true
+			for _, other in taken do
+				if ((other - spot) * Vector3.new(1, 0, 1)).Magnitude < Config.Hunt.MinSpacing then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				return spot
+			end
+		end
+	end
+	return nil
+end
+
+local function cloudScale(bucket: string): number
+	return Config.Hunt.Buckets[bucket].scale * (1 + jitter(Config.Hunt.CloudJitter))
+end
+
+local function randomBucket(): string
+	local order = Config.Hunt.BucketOrder
+	return order[rng:NextInteger(1, #order)]
+end
+
+local function randomKind(): string
+	return if rng:NextNumber() < Config.Hunt.WispChance then "Wisp" else "Lump"
+end
+
+-- Studio only: the Workspace attribute HuntForce, e.g. "Giant Rainbow" or "Big surprise".
+local function forcedRoll(): { [string]: any }?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local text = workspace:GetAttribute("HuntForce")
+	if type(text) ~= "string" or text == "" then
+		return nil
+	end
+	local force: { [string]: any } = {}
+	for word in string.gmatch(string.lower(text), "%a+") do
+		for i, size in CritterRoll.SIZES do
+			if string.lower(size.name) == word then
+				force.size = i
+			end
+		end
+		for name in CritterRoll.MUTATIONS do
+			if string.lower(name) == word then
+				force.mutation = name
+			end
+		end
+		if word == "none" then
+			force.mutation = ""
+		elseif word == "surprise" then
+			force.surprise = true
+		end
+	end
+	return force
+end
+
+local function rollFor(spawn: BasePart): Roll
+	local roll = rolls[spawn]
+	if not roll then
+		local luck = if spawn:GetAttribute("SkillLedge") then Config.Hunt.SkillLedgeLuck else 1
+		roll = CritterRoll.roll(rng, spawn:GetAttribute("Species") or "Critter", luck, forcedRoll())
+		rolls[spawn] = roll
+	end
+	return roll
+end
+
+local function homeOf(spawn: BasePart): (Vector3, number)
+	local home = spawn:GetAttribute("HomePosition")
+	if typeof(home) ~= "Vector3" then
+		home = spawn.Position
+		spawn:SetAttribute("HomePosition", home)
+	end
+	local groundY = spawn:GetAttribute("HomeGroundY")
+	if type(groundY) ~= "number" then
+		local hit = workspace:Raycast(home, Vector3.new(0, -10, 0), groundParams)
+		groundY = if hit then hit.Position.Y else home.Y - 1.5
+		spawn:SetAttribute("HomeGroundY", groundY)
+	end
+	return home, groundY
+end
+
+local function cloudPositions(d: Dressing): { Vector3 }
+	local list = {}
+	for _, model in if d.cloud then { d.cloud, table.unpack(d.decoys) } else d.decoys do
+		if model.Parent then
+			local pivot = model:GetPivot().Position
+			table.insert(list, pivot)
+		end
+	end
+	return list
+end
+
+local function puffAway(model: Model)
+	if model.Parent then
+		poofRemote:FireAllClients(model:GetPivot().Position, model:GetAttribute("CloudScale") or 1)
+		model:Destroy()
+	end
+end
+
+local addDecoy: (spawn: BasePart, d: Dressing) -> ()
+
+local function pokeDecoy(player: Player, spawn: BasePart, d: Dressing, decoy: Model)
+	if not decoy.Parent or not HuntService.canPoke(player) then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local main = decoy.PrimaryPart
+	if not root or not main or (root.Position - main.Position).Magnitude > Config.Hunt.PokeRange + 2 then
+		return
+	end
+	lastWrongPoke[player] = os.clock()
+	local index = table.find(d.decoys, decoy)
+	if index then
+		table.remove(d.decoys, index)
+	end
+	puffAway(decoy)
+	toastRemote:FireClient(player, "Just a cloud...")
+	task.delay(Config.Hunt.DecoyReformSeconds, function()
+		if dressed[spawn] == d then
+			addDecoy(spawn, d)
+		end
+	end)
+end
+
+addDecoy = function(spawn: BasePart, d: Dressing)
+	local home, groundY = homeOf(spawn)
+	local spot = pickSpot(home, groundY, Config.Hunt.DecoyRadius, cloudPositions(d))
+	if not spot then
+		return
+	end
+	local decoy = buildCloud(randomKind(), cloudScale(randomBucket()), spot, nil, false)
+	decoy.Name = spawn.Name .. "_Decoy"
+	local main = decoy.PrimaryPart :: BasePart
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Poke"
+	prompt.ObjectText = "Cloud"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Hunt.PokeRange
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = main
+	prompt.Triggered:Connect(function(player)
+		pokeDecoy(player, spawn, d, decoy)
+	end)
+	decoy.Parent = folder
+	table.insert(d.decoys, decoy)
+end
+
+-- Puts the spawn's critter (rolling it if it's new) and its decoys out.
+function HuntService.dress(spawn: BasePart)
+	HuntService.clear(spawn, false)
+	refreshGroundFilter()
+	local roll = rollFor(spawn)
+	local home, groundY = homeOf(spawn)
+	local d: Dressing = { cloud = nil, decoys = {} }
+
+	local spot = pickSpot(home, groundY, Config.Hunt.CritterRadius, {}) or Vector3.new(home.X, groundY, home.Z)
+	local tells = Config.Hunt.Tells
+	local tell = tells[rng:NextInteger(1, #tells)]
+	local shimmer = Config.Hunt.MutationShimmer and roll.mutation ~= nil
+	local cloud = buildCloud(randomKind(), cloudScale(roll.bucket), spot, tell, shimmer)
+	cloud.Name = spawn.Name .. "_Critter"
+	cloud.Parent = folder
+	d.cloud = cloud
+	-- the marker (and its prompt) sits in the critter's cloud
+	spawn.CFrame = CFrame.new((cloud.PrimaryPart :: BasePart).Position)
+
+	dressed[spawn] = d
+	for _ = 1, Config.Hunt.DecoysPerSpawn do
+		addDecoy(spawn, d)
+	end
+end
+
+-- Removes the spawn's clouds. With `poof`, they puff away where everyone can see.
+function HuntService.clear(spawn: BasePart, poof: boolean)
+	local d = dressed[spawn]
+	if not d then
+		return
+	end
+	dressed[spawn] = nil
+	for _, model in if d.cloud then { d.cloud, table.unpack(d.decoys) } else d.decoys do
+		if poof then
+			puffAway(model)
+		else
+			model:Destroy()
+		end
+	end
+end
+
+-- After a decoy poke, a player has to wait a moment before poking again.
+function HuntService.canPoke(player: Player): boolean
+	local last = lastWrongPoke[player]
+	return last == nil or os.clock() - last >= Config.Hunt.WrongPokeCooldown
+end
+
+-- The spawn's critter is caught: puff its clouds away and play the reveal. Returns the roll.
+function HuntService.catch(player: Player, spawn: BasePart): Roll
+	local roll = rollFor(spawn)
+	local d = dressed[spawn]
+	local cloud = d and d.cloud
+	local position = if cloud and cloud.PrimaryPart then cloud.PrimaryPart.Position else spawn.Position
+	local scale = if cloud then cloud:GetAttribute("CloudScale") else 1
+	HuntService.clear(spawn, true)
+	revealRemote:FireAllClients({
+		catcher = player,
+		position = position,
+		cloudScale = scale,
+		species = roll.species,
+		size = roll.size,
+		mutation = roll.mutation,
+		bucket = roll.bucket,
+		surprise = roll.surprise,
+		label = CritterRoll.describe(roll),
+		rare = CritterRoll.isRare(roll),
+	})
+	print(
+		string.format(
+			"[Hunt] %s caught a %s (cloud %s%s)",
+			player.Name,
+			CritterRoll.describe(roll),
+			roll.bucket,
+			if roll.surprise then ", surprise" else ""
+		)
+	)
+	return roll
+end
+
+-- The critter was delivered: its spawn rolls a new one next time.
+function HuntService.forget(spawn: BasePart)
+	rolls[spawn] = nil
+end
+
+-- The carried critter: the Puff model at its size and colours, welded above the player's head and
+-- facing back toward the camera. nil if there's no Puff model in the place.
+function HuntService.makeCarriedVisual(player: Player, roll: Roll, root: BasePart): Model?
+	if not template then
+		return nil
+	end
+	local model = template:Clone()
+	model.Name = "CarriedCritter"
+	model:ScaleTo(template:GetScale() * CritterRoll.SIZES[roll.size].scale * Config.Hunt.CarryScale)
+	CritterRoll.applyMutation(model, roll.mutation)
+	model:PivotTo(
+		root.CFrame
+			* CFrame.new(0, root.Size.Y / 2 + 2.4, 0)
+			* CFrame.Angles(0, math.pi, 0)
+			* template:GetPivot().Rotation
+	)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = root
+			weld.Part1 = d
+			weld.Parent = d
+		end
+	end
+
+	local _, size = model:GetBoundingBox()
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(160, 30)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, size.Y + 0.8, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = CritterRoll.describe(roll)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = if roll.mutation
+		then Color3.fromHex(CritterRoll.MUTATIONS[roll.mutation].callout)
+		else Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = billboard
+	billboard.Adornee = root
+	billboard.Parent = model
+
+	model.Parent = player.Character
+	return model
+end
+
+function HuntService.start(remotes: Folder, toast: RemoteEvent)
+	toastRemote = toast
+	folder = Instance.new("Folder")
+	folder.Name = "CritterHunt"
+	folder.Parent = workspace
+
+	revealRemote = Instance.new("RemoteEvent")
+	revealRemote.Name = "CatchReveal"
+	revealRemote.Parent = remotes
+	poofRemote = Instance.new("RemoteEvent")
+	poofRemote.Name = "CloudPoof"
+	poofRemote.Parent = remotes
+
+	-- Share the Puff model with clients for the reveal.
+	local models = ReplicatedStorage:FindFirstChild("CritterModels")
+	if not models then
+		models = Instance.new("Folder")
+		models.Name = "CritterModels"
+		models.Parent = ReplicatedStorage
+	end
+	local existing = models:FindFirstChild("Puff")
+	local source = ServerStorage:FindFirstChild("Puff")
+	if existing and existing:IsA("Model") then
+		template = existing
+	elseif source and source:IsA("Model") then
+		local copy = source:Clone()
+		CritterRoll.makeInert(copy)
+		copy.Parent = models
+		template = copy
+	else
+		warn("[Hunt] no ServerStorage.Puff model: carried critters stay placeholder balls")
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastWrongPoke[player] = nil
+	end)
+end
+
+return HuntService

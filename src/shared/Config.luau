@@ -100,6 +100,68 @@ Config.Carry = {
 	FloorProbe = 1.5,
 }
 
+-- The critter hunt (src/server/Services/HuntService, src/shared/CritterRoll): critters hide at
+-- their spawns disguised as clouds among decoy clouds, and burst to reveal their size and mutation
+-- when poked. In Studio, set the Workspace attribute HuntForce (e.g. "Giant Rainbow",
+-- "Big surprise", "Tiny none") to force the next rolls while testing.
+Config.Hunt = {
+	-- Size roll, Tiny .. Giant, as weights (design-plan.md: 50/30/14/5/1).
+	SizeWeights = { 50, 30, 14, 5, 1 },
+	-- Mutation roll, checked in this order. Chances are per catch (design-plan.md).
+	MutationOdds = {
+		{ name = "Galaxy", chance = 0.001 },
+		{ name = "Rainbow", chance = 0.005 },
+		{ name = "Stormy", chance = 0.02 },
+		{ name = "Sunny", chance = 0.04 },
+	},
+	-- Spawns with the SkillLedge attribute multiply the mutation odds by this.
+	SkillLedgeLuck = 3,
+	-- The disguise cloud's size hints at the critter's size. Each bucket covers these size tiers;
+	-- a size in two buckets picks one at random. scale is the cloud's size.
+	BucketOrder = { "small", "medium", "large" },
+	Buckets = {
+		small = { sizes = { 1, 2 }, scale = 0.75 },
+		medium = { sizes = { 2, 3, 4 }, scale = 1.05 },
+		large = { sizes = { 4, 5 }, scale = 1.5 },
+	},
+	-- Chance the cloud undersells it: shown one bucket down, so the reveal lands one size above
+	-- the bucket ("Bigger than it looked!"). Only Big (shown small) and Giant (shown medium) can.
+	SurpriseChance = 0.03,
+	-- Each cloud's size wobbles by up to this fraction, so buckets don't read as exact.
+	CloudJitter = 0.08,
+	-- Catches of this size or above (or any mutation, or a surprise) get the big callout.
+	RareSizeFrom = 4,
+	-- Decoy clouds scattered around each spawn, and how far they spread, studs.
+	DecoysPerSpawn = 3,
+	DecoyRadius = 7,
+	-- The real critter stays this close to its spawn point, studs (inside the grab range).
+	CritterRadius = 4.5,
+	-- Clouds never sit closer together than this, studs.
+	MinSpacing = 2.6,
+	-- Chance a cloud is a floating wisp rather than a lump on the ground.
+	WispChance = 0.35,
+	-- Which tells the real critter can show (one per spawn): a twitching nub on top, little feet
+	-- poking out, or z's floating up. Decoys show none.
+	Tells = { "Nub", "Feet", "Zzz" },
+	-- A mutated critter's cloud glints now and then, so a sharp eye can spot a rare one.
+	MutationShimmer = true,
+	-- Prompt range for every cloud, real or decoy, studs.
+	PokeRange = 8,
+	-- Poking a decoy: it puffs away and reforms elsewhere after this long, and the player can't
+	-- poke again for WrongPokeCooldown seconds.
+	DecoyReformSeconds = 6,
+	WrongPokeCooldown = 1,
+	-- The carried critter is this fraction of its true size.
+	CarryScale = 0.6,
+	-- Placeholder sounds from Roblox's built-in content. Swap for Creator Store sounds.
+	Sounds = {
+		Poof = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.35, pitch = 1.6 },
+		Tick = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.6, pitch = 1 },
+		Land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.3 },
+		Rare = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.25, pitch = 1.8 },
+	},
+}
+
 -- Player settings applied by the server.
 Config.Players = {
 	-- Seconds before a character respawns after dying (Roblox default is 5).
