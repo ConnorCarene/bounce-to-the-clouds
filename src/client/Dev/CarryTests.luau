@@ -126,14 +126,14 @@ local function counts()
 	}
 end
 
--- Ground waypoints from the plaza to the plot, going around the catch cloud under the climb
--- (x -26..54, z -112..-30).
+-- Ground waypoints from the plaza to the plot, going around the catch clouds under layer 1
+-- (x -26..68, z -112..-30).
 local function waypointsToPlot(plot)
 	local target = Vector3.new(plot.Position.X, 0, plot.Position.Z)
 	local points = {}
 	if target.Z < -25 then
-		table.insert(points, Vector3.new(65, 0, -12))
-		table.insert(points, Vector3.new(65, 0, target.Z))
+		table.insert(points, Vector3.new(78, 0, -12))
+		table.insert(points, Vector3.new(78, 0, target.Z))
 	end
 	table.insert(points, target)
 	return points
@@ -323,6 +323,22 @@ tests[6] = {
 		result.stillCarrying = carrying() ~= nil
 		return result.deliveredDelta == 0 and result.dropDelta == 0 and result.stillCarrying
 	end,
+}
+
+-- Shared with the other Studio tests (SkySpringTests).
+CarryTests.helpers = {
+	character = character,
+	standHeight = standHeight,
+	teleport = teleport,
+	carrying = carrying,
+	ensureEmpty = ensureEmpty,
+	grab = grab,
+	counts = counts,
+	marker = marker,
+	pads = pads,
+	walkGround = walkGround,
+	plotByIndex = plotByIndex,
+	waypointsToPlot = waypointsToPlot,
 }
 
 function CarryTests.runAll()

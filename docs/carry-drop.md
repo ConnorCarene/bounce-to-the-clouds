@@ -11,9 +11,10 @@
   1. on your own plot → deliver
   2. inside a `DropImmune` window → skip (`CarryService.setDropImmune(player, seconds?)`, default 1.5 s, for launches and teleports)
   3. inside a `CatchCloud` → drop, reason `catchcloud`
-  4. more than `FallBelowFloor` (10) below the layer's base → `fell`
-  5. inside a `RouteZone` or the hub `SafeZone` → fine, the off-route timer resets
-  6. otherwise the off-route timer runs; at `OffRouteGrace` (0.4 s) → `offroute`. Exception: while falling straight down into a catch cloud, it waits up to twice the grace, so the drop is named `catchcloud`.
+  4. inside a `SafeZone` (the hub ground, the layer-2 landing area) → fine, the off-route timer resets. This comes before step 5 so a critter from a higher layer that rides the Home Cloud down isn't counted as fallen
+  5. more than `FallBelowFloor` (10) below the layer's base → `fell`
+  6. inside a `RouteZone` → fine, the off-route timer resets
+  7. otherwise the off-route timer runs; at `OffRouteGrace` (0.4 s) → `offroute`. Exception: while falling straight down into a catch cloud, it waits up to twice the grace, so the drop is named `catchcloud`.
   
   Dying (`died`) and leaving (`left`) drop it too. Every drop goes through `CarryService.dropCritter(player, reason)`. It logs `[Carry] <name> dropped <species> (<reason>)`, sets `DropCount` / `LastDropReason`, shows "Dropped!", and puts the critter straight back on its ledge.
 - **Respawn.** `Players.RespawnTime = 0.5`. Falling into the catch cloud doesn't kill: it's ground-level floor.

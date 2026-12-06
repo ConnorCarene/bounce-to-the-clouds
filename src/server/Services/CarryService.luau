@@ -203,11 +203,14 @@ local function checkPlayer(player: Player, state: CarryState, now: number)
 		return
 	end
 
+	-- The hub ground (and landing areas) is checked before "fell", so a critter from a higher layer
+	-- that rode the Home Cloud down to the plaza isn't treated as having fallen off its layer.
+	local onSafeGround = Zones.inTagged("SafeZone", position)
 	if Zones.inTagged("CatchCloud", position) then
 		CarryService.dropCritter(player, "catchcloud")
-	elseif position.Y < layerBaseY(state.spawn) - Config.Carry.FallBelowFloor then
+	elseif not onSafeGround and position.Y < layerBaseY(state.spawn) - Config.Carry.FallBelowFloor then
 		CarryService.dropCritter(player, "fell")
-	elseif Zones.inTagged("RouteZone", position) or Zones.inTagged("SafeZone", position) then
+	elseif onSafeGround or Zones.inTagged("RouteZone", position) then
 		offRouteSince[player] = nil
 	else
 		offRouteSince[player] = offRouteSince[player] or now
@@ -242,8 +245,11 @@ local function setupSpawn(spawn: Instance)
 end
 
 local function setupPlayer(player: Player)
-	local leaderstats = Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if not leaderstats then
+		leaderstats = Instance.new("Folder")
+		leaderstats.Name = "leaderstats"
+	end
 	local critters = Instance.new("IntValue")
 	critters.Name = "Critters"
 	critters.Parent = leaderstats

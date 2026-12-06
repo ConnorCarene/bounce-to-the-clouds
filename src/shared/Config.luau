@@ -23,9 +23,51 @@ Config.Movement = {
 Config.World = {
 	LayerSpacing = 1024,
 	Layers = {
-		{ name = "Meadow Hills", baseY = 0 },
-		{ name = "Kite Cliffs", baseY = 1024 },
+		-- bounce: the Bounce needed to reach the layer with its Sky Spring (design-plan.md §3).
+		{ name = "Meadow Hills", baseY = 0, bounce = 0 },
+		{ name = "Kite Cliffs", baseY = 1024, bounce = 1000 },
 	},
+}
+
+-- Sky Spring launches and Home Cloud rides (src/server/Services/SkySpringService). design-plan.md §4.
+Config.SkySpring = {
+	-- Length of the scripted launch flight, seconds.
+	FlightSeconds = 2.6,
+	-- A short launch also drops ~300 studs onto the fall-short cloud, so it gets longer.
+	ShortFlightSeconds = 3.4,
+	-- A full launch peaks this far above the landing ledge, then settles onto it, studs.
+	PeakAboveLedge = 12,
+	-- Below the threshold the launch peaks short of the ledge. How far short (studs, measured at the
+	-- feet) goes from ShortfallMax at Bounce 0 to ShortfallMin just under the threshold, on a log
+	-- scale: gap = Min + (Max - Min) * (1 - log10(1 + Bounce) / log10(1 + threshold)).
+	ShortfallMax = 300,
+	ShortfallMin = 10,
+	-- The fall-short cloud sits this far below the lowest possible short peak.
+	ShortfallCloudBelow = 20,
+	-- Standing this close above a pad or cloud (root height over its top) counts as standing on it.
+	PadHeight = 6,
+	-- After a flight or ride ends, the same player can't start another for this long, seconds.
+	Cooldown = 2,
+	-- The server accepts an arrival within this distance of the flight's target, studs.
+	ArrivalTolerance = 12,
+	-- A flight that hasn't reported its arrival this long after it should have ended is checked anyway.
+	-- Generous, because a streaming pause on the player's device holds the flight back.
+	ArrivalGrace = 4,
+	-- After the client reports an arrival, wait up to this long for the character's replicated
+	-- position to reach the target before judging it, seconds.
+	SettleSeconds = 0.6,
+	-- Wait at most this long for the destination to stream in before launching, seconds.
+	StreamTimeout = 5,
+	-- Home Cloud ride down to the plaza, seconds (the plan says 5 or less).
+	HomeRideSeconds = 4,
+	-- Where Home Cloud rides land: a ground point on the plaza.
+	HomeArrival = Vector3.new(0, 0, 14),
+	-- Anti-exploit: a player more than this far above their highest unlocked layer's base, outside a
+	-- flight or ride, is sent back to the plaza (design-plan.md §8 says ~30; layer 1 tops out at 18 and
+	-- the Springboard will bounce players, so this starts generous. Tune later).
+	HeightCeiling = 80,
+	-- How often the server runs the pad, cloud and height checks, per second.
+	CheckRate = 8,
 }
 
 -- Carrying critters and the drop rule (src/server/Services/CarryService). design-plan.md §4.

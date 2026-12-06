@@ -4,8 +4,10 @@ local Services = script.Parent.Services
 
 local CarryService = require(Services.CarryService)
 local PlotService = require(Services.PlotService)
+local SkySpringService = require(Services.SkySpringService)
 
 PlotService.start()
 CarryService.start()
+SkySpringService.start()
 
 print("[Bounce] server started")

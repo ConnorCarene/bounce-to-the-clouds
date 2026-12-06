@@ -4,6 +4,7 @@
 
 ![Overview](screenshots/graybox-overview.jpg)
 ![Climb](screenshots/graybox-climb.jpg)
+![Fast drop](screenshots/fast-drop.jpg)
 
 ## Who owns it
 
@@ -27,13 +28,16 @@ require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
 |---|---|---|
 | Plaza | round, 60 across, centered on the origin | Shared spawn in the middle |
 | Springboard (placeholder) | (18, 0, 0), orange | No logic |
-| Sky Spring to layer 2 (placeholder) | (−18, 0, 0), purple | Attribute `TargetLayer = 2`, no logic |
+| Sky Spring pad to layer 2 | (−18, 0, 0), purple, label "Kite Cliffs · 1,000" | Tag `SkySpring`, attributes `TargetLayer = 2`, `BounceThreshold = 1000`. See [sky-spring.md](sky-spring.md) |
 | Sky column marker | 60 across, 80 tall, over the plaza | See-through, no collision |
 | 12 nest plots | ring of radius 150, every 30°; plot 1 due north | 20×20 pads with a nest box facing the plaza; attribute `PlotIndex`. Radius 150 keeps plot 1 clear of where a jump off the critter ledge lands |
 | Layer 1 climb | runs north from the plaza (x = 0, z −36 to −94), then east | 6 jumps, pillars from the ground |
 | Critter ledge | 16×12 at top 18, centered (23.5, −88) | 3 `CritterSpawn` markers, Species "Puff" |
 | Safe path home | ledge → x = 27 → plaza edge at (27, 0, −12) | Two 16.7° ramps with a flat rest landing at height 9 between them; 6 wide; 1-stud lips both sides; no gaps, no hazards |
-| Catch-cloud floor | white pad on the ground under the climb and ramps | Visual for the CatchCloud volume |
+| Fast drop | off the ledge's east edge, then south: Fast01 (39.5, −88) top 14 → Fast02 (49.5, −88) top 10 → Fast03 (49.5, −78) top 6 → exit pad (52.5, −66) top 2 | Optional quick way down. Orange pillars. See below |
+| Fast-drop lane | exit pad → (52.5, 0, −28) → plaza edge (27.5, 0, −15) | Flat strip on the ground, curb on its west side so you don't walk back into the catch cloud |
+| Route arches | green over the safe path's start, orange over the fast drop's first jump | Labels "🛡 SAFE PATH" / "⚡ FAST DROP" (icon + color), walk-through |
+| Catch-cloud floors | white pads on the ground under layer 1 | Visual for the CatchCloud volumes |
 
 ### The climb (measured from the built parts by `GrayboxBuilder.audit()`)
 
@@ -48,12 +52,28 @@ require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
 
 All six are inside the Safe band as the brief tightened it: gaps 2–4, rises 4 or less, landings 5×5 or bigger.
 
+### The fast drop (measured by `GrayboxBuilder.auditFastDrop()`)
+
+| Jump | Gap | Drop | Landing | Distance from the safe path's lip | Safe path height alongside |
+|---|---|---|---|---|---|
+| Ledge → Fast01 | 6.0 | 4 | 4×4 | 7 | none (the ledge is the shared start) |
+| Fast01 → Fast02 | 6.0 | 4 | 4×4 | 17 | none (north of the path's start) |
+| Fast02 → Fast03 | 6.0 | 4 | 4×4 | 17 | 16.8 (10.8 above the pad) |
+| Fast03 → exit pad | 6.0 | 4 | 8×8 | 18 | 13.2 (11.2 above the pad) |
+
+- All four are in the **Standard** band (gaps 5–7, 4×4 landings). A −5 jump reaches 10.5, so a 6-stud gap leaves 4.5 studs of margin. That suits an optional route on layer 1. Later layers' fast drops get tighter.
+- **Separation:** where the two routes run side by side, the fast pads are 17–18 studs from the safe path and 10+ studs below it. The rule is 14.5 for a 5-stud drop and ~15.5 for 10, so no jump can cross between them. Fast01 sits next to the ledge itself, because both routes start there.
+- **Time:** 3 scripted runs took ~8–9 s from the ledge to the plaza edge, including the grab. The safe path takes ~6 s plus the walk from its end. **On layer 1 the fast drop saves little or no time**, because the safe path is short and straight. It's there to teach the choice. The real gap comes on taller layers, or by giving layer 1's safe path a switchback.
+
 ## Helper volumes (for the carry/drop task)
 
 All are invisible, with CanCollide, CanTouch and CanQuery off, attribute `Layer = 1`, in their own folders:
 
 - **RouteZone** (10, tag `RouteZone`, folder `RouteZones`): one per climb jump covering both pads and the gap between them, from 3 studs below the lower top to 14 above the higher one. One for the critter ledge. One per safe-path segment, following its slope, 8 wide (1 more than the lips each side), 2 studs longer, from 3 below to 10 above the walking surface.
-- **CatchCloud** (1, tag `CatchCloud`, folder `CatchClouds`): x −26 to 54, z −112 to −30, y −6 to 3.8. That's the ground under the climb, ledge and ramps, plus room for a running jump off the ledge. Its top sits above the root height of a character standing on the ground (~3.4), but below one standing on the start pad (~4.4).
+- **CatchCloud** (2, tag `CatchCloud`, folder `CatchClouds`), both y −6 to 3.8:
+  - `CatchCloud_Layer1`: x −26 to 44, z −112 to −30. That's the ground under the climb, ledge and ramps, plus ~13 studs around them.
+  - `CatchCloud_FastDrop`: x 44 to 68, z −112 to −70. That's the ground under and east of the fast drop's first three pads. It stops at the exit pad, which (top 2) and the lane south of it are ordinary hub ground.
+- **RouteZone** for the fast drop (5 more, 15 in all): one per jump, like the climb, plus `RouteZone_FastExit` over the exit pad and the lane. Its top sits above the root height of a character standing on the ground (~3.4), but below one standing on the start pad (~4.4).
 - **CritterSpawn** (3, tag `CritterSpawn`): balls on the critter ledge.
 - **SafeZone** (1, tag `SafeZone`, folder `Hub/SafeZones`): the hub ground, 340×340 centered on the plaza, y −6 to 14. It covers the plaza and the nest ring, so walking home on the ground never counts as off-route. The CatchCloud is checked first, so the ground right under layer 1 still drops a critter.
 
@@ -75,3 +95,4 @@ Home is your own nest plot (see [carry-drop.md](carry-drop.md)).
 
 - The scripted climb (4.6 s, plus ~2.5 s to walk from the spawn) is shorter than the plan's ~10 s. A real first-timer will be slower, but layer 1 may want one or two more jumps after the first playtest.
 - Players now spawn on their own nest plot (PlotService). The template SpawnLocation is only a fallback.
+- The builder also makes the layer-2 mock-up (`Workspace.Graybox.Layer2_KiteCliffs`), described in [sky-spring.md](sky-spring.md).
