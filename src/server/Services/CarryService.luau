@@ -11,8 +11,9 @@
 	- Carry: the Puff model at the caught size and colours rides above the player's head (a
 	  placeholder ball if the place has no Puff model).
 	- Deliver: standing on your OWN nest plot while carrying stores the critter in the player's
-	  collection (CritterInventory: in memory for now, no economy or saving yet), where the
-	  showcase pen (PenService) can show it.
+	  collection (CritterInventory, kept in the player's save), where the showcase pen
+	  (PenService) can show it. A catch is refused while the save is still loading or the
+	  collection is full (CritterInventory.canAdd), so a carried critter always has room.
 	- Drop rule: checked at Config.Carry.CheckRate per second from the HumanoidRootPart position
 	  against the tagged zones (see Zones). No Touched events, which miss fast falls. The critter drops
 	  if the player is
@@ -28,7 +29,7 @@
 
 	Player attributes (read by the UI and the Studio tests): Carrying (species or nil), CarryingSize,
 	CarryingMutation, Delivered
-	(count), DropCount, LastDropReason.
+	(critters ever delivered, saved as data.delivered), DropCount, LastDropReason.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -40,6 +41,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
+local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.PlotService)
 local Zones = require(script.Parent.Zones)
 
@@ -57,7 +59,6 @@ type CarryState = {
 local carrying: { [Player]: CarryState } = {}
 local offRouteSince: { [Player]: number } = {}
 local immuneUntil: { [Player]: number } = {}
-local delivered: { [Player]: number } = {}
 
 local toastRemote: RemoteEvent
 
@@ -163,22 +164,36 @@ function CarryService.dropCritter(player: Player, reason: string)
 	toast(player, "Dropped!")
 end
 
+-- The Delivered attribute and the Critters leaderstat.
+local function showDelivered(player: Player, count: number)
+	player:SetAttribute("Delivered", count)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local stat = leaderstats and leaderstats:FindFirstChild("Critters") :: IntValue?
+	if stat then
+		stat.Value = count
+	end
+end
+
 local function deliver(player: Player)
 	local state = endCarry(player)
 	if not state then
 		return
 	end
-	delivered[player] = (delivered[player] or 0) + 1
-	player:SetAttribute("Delivered", delivered[player])
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local stat = leaderstats and leaderstats:FindFirstChild("Critters") :: IntValue?
-	if stat then
-		stat.Value = delivered[player]
-	end
-	CritterInventory.add(player, state.roll)
+	local record =
+		CritterInventory.add(player, state.roll, state.spawn:GetAttribute("Zone"), state.spawn:GetAttribute("Stray"))
 	local name = CritterRoll.describe(state.roll)
-	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, delivered[player]))
-	toast(player, "+1 " .. name)
+	if record then
+		local data = PlayerData.get(player) :: PlayerData.Data
+		data.delivered += 1
+		showDelivered(player, data.delivered)
+		print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, data.delivered))
+		toast(player, "+1 " .. name)
+	else
+		-- Only if the collection filled up while carrying (canAdd is checked at the grab).
+		local _, reason = CritterInventory.canAdd(player)
+		warn(string.format("[Carry] %s couldn't keep %s: %s", player.Name, name, tostring(reason)))
+		toast(player, reason or "Couldn't keep that critter")
+	end
 	HuntService.forget(state.spawn)
 	if state.spawn:GetAttribute("Stray") then
 		-- A delivered stray is gone for good (StrayService cleans up its nook).
@@ -198,6 +213,11 @@ local function grab(player: Player, spawn: BasePart)
 		return
 	end
 	if (root.Position - spawn.Position).Magnitude > Config.Carry.GrabRange or not HuntService.canPoke(player) then
+		return
+	end
+	local canAdd, reason = CritterInventory.canAdd(player)
+	if not canAdd then
+		toast(player, reason or "You can't carry more critters")
 		return
 	end
 	local species = spawn:GetAttribute("Species") or "Critter"
@@ -311,7 +331,8 @@ local function setupPlayer(player: Player)
 	critters.Name = "Critters"
 	critters.Parent = leaderstats
 	leaderstats.Parent = player
-	player:SetAttribute("Delivered", 0)
+	local data = PlayerData.get(player)
+	showDelivered(player, if data then data.delivered else 0)
 	player:SetAttribute("DropCount", 0)
 
 	player.CharacterAdded:Connect(function(character)
@@ -350,7 +371,9 @@ function CarryService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		CarryService.dropCritter(player, "left")
 		immuneUntil[player] = nil
-		delivered[player] = nil
+	end)
+	PlayerData.onLoaded(function(player, data)
+		showDelivered(player, data.delivered)
 	end)
 
 	local interval = 1 / Config.Carry.CheckRate

@@ -2,8 +2,10 @@
 	SkySpringService: Bounce, Sky Spring launches and Home Cloud rides (design-plan.md §4 "How the gate
 	works" and "Ways down", v0.4).
 
-	- Bounce: a per-player number (attribute Bounce, leaderstat Bounce). No training yet. In Studio,
-	  the DevSetBounce remote sets it (for tests and trying things out).
+	- Bounce: a per-player number (attribute Bounce, leaderstat Bounce), saved as data.bounce
+	  (PlayerData), along with the highest layer landed on (data.highestLayerReached, attribute
+	  HighestLayerReached). No training yet. In Studio, the DevSetBounce remote sets it (for tests
+	  and trying things out).
 	- Launch: standing on a SkySpring pad starts one. The server decides the outcome:
 	    Bounce >= the layer's threshold -> "landed": the flight ends exactly on the layer's landing
 	      ledge. Capped: more Bounce never goes higher or farther.
@@ -36,12 +38,14 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CarryService = require(script.Parent.CarryService)
+local PlayerData = require(script.Parent.PlayerData)
 
 local SkySpringService = {}
 
 type Flight = {
 	kind: string, -- "launch" or "ride"
 	outcome: string?, -- "landed" / "short" for launches
+	layer: number?, -- for launches: the layer of the pad
 	start: Vector3,
 	peak: number,
 	target: Vector3,
@@ -99,6 +103,10 @@ end
 function SkySpringService.setBounce(player: Player, value: number)
 	value = math.max(0, math.floor(value))
 	player:SetAttribute("Bounce", value)
+	local data = PlayerData.get(player)
+	if data then
+		data.bounce = value
+	end
 	local stat = leaderstats(player):FindFirstChild("Bounce") :: IntValue?
 	if stat then
 		stat.Value = value
@@ -311,6 +319,12 @@ local function finishFlight(player: Player)
 		task.spawn(startRide, player, root.Position)
 	else
 		endFlight(player)
+		-- Landed on the layer: remember the highest one reached (saved).
+		local data = PlayerData.get(player)
+		if data and flight.layer and flight.layer > data.highestLayerReached then
+			data.highestLayerReached = flight.layer
+			player:SetAttribute("HighestLayerReached", flight.layer)
+		end
 	end
 end
 
@@ -358,6 +372,7 @@ local function launch(player: Player, pad: BasePart)
 	startFlight(player, {
 		kind = "launch",
 		outcome = outcome,
+		layer = layerIndex,
 		start = root.Position,
 		peak = peak,
 		target = target,
@@ -447,7 +462,9 @@ local function setupPlayer(player: Player)
 	local stat = Instance.new("IntValue")
 	stat.Name = "Bounce"
 	stat.Parent = leaderstats(player)
-	SkySpringService.setBounce(player, player:GetAttribute("Bounce") or 0)
+	local data = PlayerData.get(player)
+	SkySpringService.setBounce(player, if data then data.bounce else player:GetAttribute("Bounce") or 0)
+	player:SetAttribute("HighestLayerReached", if data then data.highestLayerReached else 1)
 	player:SetAttribute("LaunchCount", 0)
 	player:SetAttribute("RideCount", 0)
 	player:SetAttribute("ReturnCount", 0)
@@ -489,6 +506,11 @@ function SkySpringService.start()
 	for _, player in Players:GetPlayers() do
 		setupPlayer(player)
 	end
+	-- Saved Bounce and highest layer come back once the save loads.
+	PlayerData.onLoaded(function(player, data)
+		SkySpringService.setBounce(player, data.bounce)
+		player:SetAttribute("HighestLayerReached", data.highestLayerReached)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		flights[player] = nil
 		cooldownUntil[player] = nil

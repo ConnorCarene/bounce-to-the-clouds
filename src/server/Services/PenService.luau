@@ -5,10 +5,11 @@
 	- The pen: a fenced yard just off the plot's right-hand edge (as you face the plaza), with a
 	  sign at its front. If the plot already has a Model named CritterPen with a PenFloor part (the
 	  art pass), that one is used; otherwise a graybox pen is built here when the server starts.
-	  The sign carries the "Showcase" prompt (tag PenPrompt); PenPanel on the owner's device shows
-	  it only on their own pen and opens the picker.
+	  The sign shows the owner's name. The owner picks the pen's critters in the Critters menu
+	  (CritterMenu, the "Critters" button on screen), from anywhere.
 	- Slots: Config.Pen.Slots. Each holds a critter id from the owner's collection
-	  (CritterInventory) or nothing. With Config.Pen.AutoFill, a newly delivered critter takes an
+	  (CritterInventory) or 0. The slots are saved (PlayerData: data.pen), so the pen is back as
+	  it was when the owner rejoins. With Config.Pen.AutoFill, a newly delivered critter takes an
 	  empty slot by itself. The owner adds and removes critters through Remotes.CritterPen; the
 	  server checks they own the critter and that a slot is free.
 	- The critters: a copy of the Puff model at the critter's size (capped at
@@ -16,14 +17,15 @@
 	  wander, nap and react to petting on every player's device. Each slot is a cell of the yard;
 	  the critter's WanderRadius keeps it inside its cell, so critters stay apart and inside the
 	  fence. A critter too big to walk in its cell just bobbles in place.
-	- The pen is emptied when its owner leaves (the collection isn't saved yet).
+	- The pen's critters are taken away when its owner leaves (their choice stays in the save).
 
-	Remotes.CritterPen (RemoteFunction), from the owner's device:
+	Remotes.CritterPen (RemoteFunction), from the owner's device (the Critters menu):
 	  ("list")         -> state
 	  ("toggle", id)   -> state, after putting the critter in the pen or taking it out
-	  state = { slots = n, pen = { id or 0, ... }, critters = { { id, name, size, mutation }, ... },
-	            message = string? }
-	Remotes.CritterPenChanged (RemoteEvent) tells the owner's device to refresh an open picker.
+	  state = { loading = true } until the save has loaded, then
+	          { slots = n, pen = { id or 0, ... }, owned = n, max = n,
+	            critters = { { id, name, size, mutation, zone, stray }, ... }, message = string? }
+	Remotes.CritterPenChanged (RemoteEvent) tells the owner's device to refresh an open menu.
 
 	Studio: set the Workspace attribute PenGive (e.g. "Giant Galaxy", "Tiny none") to give every
 	player that critter, as if delivered. It clears itself.
@@ -38,6 +40,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
+local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.PlotService)
 
 local PenService = {}
@@ -52,7 +55,6 @@ local POST_WIDTH = 0.5
 local EDGE_MARGIN = 0.4 -- studs kept between a critter and the fence or the next cell
 
 type PenState = {
-	slots: { number }, -- critter id per slot, 0 = empty
 	models: { [number]: Model }, -- slot -> model
 	lastChange: number,
 }
@@ -65,10 +67,32 @@ local changedRemote: RemoteEvent
 local function getPen(player: Player): PenState
 	local pen = pens[player]
 	if not pen then
-		pen = { slots = table.create(Config.Pen.Slots, 0), models = {}, lastChange = 0 }
+		pen = { models = {}, lastChange = 0 }
 		pens[player] = pen
 	end
 	return pen
+end
+
+-- The saved slots (data.pen), or nil until the player's save has loaded.
+local function slotsOf(player: Player): { number }?
+	local data = PlayerData.get(player)
+	return if data and CritterInventory.ready(player) then data.pen else nil
+end
+
+-- Makes a loaded pen fit Config.Pen.Slots and hold only critters the player still owns, once each.
+local function sanitize(player: Player, data: PlayerData.Data)
+	local slots = {}
+	local seen = {}
+	for i = 1, Config.Pen.Slots do
+		local id = data.pen[i]
+		if type(id) == "number" and id ~= 0 and not seen[id] and CritterInventory.get(player, id) then
+			slots[i] = id
+			seen[id] = true
+		else
+			slots[i] = 0
+		end
+	end
+	data.pen = slots
 end
 
 local function part(props: { [string]: any }): BasePart
@@ -195,21 +219,6 @@ local function setupPen(plot: BasePart)
 	local critters = pen:FindFirstChild("Critters") or Instance.new("Folder")
 	critters.Name = "Critters"
 	critters.Parent = pen
-
-	local sign = pen:FindFirstChild("PenSign") or pen:FindFirstChild("PenFloor")
-	if sign and not sign:FindFirstChildOfClass("ProximityPrompt") then
-		-- Disabled for everyone until PenPanel turns it on for the pen's owner, on their device.
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ShowcasePrompt"
-		prompt.ActionText = "Showcase"
-		prompt.ObjectText = "Critter pen"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = false
-		prompt.Enabled = false
-		prompt:AddTag("PenPrompt")
-		prompt.Parent = sign
-	end
 end
 
 local function penOf(plot: BasePart): Model?
@@ -309,16 +318,17 @@ end
 -- Makes the pen's critters match its slots: only slots whose critter changed are rebuilt, so the
 -- others keep wandering.
 local function render(player: Player)
-	local pen = pens[player]
+	local pen = getPen(player)
+	local slots = slotsOf(player)
 	local plot = PlotService.getPlot(player)
 	local model = plot and penOf(plot)
 	local floor = model and model:FindFirstChild("PenFloor") :: BasePart?
 	local folder = model and model:FindFirstChild("Critters")
 	local template = HuntService.template()
-	if not (pen and floor and folder and template) then
+	if not (slots and floor and folder and template) then
 		return
 	end
-	for i, id in pen.slots do
+	for i, id in slots do
 		local current = pen.models[i]
 		if current and (current:GetAttribute("CritterId") ~= id or current.Parent ~= folder) then
 			current:Destroy()
@@ -346,7 +356,10 @@ local function clear(player: Player)
 end
 
 local function stateFor(player: Player, message: string?)
-	local pen = getPen(player)
+	local slots = slotsOf(player)
+	if not slots then
+		return { loading = true }
+	end
 	local critters = {}
 	for _, record in CritterInventory.list(player) do
 		table.insert(critters, {
@@ -354,30 +367,37 @@ local function stateFor(player: Player, message: string?)
 			name = CritterInventory.describe(record),
 			size = record.size,
 			mutation = record.mutation,
+			zone = record.zone,
+			stray = record.stray,
 		})
 	end
 	return {
 		slots = Config.Pen.Slots,
-		pen = table.clone(pen.slots),
+		pen = table.clone(slots),
+		owned = #critters,
+		max = Config.Save.MaxCritters,
 		critters = critters,
 		message = message,
 	}
 end
 
 local function toggle(player: Player, id: number): string?
-	local pen = getPen(player)
-	local slot = table.find(pen.slots, id)
+	local slots = slotsOf(player)
+	if not slots then
+		return "Still loading your critters..."
+	end
+	local slot = table.find(slots, id)
 	if slot then
-		pen.slots[slot] = 0
+		slots[slot] = 0
 	else
 		if not CritterInventory.get(player, id) then
 			return "You don't have that critter"
 		end
-		local free = table.find(pen.slots, 0)
+		local free = table.find(slots, 0)
 		if not free then
 			return "The pen is full"
 		end
-		pen.slots[free] = id
+		slots[free] = id
 	end
 	render(player)
 	return nil
@@ -402,11 +422,11 @@ local function onInvoke(player: Player, action: unknown, id: unknown)
 end
 
 local function onAdded(player: Player, record: CritterInventory.Record)
-	local pen = getPen(player)
-	if Config.Pen.AutoFill then
-		local free = table.find(pen.slots, 0)
+	local slots = slotsOf(player)
+	if slots and Config.Pen.AutoFill then
+		local free = table.find(slots, 0)
 		if free then
-			pen.slots[free] = record.id
+			slots[free] = record.id
 			render(player)
 		end
 	end
@@ -456,6 +476,12 @@ function PenService.start(remotes: Folder)
 	changedRemote.Parent = remotes
 
 	CritterInventory.Added:Connect(onAdded)
+	-- Registered after CritterInventory.start, so the player's critters are indexed by now.
+	PlayerData.onLoaded(function(player, data)
+		sanitize(player, data)
+		render(player)
+		changedRemote:FireClient(player)
+	end)
 
 	local function onPlayer(player: Player)
 		local function refreshSign()
@@ -464,6 +490,7 @@ function PenService.start(remotes: Folder)
 				signPlots[player] = plot
 				setSignText(plot, player.DisplayName .. "'s pen")
 			end
+			render(player)
 		end
 		player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshSign)
 		refreshSign()

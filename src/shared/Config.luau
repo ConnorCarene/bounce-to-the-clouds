@@ -217,10 +217,10 @@ Config.PlotTeleport = {
 	DropImmuneSeconds = 2,
 }
 
--- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/PenPanel):
+-- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/CritterMenu):
 -- a small fenced yard where a player shows off a few of the critters they've delivered. The
--- critters wander, nap and can be petted (CritterMotion). The owner picks which ones from the
--- "Showcase" prompt on the pen's sign.
+-- critters wander, nap and can be petted (CritterMotion). The owner picks which ones in the
+-- Critters menu (the "Critters" button on the left of the screen).
 Config.Pen = {
 	-- How many critters the pen shows. Later this can grow with Feathers, like nest slots.
 	Slots = 4,
@@ -236,6 +236,29 @@ Config.Pen = {
 	AutoFill = true,
 	-- Seconds between two changes by the same player (the server ignores faster ones).
 	ChangeCooldown = 0.25,
+}
+
+-- Saving player data (PlayerData): one DataStore entry per player (design-plan.md §8 "Saving").
+Config.Save = {
+	-- The DataStore name. Studio playtests use their own store, so test saves never touch real
+	-- players' data. Bump the "v1" only to start every player over (a wipe).
+	StoreName = "PlayerData_v1",
+	StudioStoreName = "PlayerData_Studio_v1",
+	-- Seconds between autosaves of each player (also refreshes the session lock).
+	AutosaveSeconds = 120,
+	-- A lock not refreshed for this long belongs to a server that crashed, so it can be taken.
+	-- Must be well over AutosaveSeconds.
+	LockStaleSeconds = 600,
+	-- When another server still holds a player's lock (they just hopped servers), how many times
+	-- to wait and ask again before giving up and asking them to rejoin.
+	LockRetries = 6,
+	LockRetrySeconds = 5,
+	-- Tries per DataStore call before it counts as failed, and the wait between them (doubles).
+	CallTries = 4,
+	CallRetrySeconds = 1,
+	-- Most critters one player can own. Until selling and merging exist, this keeps a save from
+	-- growing forever; at the cap, catching is refused with a message.
+	MaxCritters = 200,
 }
 
 -- Player settings applied by the server.
