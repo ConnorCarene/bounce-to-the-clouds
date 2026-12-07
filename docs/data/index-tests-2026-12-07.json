@@ -1,0 +1,143 @@
+{
+ "date": "2026-12-07",
+ "mode": "datastore (PlayerData_Studio_v1)",
+ "steps": [
+  {
+   "step": "join with a schema-1 save (4 Puff, 2 Flitwing owned)",
+   "expect": "index backfilled from owned critters",
+   "result": {
+    "found": 2,
+    "floors": [
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Puff[4,5,Stormy+Galaxy+Sunny+None] ??? ???",
+      "layer": 1,
+      "reached": true,
+      "complete": false
+     },
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Flitwing[2,1,None] ??? ???",
+      "layer": 2,
+      "reached": false,
+      "complete": false
+     }
+    ],
+    "total": 6,
+    "coins": 0
+   }
+  },
+  {
+   "step": "PenGive Big Sunny + IndexGive floor 1",
+   "expect": "Puff delivered+1, placeholders found, floor 1 complete",
+   "result": {
+    "found": 4,
+    "floors": [
+     {
+      "found": 3,
+      "claimed": false,
+      "species": "Puff[6,5,Stormy+Galaxy+Sunny+None] Dandelune[1,1,None] Bumbleburr[1,1,None]",
+      "layer": 1,
+      "reached": true,
+      "complete": true
+     },
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Flitwing[2,1,None] ??? ???",
+      "layer": 2,
+      "reached": true,
+      "complete": false
+     }
+    ],
+    "total": 6,
+    "coins": 0
+   }
+  },
+  {
+   "step": "claim floor 1",
+   "expect": "+500 Coins, claimed",
+   "result": {
+    "message": "Meadow Hills complete! +500 Coins",
+    "found": 4,
+    "floors": [
+     {
+      "found": 3,
+      "claimed": true,
+      "species": "Puff[6,5,Stormy+Galaxy+Sunny+None] Dandelune[1,1,None] Bumbleburr[1,1,None]",
+      "layer": 1,
+      "reached": true,
+      "complete": true
+     },
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Flitwing[2,1,None] ??? ???",
+      "layer": 2,
+      "reached": true,
+      "complete": false
+     }
+    ],
+    "total": 6,
+    "coins": 500
+   }
+  },
+  {
+   "step": "claim floor 1 again",
+   "expect": "Already claimed, coins unchanged",
+   "result": {
+    "message": "Already claimed",
+    "found": 4,
+    "floors": [
+     {
+      "found": 3,
+      "claimed": true,
+      "species": "Puff[6,5,Stormy+Galaxy+Sunny+None] Dandelune[1,1,None] Bumbleburr[1,1,None]",
+      "layer": 1,
+      "reached": true,
+      "complete": true
+     },
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Flitwing[2,1,None] ??? ???",
+      "layer": 2,
+      "reached": true,
+      "complete": false
+     }
+    ],
+    "total": 6,
+    "coins": 500
+   }
+  },
+  {
+   "step": "stop and restart the playtest",
+   "expect": "index, claim and coins persist",
+   "result": {
+    "found": 4,
+    "floors": [
+     {
+      "found": 3,
+      "claimed": true,
+      "species": "Puff[6,5,Stormy+Galaxy+Sunny+None] Dandelune[1,1,None] Bumbleburr[1,1,None]",
+      "layer": 1,
+      "reached": true,
+      "complete": true
+     },
+     {
+      "found": 1,
+      "claimed": false,
+      "species": "Flitwing[2,1,None] ??? ???",
+      "layer": 2,
+      "reached": true,
+      "complete": false
+     }
+    ],
+    "total": 6,
+    "coins": 500
+   }
+  }
+ ]
+}

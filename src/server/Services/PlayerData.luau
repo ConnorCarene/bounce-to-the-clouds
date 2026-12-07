@@ -46,7 +46,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local PlayerData = {}
 
-local SCHEMA = 1
+local SCHEMA = 2
 local KEY_PREFIX = "Player_"
 
 -- One owned critter. ids count up per player and are never reused.
@@ -60,9 +60,19 @@ export type Critter = {
 	caughtAt: number, -- os.time() of the delivery
 }
 
+-- One species in the critter index: found the first time one is delivered home (IndexService).
+export type IndexEntry = {
+	found: number, -- os.time() of the first delivery
+	delivered: number, -- how many of this species have been delivered (schema 1 saves: owned count)
+	bestSize: number, -- biggest size delivered, index into CritterRoll.SIZES
+	mutations: { [string]: boolean }, -- mutation names delivered; "None" for an unmutated one
+}
+
 export type Data = {
 	schema: number,
 	critters: { Critter },
+	index: { [string]: IndexEntry }, -- species name -> entry
+	indexClaimed: { [string]: boolean }, -- "L1", "L2", ... floors whose index reward was claimed
 	nextCritterId: number,
 	pen: { number }, -- critter id per pen slot, 0 = empty
 	bounce: number,
@@ -79,6 +89,8 @@ local function template(): Data
 	return {
 		schema = SCHEMA,
 		critters = {},
+		index = {},
+		indexClaimed = {},
 		nextCritterId = 1,
 		pen = {},
 		bounce = 0,
@@ -117,9 +129,32 @@ end
 
 -- Converts an older save to the current shape. Add a step here whenever SCHEMA goes up.
 local function migrate(data: Data): Data
-	-- if data.schema < 2 then ... data.schema = 2 end
+	if data.schema < 2 then
+		-- 2: the critter index. Fill it from the critters the player already owns.
+		for _, critter in data.critters do
+			if type(critter) == "table" and type(critter.species) == "string" then
+				PlayerData.noteDiscovery(data, critter.species, critter.size, critter.mutation, critter.caughtAt)
+			end
+		end
+	end
 	data.schema = SCHEMA
 	return data
+end
+
+-- Records one delivered critter in data.index. Returns true if the species is new to the index.
+function PlayerData.noteDiscovery(data: Data, species: string, size: number?, mutation: string?, at: number?): boolean
+	local entry = data.index[species]
+	local new = entry == nil
+	if not entry then
+		entry = { found = tonumber(at) or os.time(), delivered = 0, bestSize = 0, mutations = {} }
+		data.index[species] = entry
+	end
+	entry.delivered += 1
+	if type(size) == "number" and size > entry.bestSize then
+		entry.bestSize = size
+	end
+	entry.mutations[if type(mutation) == "string" then mutation else "None"] = true
+	return new
 end
 
 type Session = {
