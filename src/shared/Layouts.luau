@@ -12,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
 local Layouts = {}
 
@@ -75,16 +76,134 @@ Layouts.Layer1 = {
 	-- drop's first jump (south edge).
 	safeArch = { v(16.5, B1 + 18, -94), v(23.5, B1 + 18, -94) },
 	fastArch = { v(23.5, B1 + 18, -82), v(30.5, B1 + 18, -82) },
-	spawnOffsets = { v(-4, 0, 3), v(1, 0, -3), v(5, 0, 3) },
-	-- Catch clouds (min, max corners): the ground under the ledge, safe path and fast drop, plus
-	-- ~12 studs around them. They stop at z -46 so the fast drop's exit pad steps out onto plain hub
-	-- ground. They leave out a strip (x -48..-40) under the safe path's last leg: that leg ramps from
-	-- 3 studs high down to the ground, and a catch cloud under it would catch players walking on it.
+	-- The Loop's spawn ledge has 2 spawns (design-plan.md §4 Zones), on its west half: the east
+	-- edge is the Spur's start, and the Spur's way down lands on the east half.
+	spawnOffsets = { v(-4, 0, 3), v(-1, 0, -3) },
+	-- Catch clouds (min, max corners): the ground under the climbs, ledges, ways down, safe path and
+	-- fast drop, plus ~8-12 studs around them. They stop at z -46 so the fast drop's exit pad steps
+	-- out onto plain hub ground, and at z -134 so they stay off nest plot 1. They leave out a strip
+	-- (x -48..-40) under the safe path's last leg: that leg ramps from 3 studs high down to the
+	-- ground, and a catch cloud under it would catch players walking on it.
 	catchClouds = {
-		{ name = "CatchCloud_Layer1", min = v(-40, B1 - 6, -122), max = v(44, B1 + 3.8, -46) },
+		{ name = "CatchCloud_Layer1", min = v(-40, B1 - 6, -134), max = v(60, B1 + 3.8, -46) },
 		{ name = "CatchCloud_West", min = v(-58, B1 - 6, -122), max = v(-48, B1 + 3.8, -46) },
 	},
 }
+
+-- Layer 1's three zones (design-plan.md §4 "Zones: three per layer", v0.5). One linear course:
+-- the climb above is the Loop (Daisy Loop); its critter ledge is the Loop's spawn ledge and the
+-- Spur's start; the Spur's spawn ledge is the Summit's start. Built from ObbyKit pieces, so a band
+-- swap is a one-word change here. Every ledge and rest pad is a checkpoint.
+--
+-- Bands (layer 1): the Loop is Safe; the Spur mixes Safe and Standard (2 of its 4 jumps are
+-- Standard); the Summit is Standard throughout, and no Tight jump (the plan: layer 1's hardest
+-- jump is still Standard).
+--
+-- Ways down: every upper ledge has a one-way walkway that ends in a drop onto the Loop's ledge,
+-- where the descent spine (the safe path and the fast drop, and their arches) starts. The drops
+-- are 10 (Spur) and 21 (Summit) studs, higher than any jump, so neither walkway is a way up.
+do
+	local layout = Layouts.Layer1
+	local climb = layout.climb
+	local loopLedge = climb[#climb]
+	loopLedge.checkpoint = true
+	loopLedge.zone = "Loop"
+
+	-- Spur (Windmill Spur): east off the Loop ledge, then north. Rest pad halfway.
+	local spur = ObbyKit.course(loopLedge, "Spur")
+	spur.jump("Spur01", "E", "Standard", 2.5)
+	spur.rest("Spur02_Rest", "E", "Safe", 2.5, { size = { 8, 8 } })
+	spur.jump("Spur03", "N", "Standard", 2.5)
+	local spurLedge = spur.ledge("Spur04_SpawnLedge", "N", "Safe", 2.5, { size = { 12, 20 }, cross = 46 })
+
+	-- Summit (Hilltop Summit): west off the Spur ledge's north end, a row of Standard jumps along
+	-- z -123, rest pad in the middle, onto the top of the layer.
+	local summit = ObbyKit.course(spurLedge, "Summit")
+	summit.jump("Summit01", "W", "Standard", 2, { cross = -123 })
+	summit.jump("Summit02", "W", "Standard", 2)
+	summit.rest("Summit03_Rest", "W", "Standard", 2, { size = { 6, 6 } })
+	summit.jump("Summit04", "W", "Standard", 2)
+	local summitLedge = summit.ledge("Summit05_SpawnLedge", "W", "Standard", 3, { size = { 14, 12 } })
+
+	-- The Loop's stray nook: a wide Safe pad beside Climb02, no detour.
+	local loopNook = ObbyKit.nook("Loop_Nook", climb[3], "E", "Loop")
+
+	local function walkway(name, ledge, points, dropTo)
+		return {
+			name = name,
+			from = ledge.name,
+			top = ledge.top,
+			width = 6,
+			lipHeight = 1,
+			points = points,
+			dropTo = dropTo,
+		}
+	end
+
+	layout.zones = {
+		{
+			name = "Loop",
+			title = "Daisy Loop",
+			pips = 1,
+			color = "loopArch",
+			pads = {}, -- the Loop's pads are layout.climb
+			ledge = loopLedge,
+			nooks = { loopNook },
+			spawnOffsets = layout.spawnOffsets,
+		},
+		{
+			name = "Spur",
+			title = "Windmill Spur",
+			pips = 2,
+			color = "spurArch",
+			pads = spur.pads,
+			ledge = spurLedge,
+			nooks = { spur.pads[2] },
+			spawnOffsets = { v(1, 0, -4), v(-2, 0, 4) },
+			-- Starts under an arch on the Loop ledge's east edge.
+			arch = {
+				v(loopLedge.x + loopLedge.sx / 2, loopLedge.top, -91.5),
+				v(loopLedge.x + loopLedge.sx / 2, loopLedge.top, -84.5),
+			},
+			-- Way down: west along z -110, then south over the Loop ledge; walk off its end, drop 10.
+			wayDown = walkway("SpurWayDown", spurLedge, {
+				v(spurLedge.x - spurLedge.sx / 2, spurLedge.top, -110),
+				v(28, spurLedge.top, -110),
+				v(28, spurLedge.top, -91),
+			}, v(28, loopLedge.top, -86)),
+			wayDownArch = { v(40, spurLedge.top, -113.5), v(40, spurLedge.top, -106.5) },
+		},
+		{
+			name = "Summit",
+			title = "Hilltop Summit",
+			pips = 3,
+			color = "summitArch",
+			pads = summit.pads,
+			ledge = summitLedge,
+			nooks = { summit.pads[3] },
+			spawnOffsets = { v(-2, 0, -2), v(3, 0, 2) },
+			arch = {
+				v(spurLedge.x - spurLedge.sx / 2, spurLedge.top, -125),
+				v(spurLedge.x - spurLedge.sx / 2, spurLedge.top, -119.5),
+			},
+			-- Way down: south off the ledge, east along z -104 (high over the safe path's bridge),
+			-- then south over the Loop ledge; walk off its end, drop 21.
+			wayDown = walkway("SummitWayDown", summitLedge, {
+				v(summitLedge.x, summitLedge.top, summitLedge.z + summitLedge.sz / 2),
+				v(summitLedge.x, summitLedge.top, -104),
+				v(19, summitLedge.top, -104),
+				v(19, summitLedge.top, -97),
+			}, v(19, loopLedge.top, -89)),
+			wayDownArch = {
+				v(summitLedge.x - 3.5, summitLedge.top, summitLedge.z + summitLedge.sz / 2),
+				v(summitLedge.x + 3.5, summitLedge.top, summitLedge.z + summitLedge.sz / 2),
+			},
+		},
+	}
+	-- The Loop's entry arch over the start pad's north edge, and the zone board beside it.
+	layout.zones[1].arch = { v(-3.5, climb[1].top, -48), v(3.5, climb[1].top, -48) }
+	layout.zoneBoard = { x = -10, z = -44, top = B1 }
+end
 
 -- Layer 2: Kite Cliffs, floating at Config.World.Layers[2].baseY above the plaza ---------------------
 

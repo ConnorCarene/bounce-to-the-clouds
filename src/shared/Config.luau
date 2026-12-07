@@ -114,8 +114,34 @@ Config.Hunt = {
 		{ name = "Stormy", chance = 0.02 },
 		{ name = "Sunny", chance = 0.04 },
 	},
-	-- Spawns with the SkillLedge attribute multiply the mutation odds by this.
+	-- Spawns with the SkillLedge attribute multiply the mutation odds by this. Layer 2's skill
+	-- ledge still uses it until layer 2 gets its zones; zoned spawns use Zones below instead.
 	SkillLedgeLuck = 3,
+	-- Odds by zone (design-plan.md §4 "Odds by zone", v0.5.1). A spawn marker's Zone attribute
+	-- (Loop, Spur or Summit, set by the map builder) picks the row; a marker with no Zone uses the
+	-- Loop's. SizeWeights are Tiny .. Giant. MutationLuck multiplies MutationOdds. Decoys is the
+	-- number of decoy clouds per spawn.
+	Zones = {
+		Loop = { SizeWeights = { 50, 30, 14, 5, 1 }, MutationLuck = 1, Decoys = 3, Feathers = 1 },
+		Spur = { SizeWeights = { 35, 32, 20, 10, 3 }, MutationLuck = 2, Decoys = 3, Feathers = 2 },
+		Summit = { SizeWeights = { 25, 30, 25, 14, 6 }, MutationLuck = 3, Decoys = 2, Feathers = 3 },
+	},
+	-- Zone order, easiest first. A stray rolls one zone up from where it hides.
+	ZoneOrder = { "Loop", "Spur", "Summit" },
+	-- Stray critters (src/server/Services/StrayService, design-plan.md §4 "Stray critters"): rare
+	-- critters that wander onto a stray nook mid-course. In Studio, set the Workspace attribute
+	-- StrayForce to a zone name ("Loop", "Spur", "Summit") to put one out now.
+	Strays = {
+		-- Each layer rolls for a stray this often, seconds, and one appears on this fraction of rolls.
+		RollSeconds = 180,
+		Chance = 0.5,
+		-- A stray nobody catches leaves after this long, seconds.
+		StaySeconds = 90,
+		-- A Summit stray (already at the best zone's odds) gets this much extra mutation luck on top.
+		TopZoneLuckBoost = 1.5,
+		-- The light column over a nook with a stray, studs.
+		ColumnHeight = 60,
+	},
 	-- The disguise cloud's size hints at the critter's size. Each bucket covers these size tiers;
 	-- a size in two buckets picks one at random. scale is the cloud's size.
 	BucketOrder = { "small", "medium", "large" },
@@ -163,6 +189,19 @@ Config.Hunt = {
 		Land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.3 },
 		Rare = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.25, pitch = 1.8 },
 	},
+}
+
+-- Checkpoints on the courses (src/server/Services/CheckpointService, design-plan.md §4 Zones):
+-- standing on a spawn ledge or rest pad sets your checkpoint; a fall into the layer's catch cloud
+-- puts you back on it. Walking back onto the hub ground (or a Home Cloud ride, or the Plot button)
+-- clears it.
+Config.Checkpoints = {
+	-- How often the server checks floors and falls, per second.
+	CheckRate = 8,
+	-- Drop immunity after a checkpoint return, seconds.
+	ReturnImmuneSeconds = 1,
+	-- Pause between landing in the catch cloud and the return, seconds, so the fall reads.
+	ReturnDelay = 0.25,
 }
 
 -- The Plot button in the top HUD (src/server/Services/PlotTeleportService, src/client/Ui/PlotButton):

@@ -6,7 +6,9 @@
 
 	Run from the Studio command bar (Edit mode):
 		require(game.ServerScriptService.Server.Dev.GrayboxBuilder).build()
-	It replaces any existing Workspace.Graybox. GrayboxBuilder.audit(layerIndex) measures every jump
+	It replaces any existing Workspace.Graybox. GrayboxBuilder.auditZones(layerIndex) measures every
+	jump of a zoned layer (layer 1: Loop, Spur, Summit) against the ObbyKit band it was declared with.
+	GrayboxBuilder.audit(layerIndex) measures every jump
 	on a layer's climb from the built parts against the Safe band, and auditFastDrop(layerIndex) the
 	fast drop against the Standard band plus its distance from the safe path
 	(docs/jump-measurements.md).
@@ -19,7 +21,12 @@
 	  RouteZone    - the climbs, the safe paths, the fast drops and the air gaps between pads
 	  CatchCloud   - where falls off a layer end up (drops a carried critter)
 	  SafeZone     - the hub ground, and layer 2's landing ledge, bridge and Home deck
-	  CritterSpawn - critter spawn markers (attributes Layer, Species; SkillLedge on the skill ledge)
+	  CritterSpawn - critter spawn markers (attributes Layer, Species; Zone on zoned layers;
+	                 SkillLedge on layer 2's skill ledge)
+	  Checkpoint   - spawn ledges and rest pads (attributes Layer, Zone): a fall returns you to the
+	                 last one you stood on (CheckpointService)
+	  StrayNook    - invisible markers on stray nooks (attributes Layer, Zone, ZoneTitle, Species):
+	                 where StrayService puts stray critters
 	  SkySpring    - launch pads on the plaza (attribute TargetLayer)
 	  LandingLedge - where a full Sky Spring launch lands (attribute Layer)
 	  HomeCloud    - pads that ride you down to the plaza (Shortfall = true on the fall-short cloud)
@@ -33,6 +40,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
+local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
 local GrayboxBuilder = {}
 
@@ -75,6 +83,14 @@ local COLORS = {
 	homeCloud = Color3.fromRGB(255, 255, 255),
 	truss = Color3.fromRGB(120, 120, 130),
 	deck = Color3.fromRGB(200, 225, 240),
+	rest = Color3.fromRGB(120, 200, 200),
+	nook = Color3.fromRGB(230, 200, 240),
+	walkway = Color3.fromRGB(200, 205, 225),
+	loopArch = Color3.fromRGB(90, 200, 110),
+	spurArch = Color3.fromRGB(70, 150, 245),
+	summitArch = Color3.fromRGB(170, 100, 235),
+	wayDownArch = Color3.fromRGB(70, 190, 90),
+	board = Color3.fromRGB(60, 70, 90),
 }
 
 -- Back-compat names used by older tools.
@@ -263,7 +279,8 @@ local function buildPath(name, spec, layout, parent)
 		end
 	end
 	-- Supports from the ground under each point (layer 1), so the path reads as a solid structure.
-	if layout.style == "pillar" then
+	-- Walkways high over other routes (the zones' ways down) have none: a post would block them.
+	if layout.style == "pillar" and not spec.noSupports then
 		for index, point in points do
 			local height = point.Y - layout.base - 1
 			if height > 1 then
@@ -348,7 +365,7 @@ local function buildArches(layout, parent)
 	arch("FastArch", COLORS.fastArch, "⚡ FAST DROP", layout.fastArch, 6)
 end
 
-local function spawnMarker(name, position, layout, parent)
+local function spawnMarker(name, position, layout, parent, zone)
 	local marker = makePart({
 		Name = name,
 		Shape = Enum.PartType.Ball,
@@ -363,6 +380,9 @@ local function spawnMarker(name, position, layout, parent)
 	})
 	marker:SetAttribute("Layer", layout.index)
 	marker:SetAttribute("Species", layout.species)
+	if zone then
+		marker:SetAttribute("Zone", zone)
+	end
 	CollectionService:AddTag(marker, "CritterSpawn")
 	return marker
 end
@@ -470,7 +490,8 @@ local function buildRoutes(layout, layer)
 			string.format("CritterSpawn%d", spawnIndex),
 			Vector3.new(ledge.x, ledge.top + 1.5, ledge.z) + offset,
 			layout,
-			spawns
+			spawns,
+			ledge.zone
 		)
 	end
 
@@ -497,12 +518,267 @@ local function buildRoutes(layout, layer)
 	return routeZones, fast
 end
 
+-- A zone's published odds in one line, for its arch and the zone board: "Giant 3% · Huge 10% ·
+-- mutation 13%". Read from Config.Hunt.Zones, so a tuning change shows up on the next build.
+local function oddsLine(zoneName)
+	local odds = Config.Hunt.Zones[zoneName]
+	local total = 0
+	for _, w in odds.SizeWeights do
+		total += w
+	end
+	local mutation = 0
+	for _, entry in Config.Hunt.MutationOdds do
+		mutation += entry.chance * odds.MutationLuck
+	end
+	local function pct(x)
+		return if x >= 0.1 then string.format("%d%%", math.floor(x * 100 + 0.5)) else string.format("%.1f%%", x * 100)
+	end
+	return string.format(
+		"Giant %s · Huge %s · mutation %s",
+		pct(odds.SizeWeights[5] / total),
+		pct(odds.SizeWeights[4] / total),
+		pct(mutation)
+	)
+end
+
+local function pipsText(count)
+	return string.rep("◆", count) .. string.rep("◇", 3 - count)
+end
+
+-- A walk-through arch (two posts and a beam, no collision) between two ground points, with a
+-- two-line sign: `title` big, `subtitle` small.
+local function zoneArch(name, ends, color, title, subtitle, parent)
+	local model = folder(name, parent)
+	local height = 9
+	local a, b = ends[1], ends[2]
+	for _, base in { a, b } do
+		makePart({
+			Name = "Post",
+			Size = Vector3.new(0.6, height, 0.6),
+			Position = base + Vector3.new(0, height / 2, 0),
+			Color = color,
+			CanCollide = false,
+			CanQuery = false,
+			Parent = model,
+		})
+	end
+	local beam = makePart({
+		Name = "Beam",
+		Size = Vector3.new(0.8, 0.8, (b - a).Magnitude + 0.6),
+		CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, height, 0),
+		Color = color,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = model,
+	})
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Label"
+	billboard.Size = UDim2.fromOffset(300, 62)
+	billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+	billboard.MaxDistance = 250
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Parent = billboard
+	for i, text in { title, subtitle } do
+		local line = Instance.new("TextLabel")
+		line.Name = if i == 1 then "Title" else "Subtitle"
+		line.Size = UDim2.fromScale(1, if i == 1 then 0.62 else 0.38)
+		line.BackgroundTransparency = 1
+		line.TextScaled = true
+		line.Font = if i == 1 then Enum.Font.GothamBlack else Enum.Font.GothamBold
+		line.Text = text
+		line.TextColor3 = if i == 1 then color else Color3.new(1, 1, 1)
+		line.TextStrokeTransparency = 0.2
+		line.Parent = billboard
+	end
+	billboard.Parent = beam
+	return model
+end
+
+local function tagCheckpoint(part, layoutIndex, zone)
+	CollectionService:AddTag(part, "Checkpoint")
+	part:SetAttribute("Layer", layoutIndex)
+	part:SetAttribute("Zone", zone)
+end
+
+-- An invisible marker on a stray nook, where StrayService puts a stray critter.
+local function strayNook(nookPad, layout, zone, parent)
+	local marker = makePart({
+		Name = "StrayNook_" .. nookPad.name,
+		Size = Vector3.new(2, 2, 2),
+		Position = Vector3.new(nookPad.x, nookPad.top + 1.5, nookPad.z),
+		Transparency = 1,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+	marker:SetAttribute("Layer", layout.index)
+	marker:SetAttribute("Zone", zone.name)
+	marker:SetAttribute("ZoneTitle", zone.title)
+	marker:SetAttribute("Species", layout.species)
+	CollectionService:AddTag(marker, "StrayNook")
+	return marker
+end
+
+-- A zone's way down: a flat walkway with lips (open at its far end) and a route zone over the
+-- drop from its end onto the ledge below.
+local function buildWayDown(spec, layout, parent, routeZones)
+	local path = buildPath(spec.name, {
+		points = spec.points,
+		width = spec.width,
+		lipHeight = spec.lipHeight,
+		noSupports = true,
+	}, layout, parent)
+	for _, part in path:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "Lip" then
+			part.Color = COLORS.walkway
+		end
+	end
+	pathZones("RouteZone_" .. spec.name, spec, routeZones, layout.index)
+	-- The drop: from the walkway's end out to past the landing point, from the ledge below up to
+	-- the walkway's headroom.
+	local last = spec.points[#spec.points]
+	local land = spec.dropTo
+	local half = spec.width / 2 + 2
+	local min =
+		Vector3.new(math.min(last.X, land.X) - half, land.Y - ROUTE_FLOOR_MARGIN, math.min(last.Z, land.Z) - half)
+	local max = Vector3.new(math.max(last.X, land.X) + half, last.Y + 10, math.max(last.Z, land.Z) + half)
+	boxVolume("RouteZone_" .. spec.name .. "Drop", min, max, "RouteZone", routeZones, layout.index)
+	return path
+end
+
+-- Layer 1's zones (Layouts.Layer1.zones): the Spur and Summit stages, their spawn ledges, rest
+-- pads and stray nooks, the stage arches, the ways down, the zone board, and their route zones.
+-- The Loop's own pads are the climb (buildRoutes); this adds its arch, nook and checkpoint.
+local function buildZones(layout, layer, routeZones)
+	local index = layout.index
+	local arches = folder("ZoneArches", layer)
+	local nooks = folder("StrayNooks", layer)
+	local byName = {}
+	for _, pad in layout.climb do
+		byName[pad.name] = pad
+	end
+	for _, zone in layout.zones do
+		local zoneFolder = if zone.name == "Loop" then layer.Climb else folder(zone.name, layer)
+		for _, pad in zone.pads do
+			byName[pad.name] = pad
+			local part = buildPad(pad, layout, zoneFolder, COLORS[pad.color or "climb"])
+			part:SetAttribute("Zone", zone.name)
+			part:SetAttribute("Band", pad.band)
+			if pad.checkpoint then
+				tagCheckpoint(part, index, zone.name)
+			end
+			local from = byName[pad.from]
+			jumpZone(string.format("RouteZone_%s", pad.name), from, pad, routeZones, index)
+		end
+		-- Spawn ledge: checkpoint and spawns (the Loop's spawns are made by buildRoutes).
+		local ledgePart = zoneFolder:FindFirstChild(zone.ledge.name)
+		tagCheckpoint(ledgePart, index, zone.name)
+		ledgePart:SetAttribute("Zone", zone.name)
+		if zone.name ~= "Loop" then
+			padZone("RouteZone_" .. zone.ledge.name, zone.ledge, routeZones, index)
+			for i, offset in zone.spawnOffsets do
+				spawnMarker(
+					string.format("CritterSpawn_%s%d", zone.name, i),
+					Vector3.new(zone.ledge.x, zone.ledge.top + 1.5, zone.ledge.z) + offset,
+					layout,
+					layer.CritterSpawns,
+					zone.name
+				)
+			end
+		end
+		-- Stray nooks: a rest pad is one already; the Loop's is its own pad beside the path.
+		for _, nookPad in zone.nooks do
+			if not byName[nookPad.name] then
+				byName[nookPad.name] = nookPad
+				local part = buildPad(nookPad, layout, zoneFolder, COLORS.nook)
+				part:SetAttribute("Zone", zone.name)
+				jumpZone("RouteZone_" .. nookPad.name, byName[nookPad.from], nookPad, routeZones, index)
+			end
+			strayNook(nookPad, layout, zone, nooks)
+		end
+		-- The stage's arch, with its pips and odds.
+		zoneArch(
+			zone.name .. "Arch",
+			zone.arch,
+			COLORS[zone.color],
+			string.format("%s %s", pipsText(zone.pips), string.upper(zone.title)),
+			oddsLine(zone.name),
+			arches
+		)
+		if zone.wayDown then
+			buildWayDown(zone.wayDown, layout, layer, routeZones)
+			zoneArch(
+				zone.name .. "WayDownArch",
+				zone.wayDownArch,
+				COLORS.wayDownArch,
+				"⬇ WAY DOWN",
+				"to the Daisy Loop ledge: safe path or fast drop",
+				arches
+			)
+		end
+	end
+
+	-- The zone board beside the start pad: all three zones, their odds, and any stray that's out
+	-- (StrayService writes the Strays line).
+	local b = layout.zoneBoard
+	local board = makePart({
+		Name = "ZoneBoard",
+		Size = Vector3.new(0.6, 7, 12),
+		CFrame = CFrame.new(b.x, b.top + 3.5 + 1, b.z) * CFrame.Angles(0, math.rad(-90), 0),
+		Color = COLORS.board,
+		Parent = layer,
+	})
+	board:SetAttribute("Layer", index)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Board"
+	gui.Face = Enum.NormalId.Right -- faces +Z, toward the plaza
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 6)
+	list.Parent = gui
+	local function line(name, text, color, height)
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.Size = UDim2.new(1, 0, 0, height)
+		t.BackgroundTransparency = 1
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBold
+		t.Text = text
+		t.TextColor3 = color
+		t.Parent = gui
+		return t
+	end
+	line("Header", "MEADOW HILLS · 3 ZONES", Color3.new(1, 1, 1), 40)
+	for i, zone in layout.zones do
+		line(
+			"Zone" .. i,
+			string.format("%s %s\n%s", pipsText(zone.pips), zone.title, oddsLine(zone.name)),
+			COLORS[zone.color],
+			64
+		)
+	end
+	line("Strays", "No strays out", Color3.fromRGB(255, 230, 150), 32)
+	gui.Parent = board
+	makePart({
+		Name = "ZoneBoardPost",
+		Size = Vector3.new(0.6, 1, 0.6),
+		Position = Vector3.new(b.x, b.top + 0.5, b.z),
+		Color = COLORS.board,
+		Parent = board,
+	})
+end
+
 local function buildLayer1(root)
 	local layout = Layouts.Layer1
 	local layer = folder(layout.folder, root)
 	layer:SetAttribute("Layer", layout.index)
 	layer:SetAttribute("BaseY", layout.base)
-	local _, fast = buildRoutes(layout, layer)
+	local routeZones, fast = buildRoutes(layout, layer)
+	buildZones(layout, layer, routeZones)
 	buildLane("SafeLane", layout.safeLane, layer.SafePath)
 	buildLane("FastLane", layout.fastLane, fast)
 
@@ -714,6 +990,45 @@ function GrayboxBuilder.audit(layerIndex)
 		})
 	end
 	return jumps, allSafe
+end
+
+-- Every jump of a zoned layer's Spur and Summit (and the Loop's nook), measured from the built parts
+-- against the band each pad was declared with in Layouts (ObbyKit bands): gap inside the band's
+-- range and under its limit at that rise (ObbyKit.maxGapFor), landing at least the band's size.
+-- The Loop's own climb is audit(layerIndex). Returns the list and whether all pass.
+function GrayboxBuilder.auditZones(layerIndex)
+	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layer = layerFolder(layout)
+	local jumps, allOk = {}, true
+	for _, zone in layout.zones or {} do
+		local pads = table.clone(zone.pads)
+		for _, nook in zone.nooks do
+			if not table.find(pads, nook) then
+				table.insert(pads, nook)
+			end
+		end
+		for _, pad in pads do
+			local a = layer:FindFirstChild(pad.from, true)
+			local b = layer:FindFirstChild(pad.name, true)
+			local gap, rise, landing = measure(a, b)
+			local band = ObbyKit.Bands[pad.band]
+			local limit = ObbyKit.maxGapFor(pad.band, rise)
+			local ok = gap >= band.minGap - 0.01 and limit ~= nil and gap <= limit + 0.01 and landing >= band.minLanding
+			allOk = allOk and ok
+			table.insert(jumps, {
+				zone = zone.name,
+				from = a.Name,
+				to = b.Name,
+				band = pad.band,
+				gap = gap,
+				rise = rise,
+				landing = landing,
+				limit = limit,
+				ok = ok,
+			})
+		end
+	end
+	return jumps, allOk
 end
 
 -- Distance (horizontal) from a point to a polyline (segments first..last), and its height there.

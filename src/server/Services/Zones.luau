@@ -83,15 +83,20 @@ function Zones.inSafeZone(position: Vector3, lastFloorY: number?): boolean
 	return false
 end
 
--- The top of the floor right under a character, or nil if it's in the air.
-function Zones.floorBelow(character: Model, root: BasePart): number?
+-- The raycast hit on the floor right under a character, or nil if it's in the air.
+function Zones.floorHit(character: Model, root: BasePart): RaycastResult?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return nil
 	end
 	floorParams.FilterDescendantsInstances = { character }
 	local reach = humanoid.HipHeight + root.Size.Y / 2 + Config.Carry.FloorProbe
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), floorParams)
+	return workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), floorParams)
+end
+
+-- The top of the floor right under a character, or nil if it's in the air.
+function Zones.floorBelow(character: Model, root: BasePart): number?
+	local hit = Zones.floorHit(character, root)
 	return hit and hit.Position.Y
 end
 

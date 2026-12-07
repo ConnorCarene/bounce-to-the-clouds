@@ -180,7 +180,12 @@ local function deliver(player: Player)
 	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, delivered[player]))
 	toast(player, "+1 " .. name)
 	HuntService.forget(state.spawn)
-	task.delay(Config.Carry.RespawnAfterDeliverSeconds, setSpawnAvailable, state.spawn, true)
+	if state.spawn:GetAttribute("Stray") then
+		-- A delivered stray is gone for good (StrayService cleans up its nook).
+		state.spawn:Destroy()
+	else
+		task.delay(Config.Carry.RespawnAfterDeliverSeconds, setSpawnAvailable, state.spawn, true)
+	end
 end
 
 local function grab(player: Player, spawn: BasePart)

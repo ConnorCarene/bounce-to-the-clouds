@@ -109,10 +109,16 @@ function CritterRoll.surpriseBucketFor(size: number): string?
 end
 
 -- Rolls a critter. `luck` multiplies the mutation odds (skill ledges). `force` (Studio testing)
--- may set any of size, mutation, surprise.
-function CritterRoll.roll(rng: Random, species: string, luck: number?, force: { [string]: any }?): Roll
+-- may set any of size, mutation, surprise. `sizeWeights` replaces Config.Hunt.SizeWeights (zones).
+function CritterRoll.roll(
+	rng: Random,
+	species: string,
+	luck: number?,
+	force: { [string]: any }?,
+	sizeWeights: { number }?
+): Roll
 	local hunt = Config.Hunt
-	local size = weightedPick(rng, hunt.SizeWeights)
+	local size = weightedPick(rng, sizeWeights or hunt.SizeWeights)
 
 	local mutation: string? = nil
 	local r = rng:NextNumber()
@@ -147,6 +153,31 @@ function CritterRoll.roll(rng: Random, species: string, luck: number?, force: { 
 	end
 
 	return { species = species, size = size, mutation = mutation, bucket = bucket, surprise = surprise }
+end
+
+-- The odds row for a zone name (Config.Hunt.Zones), the Loop's when the name is unknown or nil.
+function CritterRoll.zoneOdds(zone: string?)
+	local zones = Config.Hunt.Zones
+	return zones[zone or "Loop"] or zones.Loop
+end
+
+-- The zone one step harder than `zone` (a stray's odds), or nil if `zone` is already the hardest.
+function CritterRoll.zoneAbove(zone: string): string?
+	local order = Config.Hunt.ZoneOrder
+	local index = table.find(order, zone)
+	return index and order[index + 1] or nil
+end
+
+-- Rolls a critter with a zone's odds. `extraLuck` multiplies the zone's mutation luck.
+function CritterRoll.rollZone(
+	rng: Random,
+	species: string,
+	zone: string?,
+	force: { [string]: any }?,
+	extraLuck: number?
+): Roll
+	local odds = CritterRoll.zoneOdds(zone)
+	return CritterRoll.roll(rng, species, odds.MutationLuck * (extraLuck or 1), force, odds.SizeWeights)
 end
 
 -- "Giant Rainbow Puff", "Tiny Puff".

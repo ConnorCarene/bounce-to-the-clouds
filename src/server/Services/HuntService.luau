@@ -276,8 +276,16 @@ end
 local function rollFor(spawn: BasePart): Roll
 	local roll = rolls[spawn]
 	if not roll then
-		local luck = if spawn:GetAttribute("SkillLedge") then Config.Hunt.SkillLedgeLuck else 1
-		roll = CritterRoll.roll(rng, spawn:GetAttribute("Species") or "Critter", luck, forcedRoll())
+		local species = spawn:GetAttribute("Species") or "Critter"
+		-- Zoned spawns roll their zone's odds (RollZone: a stray rolls one zone up); LuckBoost
+		-- multiplies the mutation luck on top. Unzoned spawns keep the old rule (SkillLedge luck).
+		local zone = spawn:GetAttribute("RollZone") or spawn:GetAttribute("Zone")
+		if zone then
+			roll = CritterRoll.rollZone(rng, species, zone, forcedRoll(), spawn:GetAttribute("LuckBoost"))
+		else
+			local luck = if spawn:GetAttribute("SkillLedge") then Config.Hunt.SkillLedgeLuck else 1
+			roll = CritterRoll.roll(rng, species, luck, forcedRoll())
+		end
 		rolls[spawn] = roll
 	end
 	return roll
@@ -370,11 +378,15 @@ function HuntService.dress(spawn: BasePart)
 	local d: Dressing = { cloud = nil, decoys = {} }
 
 	local scale = cloudScale(roll.bucket)
-	local spot = pickSpot(home, groundY, Config.Hunt.CritterRadius, scale) or Vector3.new(home.X, groundY, home.Z)
+	-- A stray stays near the middle of its nook (a rest pad can be as small as 6x6).
+	local radius = if spawn:GetAttribute("Stray") then 1.5 else Config.Hunt.CritterRadius
+	local spot = pickSpot(home, groundY, radius, scale) or Vector3.new(home.X, groundY, home.Z)
 	local tells = Config.Hunt.Tells
 	local tell = tells[rng:NextInteger(1, #tells)]
 	local shimmer = Config.Hunt.MutationShimmer and roll.mutation ~= nil
-	local cloud = buildCloud(randomKind(), scale, spot, tell, shimmer)
+	-- A stray always sits on the ground: on a course, a floating wisp could pass for a platform.
+	local kind = if spawn:GetAttribute("Stray") then "Lump" else randomKind()
+	local cloud = buildCloud(kind, scale, spot, tell, shimmer)
 	cloud.Name = HuntService.cloudName(spawn, "Critter")
 	cloud.Parent = folder
 	d.cloud = cloud
@@ -382,9 +394,21 @@ function HuntService.dress(spawn: BasePart)
 	spawn.CFrame = CFrame.new((cloud.PrimaryPart :: BasePart).Position)
 
 	dressed[spawn] = d
-	for _ = 1, Config.Hunt.DecoysPerSpawn do
+	for _ = 1, HuntService.decoysFor(spawn) do
 		addDecoy(spawn, d)
 	end
+end
+
+-- How many decoy clouds a spawn gets: its zone's count (Config.Hunt.Zones), none for a stray.
+function HuntService.decoysFor(spawn: BasePart): number
+	if spawn:GetAttribute("Stray") then
+		return 0
+	end
+	local zone = spawn:GetAttribute("Zone")
+	if zone then
+		return CritterRoll.zoneOdds(zone).Decoys
+	end
+	return Config.Hunt.DecoysPerSpawn
 end
 
 -- Removes the spawn's clouds. With `poof`, they puff away where everyone can see.
