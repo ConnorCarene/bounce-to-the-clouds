@@ -46,7 +46,7 @@ Set the LocalPlayer attribute `SpawnTestRun = true` during a playtest (`SpawnTes
 | l2Course | On a layer-2 climb pad: a press lands you on the landing ledge |
 | carrying | Carrying: greyed, `SpawnBlocked = "carrying"`, a press is refused, nothing dropped |
 | drop | Carrying, then Drop: dropped with reason `manual`, and Spawn lights up again |
-| locked | On layer 2 without the Bounce for it: refused |
+| locked | On layer 2 without the Bounce for it: the height ceiling sends you to the plaza, and Spawn then goes to layer 1's start |
 | ride | Mid Home Cloud ride: greyed, `SpawnBlocked = "flight"`, refused |
 | cooldown | Two presses in a row: only the first teleports |
 

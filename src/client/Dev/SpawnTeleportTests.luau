@@ -15,7 +15,8 @@
 	              refused, and nothing is dropped
 	5  drop       carrying, then the Drop button's remote: the critter is dropped ("manual") and the
 	              Spawn button lights up again
-	6  locked     on layer 2 with too little Bounce for it: greyed, a press is refused
+	6  locked     on layer 2 with too little Bounce for it: the height ceiling sends you to the
+	              plaza, and a press then goes to layer 1's start, not layer 2's
 	7  ride       mid Home Cloud ride: greyed with SpawnBlocked = "flight", a press is refused
 	8  cooldown   two presses in a row: only the first teleports
 ]]
@@ -190,12 +191,20 @@ tests[5] = {
 tests[6] = {
 	name = "locked",
 	run = function(result)
+		-- On layer 2 without the Bounce for it, SkySpringService's height ceiling sends you to the
+		-- plaza. A press from there must take you to layer 1's start, never layer 2's.
 		result.bounce = setBounce(0)
 		local pad = L2.climb[2]
 		standOnTop(pad.x, pad.top, pad.z)
-		local ok = refused(result)
+		local _, root = H.character()
+		result.sentDown = waitUntil(function()
+			return root.Position.Y < Config.World.Layers[2].baseY - Config.SpawnTeleport.FloorMargin
+		end, 4)
+		result.ready = ready(true, 3)
+		local landed = pressAndLand(result, L1.climb[1])
+		result.layer = player:GetAttribute("SpawnLayer")
 		setBounce(Config.World.Layers[2].bounce)
-		return ok
+		return result.sentDown and result.ready and landed and result.layer == 1
 	end,
 }
 
