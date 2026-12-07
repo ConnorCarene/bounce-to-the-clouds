@@ -60,3 +60,5 @@ other pens) and a real catch-and-deliver run.
 
 ![Pen](screenshots/pen-1-showcase.jpg)
 ![Picker](screenshots/pen-2-picker.jpg)
+
+> **Update 2026-12-07 (week3-saving):** the "Showcase" prompt on the sign is gone. Pen critters are picked in the Critters menu (button on the left), and the pen and collection are saved. See [saving.md](saving.md).
