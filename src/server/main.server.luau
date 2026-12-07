@@ -2,6 +2,7 @@
 
 local Services = script.Parent.Services
 
+local AbilityService = require(Services.AbilityService)
 local CarryService = require(Services.CarryService)
 local CheckpointService = require(Services.CheckpointService)
 local CritterInventory = require(Services.CritterInventory)
@@ -19,6 +20,7 @@ CarryService.start()
 PenService.start(game:GetService("ReplicatedStorage"):WaitForChild("Remotes"))
 IndexService.start(game:GetService("ReplicatedStorage"):WaitForChild("Remotes"))
 SkySpringService.start()
+AbilityService.start()
 PlotTeleportService.start()
 CheckpointService.start()
 StrayService.start()

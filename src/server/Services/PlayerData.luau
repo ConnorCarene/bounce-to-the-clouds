@@ -46,7 +46,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local PlayerData = {}
 
-local SCHEMA = 2
+local SCHEMA = 3
 local KEY_PREFIX = "Player_"
 
 -- One owned critter. ids count up per player and are never reused.
@@ -77,6 +77,7 @@ export type Data = {
 	pen: { number }, -- critter id per pen slot, 0 = empty
 	bounce: number,
 	highestLayerReached: number,
+	abilities: { [string]: boolean }, -- unlocked movement abilities, e.g. Sprint = true (AbilityService)
 	coins: number,
 	feathers: number,
 	delivered: number, -- critters ever delivered home (the "Critters" leaderstat)
@@ -95,6 +96,7 @@ local function template(): Data
 		pen = {},
 		bounce = 0,
 		highestLayerReached = 1,
+		abilities = {},
 		coins = 0,
 		feathers = 0,
 		delivered = 0,
@@ -137,6 +139,8 @@ local function migrate(data: Data): Data
 			end
 		end
 	end
+	-- 3: data.abilities. reconcile() adds the empty table; AbilityService fills it from
+	-- highestLayerReached on every load, so an older save never misses an ability it has earned.
 	data.schema = SCHEMA
 	return data
 end

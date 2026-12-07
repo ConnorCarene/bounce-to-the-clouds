@@ -15,6 +15,22 @@ Config.Movement = {
 	AutoJump = false,
 }
 
+-- Movement abilities (design-plan.md §4 "Movement tech"). One per layer, unlocked the first time you
+-- land on that layer (src/server/Services/AbilityService) and saved. They work on every layer once
+-- unlocked, and are off during Sky Spring launches and Home Cloud rides.
+Config.Abilities = {
+	-- Sprint (src/client/Movement/Sprint): run faster than the 16 studs/s walk. No stamina bar.
+	-- Phones: a toggle button above the jump button. PC: hold Left Ctrl (Shift is shift lock).
+	-- Gamepad: click the left stick to toggle. A toggled sprint switches off when you stop moving.
+	Sprint = {
+		Speed = 22,
+		-- Unlocks the first time the player lands on this layer (Kite Cliffs).
+		UnlockLayer = 2,
+		-- A toggled sprint switches off after standing still this long, seconds.
+		StopAfterIdle = 0.3,
+	},
+}
+
 -- World layout. The plan stacks the layers in one shared column above the hub, ~1,024 studs apart,
 -- so a player never has two layers streamed in at once (design-plan.md §8).
 -- Layer 1 (Meadow Hills) is the exception: it starts at ground level next to the hub, so a new
@@ -274,6 +290,9 @@ Config.Dev = {
 	-- Rebuild the graybox (src/server/Dev/GrayboxBuilder) when a Studio playtest starts. The graybox
 	-- normally lives in the place (built once in Edit mode); this is only for quick layout iteration.
 	Graybox = false,
+	-- Studio only: every player can sprint before reaching layer 2. Nothing is saved, so turning this
+	-- off brings back each player's real (saved) unlock. Never applies in a live server.
+	UnlockSprint = true,
 }
 
 return Config
