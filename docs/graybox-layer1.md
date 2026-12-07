@@ -1,6 +1,6 @@
 # Graybox: ground hub and layer 1 (Meadow Hills)
 
-**Date:** 2026-12-05 (switchback safe path and straight fast drop: later the same day, branch `week2-layer2`). Built by `src/server/Dev/GrayboxBuilder.luau` into `Workspace.Graybox` from the data in `src/shared/Layouts.luau` (`Layouts.Layer1`). Plain colors only, no art. Layer 2 is in [layer2-kite-cliffs.md](layer2-kite-cliffs.md).
+**Date:** 2026-12-05 (switchback safe path and straight fast drop: later the same day, branch `week2-layer2`). Built by `src/server/Dev/GrayboxBuilder.luau` into `Workspace.Graybox` from the data in `src/shared/Layouts.luau` (`Layouts.Layer1`). Plain colors only, no art. Layer 2 is in [layer2-kite-cliffs.md](layer2-kite-cliffs.md). **Layer 1's Spur and Summit zones (2026-12-06) are in [zones-layer1.md](zones-layer1.md);** the Loop's ledge now has 2 spawns, not 3.
 
 ![Overview](screenshots/graybox-overview.jpg)
 ![Climb](screenshots/graybox-climb.jpg)

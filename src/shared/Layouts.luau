@@ -101,7 +101,7 @@ Layouts.Layer1 = {
 --
 -- Ways down: every upper ledge has a one-way walkway that ends in a drop onto the Loop's ledge,
 -- where the descent spine (the safe path and the fast drop, and their arches) starts. The drops
--- are 10 (Spur) and 21 (Summit) studs, higher than any jump, so neither walkway is a way up.
+-- are 10 (Spur) and 19 (Summit) studs, higher than any jump, so neither walkway is a way up.
 do
 	local layout = Layouts.Layer1
 	local climb = layout.climb
@@ -122,8 +122,7 @@ do
 	summit.jump("Summit01", "W", "Standard", 2, { cross = -123 })
 	summit.jump("Summit02", "W", "Standard", 2)
 	summit.rest("Summit03_Rest", "W", "Standard", 2, { size = { 6, 6 } })
-	summit.jump("Summit04", "W", "Standard", 2)
-	local summitLedge = summit.ledge("Summit05_SpawnLedge", "W", "Standard", 3, { size = { 14, 12 } })
+	local summitLedge = summit.ledge("Summit04_SpawnLedge", "W", "Standard", 3, { size = { 14, 12 } })
 
 	-- The Loop's stray nook: a wide Safe pad beside Climb02, no detour.
 	local loopNook = ObbyKit.nook("Loop_Nook", climb[3], "E", "Loop")
@@ -187,7 +186,7 @@ do
 				v(spurLedge.x - spurLedge.sx / 2, spurLedge.top, -119.5),
 			},
 			-- Way down: south off the ledge, east along z -104 (high over the safe path's bridge),
-			-- then south over the Loop ledge; walk off its end, drop 21.
+			-- then south over the Loop ledge; walk off its end, drop 19.
 			wayDown = walkway("SummitWayDown", summitLedge, {
 				v(summitLedge.x, summitLedge.top, summitLedge.z + summitLedge.sz / 2),
 				v(summitLedge.x, summitLedge.top, -104),

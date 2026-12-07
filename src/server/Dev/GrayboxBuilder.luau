@@ -547,7 +547,7 @@ end
 
 -- A walk-through arch (two posts and a beam, no collision) between two ground points, with a
 -- two-line sign: `title` big, `subtitle` small.
-local function zoneArch(name, ends, color, title, subtitle, parent)
+local function zoneArch(name, ends, color, title, subtitle, parent, maxDistance)
 	local model = folder(name, parent)
 	local height = 9
 	local a, b = ends[1], ends[2]
@@ -575,7 +575,8 @@ local function zoneArch(name, ends, color, title, subtitle, parent)
 	billboard.Name = "Label"
 	billboard.Size = UDim2.fromOffset(300, 62)
 	billboard.StudsOffset = Vector3.new(0, 3.5, 0)
-	billboard.MaxDistance = 250
+	-- Way-down signs only show up close, so they don't crowd the stage arches from afar.
+	billboard.MaxDistance = maxDistance or 250
 	local list = Instance.new("UIListLayout")
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = billboard
@@ -716,7 +717,8 @@ local function buildZones(layout, layer, routeZones)
 				COLORS.wayDownArch,
 				"⬇ WAY DOWN",
 				"to the Daisy Loop ledge: safe path or fast drop",
-				arches
+				arches,
+				45
 			)
 		end
 	end
@@ -738,6 +740,7 @@ local function buildZones(layout, layer, routeZones)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
 	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 6)
 	list.Parent = gui
 	local function line(name, text, color, height)
@@ -749,6 +752,7 @@ local function buildZones(layout, layer, routeZones)
 		t.Font = Enum.Font.GothamBold
 		t.Text = text
 		t.TextColor3 = color
+		t.LayoutOrder = #gui:GetChildren()
 		t.Parent = gui
 		return t
 	end

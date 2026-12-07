@@ -10,7 +10,7 @@
 	  climb       x3: from the start pad, every jump of the Loop, Spur and Summit with the engine's
 	              plain jump (JumpAssist off), as GrayboxWalk does. Records the time to land on each
 	              spawn ledge, from leaving the start pad.
-	  summitDown  grab a Summit critter, walk the Summit's way down (walkway, 21-stud drop onto the
+	  summitDown  grab a Summit critter, walk the Summit's way down (walkway, 19-stud drop onto the
 	              Loop ledge), then the safe path and lane to the plaza. Passes if still carrying.
 	  spurDown    grab a Spur critter, the Spur's way down (10-stud drop), then the fast drop and its
 	              lane. Passes if still carrying.

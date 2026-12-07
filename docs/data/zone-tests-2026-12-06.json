@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-06",
+  "layout": "layer 1 zones, Summit with 4 jumps (after trimming Summit04)",
+  "jumpAssist": "off for the climb runs",
+  "climb": [
+    { "run": 1, "passed": true, "loopSeconds": 4.65, "spurSeconds": 7.78, "summitSeconds": 11.28, "spurRatio": 1.67, "summitRatio": 2.43 },
+    { "run": 2, "passed": true, "loopSeconds": 4.62, "spurSeconds": 7.78, "summitSeconds": 11.28, "spurRatio": 1.69, "summitRatio": 2.44 },
+    { "run": 3, "passed": true, "loopSeconds": 4.63, "spurSeconds": 7.80, "summitSeconds": 11.28, "spurRatio": 1.68, "summitRatio": 2.44 }
+  ],
+  "climbBeforeTrim": { "summitJumps": 5, "summitRatio": [2.58, 2.55, 2.57], "spurRatio": [1.68, 1.67, 1.68] },
+  "summitDown": { "passed": true, "wayDownSeconds": 3.47, "ledgeToPlazaSeconds": 16.52, "drops": 0, "stillCarrying": true },
+  "spurDown": { "passed": true, "wayDownSeconds": 2.92, "ledgeToPlazaViaFastDropSeconds": 7.13, "drops": 0, "stillCarrying": true },
+  "checkpoint": { "passed": true, "set": true, "returnedToRestPad": true, "clearedOnPlaza": true },
+  "carryFall": { "passed": true, "note": "run before the Summit trim; Spur unchanged", "dropped": 1, "reason": "catchcloud", "backOnSpurLedge": true, "spawnBack": true },
+  "stray": { "passed": true, "zone": "Spur", "rollZone": "Summit", "decoys": 0, "cloudKind": "Lump", "backAtNookAfterDrop": true },
+  "oddsCheck200k": {
+    "Loop":   { "sizes": [50.0, 30.1, 14.0, 4.9, 0.99], "mutationPct": 6.65 },
+    "Spur":   { "sizes": [35.3, 31.9, 19.9, 10.0, 2.93], "mutationPct": 13.22 },
+    "Summit": { "sizes": [25.1, 30.0, 24.7, 14.1, 6.02], "mutationPct": 19.94 }
+  },
+  "spawnsByZone": { "Loop": 2, "Spur": 2, "Summit": 2 }
+}
