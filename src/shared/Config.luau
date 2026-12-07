@@ -178,6 +178,27 @@ Config.PlotTeleport = {
 	DropImmuneSeconds = 2,
 }
 
+-- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/PenPanel):
+-- a small fenced yard where a player shows off a few of the critters they've delivered. The
+-- critters wander, nap and can be petted (CritterMotion). The owner picks which ones from the
+-- "Showcase" prompt on the pen's sign.
+Config.Pen = {
+	-- How many critters the pen shows. Later this can grow with Feathers, like nest slots.
+	Slots = 4,
+	-- Inside of the fence (width along the plot's side, depth front to back), studs.
+	Size = Vector2.new(16, 16),
+	-- Gap between the plot's right-hand edge (facing the plaza) and the fence, studs.
+	Gap = 1,
+	FenceHeight = 3,
+	-- Critters in the pen are shown at most this scale (a Giant is 8: it would flatten the fence).
+	-- Their nameplate still says Giant.
+	MaxDisplayScale = 2.5,
+	-- A newly delivered critter takes an empty slot by itself, so a new player's pen fills up.
+	AutoFill = true,
+	-- Seconds between two changes by the same player (the server ignores faster ones).
+	ChangeCooldown = 0.25,
+}
+
 -- Player settings applied by the server.
 Config.Players = {
 	-- Seconds before a character respawns after dying (Roblox default is 5).

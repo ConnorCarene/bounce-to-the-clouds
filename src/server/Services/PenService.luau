@@ -1,0 +1,490 @@
+--[[
+	PenService: the showcase pen beside each nest plot, where a player shows off a few of the
+	critters they own (Config.Pen).
+
+	- The pen: a fenced yard just off the plot's right-hand edge (as you face the plaza), with a
+	  sign at its front. If the plot already has a Model named CritterPen with a PenFloor part (the
+	  art pass), that one is used; otherwise a graybox pen is built here when the server starts.
+	  The sign carries the "Showcase" prompt (tag PenPrompt); PenPanel on the owner's device shows
+	  it only on their own pen and opens the picker.
+	- Slots: Config.Pen.Slots. Each holds a critter id from the owner's collection
+	  (CritterInventory) or nothing. With Config.Pen.AutoFill, a newly delivered critter takes an
+	  empty slot by itself. The owner adds and removes critters through Remotes.CritterPen; the
+	  server checks they own the critter and that a slot is free.
+	- The critters: a copy of the Puff model at the critter's size (capped at
+	  Config.Pen.MaxDisplayScale) and mutation colours, tagged "Critter" so CritterMotion makes it
+	  wander, nap and react to petting on every player's device. Each slot is a cell of the yard;
+	  the critter's WanderRadius keeps it inside its cell, so critters stay apart and inside the
+	  fence. A critter too big to walk in its cell just bobbles in place.
+	- The pen is emptied when its owner leaves (the collection isn't saved yet).
+
+	Remotes.CritterPen (RemoteFunction), from the owner's device:
+	  ("list")         -> state
+	  ("toggle", id)   -> state, after putting the critter in the pen or taking it out
+	  state = { slots = n, pen = { id or 0, ... }, critters = { { id, name, size, mutation }, ... },
+	            message = string? }
+	Remotes.CritterPenChanged (RemoteEvent) tells the owner's device to refresh an open picker.
+
+	Studio: set the Workspace attribute PenGive (e.g. "Giant Galaxy", "Tiny none") to give every
+	player that critter, as if delivered. It clears itself.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local CritterInventory = require(script.Parent.CritterInventory)
+local HuntService = require(script.Parent.HuntService)
+local PlotService = require(script.Parent.PlotService)
+
+local PenService = {}
+
+local PEN_NAME = "CritterPen"
+local FLOOR_COLOR = Color3.fromRGB(150, 205, 120)
+local FENCE_COLOR = Color3.fromRGB(245, 240, 228)
+local SIGN_COLOR = Color3.fromRGB(120, 84, 52)
+local POST_SPACING = 4
+local RAIL_THICKNESS = 0.3
+local POST_WIDTH = 0.5
+local EDGE_MARGIN = 0.4 -- studs kept between a critter and the fence or the next cell
+
+type PenState = {
+	slots: { number }, -- critter id per slot, 0 = empty
+	models: { [number]: Model }, -- slot -> model
+	lastChange: number,
+}
+
+local pens: { [Player]: PenState } = {}
+-- The plot whose sign shows each player's name (PlotService forgets it as they leave).
+local signPlots: { [Player]: BasePart } = {}
+local changedRemote: RemoteEvent
+
+local function getPen(player: Player): PenState
+	local pen = pens[player]
+	if not pen then
+		pen = { slots = table.create(Config.Pen.Slots, 0), models = {}, lastChange = 0 }
+		pens[player] = pen
+	end
+	return pen
+end
+
+local function part(props: { [string]: any }): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+-- A straight run of fence from `a` to `b` (points on the floor's top), with posts and two rails.
+local function fenceRun(parent: Instance, a: Vector3, b: Vector3, height: number)
+	local length = (b - a).Magnitude
+	local along = CFrame.lookAt(a, b)
+	local posts = math.max(1, math.ceil(length / POST_SPACING))
+	for i = 0, posts do
+		local at = along * CFrame.new(0, height / 2, -length * i / posts)
+		part({
+			Name = "Post",
+			Size = Vector3.new(POST_WIDTH, height, POST_WIDTH),
+			CFrame = at,
+			Color = FENCE_COLOR,
+			Parent = parent,
+		})
+	end
+	for _, y in { height * 0.4, height * 0.85 } do
+		part({
+			Name = "Rail",
+			Size = Vector3.new(RAIL_THICKNESS, RAIL_THICKNESS, length),
+			CFrame = along * CFrame.new(0, y, -length / 2),
+			Color = FENCE_COLOR,
+			Parent = parent,
+		})
+	end
+end
+
+-- The graybox pen: floor, fence on four sides, and a sign at the front (toward the plaza).
+local function buildPen(plot: BasePart): Model
+	local cfg = Config.Pen
+	local pen = Instance.new("Model")
+	pen.Name = PEN_NAME
+	pen.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+	local width, depth = cfg.Size.X, cfg.Size.Y
+	local centerX = plot.Size.X / 2 + cfg.Gap + width / 2
+	local floorCf = plot.CFrame * CFrame.new(centerX, 0, 0)
+	local floor = part({
+		Name = "PenFloor",
+		Size = Vector3.new(width, plot.Size.Y, depth),
+		CFrame = floorCf,
+		Color = FLOOR_COLOR,
+		Parent = pen,
+	})
+
+	local fence = Instance.new("Folder")
+	fence.Name = "Fence"
+	fence.Parent = pen
+	local top = floorCf * CFrame.new(0, floor.Size.Y / 2, 0)
+	local hw, hd = width / 2, depth / 2
+	local corners = {
+		top * Vector3.new(-hw, 0, -hd),
+		top * Vector3.new(hw, 0, -hd),
+		top * Vector3.new(hw, 0, hd),
+		top * Vector3.new(-hw, 0, hd),
+	}
+	for i = 1, 4 do
+		fenceRun(fence, corners[i], corners[i % 4 + 1], cfg.FenceHeight)
+	end
+
+	-- Sign on two legs, just outside the front fence, facing the plaza.
+	local signCf = top * CFrame.new(0, cfg.FenceHeight + 1.6, -hd - 0.8)
+	local sign = part({
+		Name = "PenSign",
+		Size = Vector3.new(6, 2.2, 0.3),
+		CFrame = signCf,
+		Color = SIGN_COLOR,
+		Parent = pen,
+	})
+	for _, x in { -2.4, 2.4 } do
+		local legHeight = cfg.FenceHeight + 1.6
+		part({
+			Name = "SignLeg",
+			Size = Vector3.new(0.3, legHeight, 0.3),
+			CFrame = top * CFrame.new(x, legHeight / 2, -hd - 0.8),
+			Color = SIGN_COLOR,
+			Parent = pen,
+		})
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "SignGui"
+	gui.Face = Enum.NormalId.Front -- -Z: toward the plaza
+	gui.PixelsPerStud = 40
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	local label = Instance.new("TextLabel")
+	label.Name = "Title"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Text = "Showcase"
+	label.Parent = gui
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingTop = UDim.new(0.12, 0)
+	padding.PaddingBottom = UDim.new(0.12, 0)
+	padding.Parent = gui
+	gui.Parent = sign
+
+	pen.Parent = plot
+	return pen
+end
+
+local function setupPen(plot: BasePart)
+	local pen = plot:FindFirstChild(PEN_NAME)
+	if not (pen and pen:IsA("Model") and pen:FindFirstChild("PenFloor")) then
+		pen = buildPen(plot)
+	end
+	local critters = pen:FindFirstChild("Critters") or Instance.new("Folder")
+	critters.Name = "Critters"
+	critters.Parent = pen
+
+	local sign = pen:FindFirstChild("PenSign") or pen:FindFirstChild("PenFloor")
+	if sign and not sign:FindFirstChildOfClass("ProximityPrompt") then
+		-- Disabled for everyone until PenPanel turns it on for the pen's owner, on their device.
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "ShowcasePrompt"
+		prompt.ActionText = "Showcase"
+		prompt.ObjectText = "Critter pen"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false
+		prompt:AddTag("PenPrompt")
+		prompt.Parent = sign
+	end
+end
+
+local function penOf(plot: BasePart): Model?
+	local pen = plot:FindFirstChild(PEN_NAME)
+	return if pen and pen:IsA("Model") then pen else nil
+end
+
+local function setSignText(plot: BasePart, text: string)
+	local pen = penOf(plot)
+	local sign = pen and pen:FindFirstChild("PenSign")
+	local gui = sign and sign:FindFirstChild("SignGui")
+	local label = gui and gui:FindFirstChild("Title") :: TextLabel?
+	if label then
+		label.Text = text
+	end
+end
+
+-- The yard cell for slot `i`: its centre on the floor's top, and its size.
+local function cellFor(floor: BasePart, i: number): (CFrame, Vector2)
+	local n = Config.Pen.Slots
+	local cols = math.ceil(math.sqrt(n))
+	local rows = math.ceil(n / cols)
+	local width, depth = floor.Size.X - 2 * EDGE_MARGIN, floor.Size.Z - 2 * EDGE_MARGIN
+	local cw, cd = width / cols, depth / rows
+	local col = (i - 1) % cols
+	local row = (i - 1) // cols
+	local top = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
+	local center = top * CFrame.new(-width / 2 + cw * (col + 0.5), 0, -depth / 2 + cd * (row + 0.5))
+	return center, Vector2.new(cw, cd)
+end
+
+local function makeCritter(template: Model, record: CritterInventory.Record, home: CFrame, cell: Vector2): Model
+	local model = template:Clone()
+	model.Name = record.species .. "_" .. record.id
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+	-- Size: the critter's own scale, capped, and small enough to fit its cell.
+	local scale = math.min(CritterRoll.SIZES[record.size].scale, Config.Pen.MaxDisplayScale)
+	model:ScaleTo(template:GetScale() * scale)
+	local cellMin = math.min(cell.X, cell.Y)
+	local extents = model:GetExtentsSize()
+	local footprint = math.max(extents.X, extents.Z)
+	if footprint > cellMin - EDGE_MARGIN then
+		model:ScaleTo(model:GetScale() * (cellMin - EDGE_MARGIN) / footprint)
+		extents = model:GetExtentsSize()
+		footprint = math.max(extents.X, extents.Z)
+	end
+	CritterRoll.applyMutation(model, record.mutation)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+
+	-- Upright and facing world -Z, as CritterMotion expects; it picks its own heading from there.
+	model:PivotTo(CFrame.new(home.Position) * template:GetPivot().Rotation)
+	local radius = cellMin / 2 - footprint / 2 - EDGE_MARGIN
+	if radius >= 0.8 then
+		model:SetAttribute("WanderRadius", radius)
+	else
+		model:SetAttribute("Wander", false)
+	end
+	model:SetAttribute("CritterId", record.id)
+
+	-- Nameplate over its head (on the body, so it moves with it).
+	local body
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and string.find(d.Name, "Body") then
+			body = d
+			break
+		end
+	end
+	if body then
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "Nameplate"
+		billboard.Size = UDim2.fromOffset(150, 26)
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, extents.Y * 0.6 + 0.6, 0)
+		billboard.MaxDistance = 45
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = CritterInventory.describe(record)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.TextColor3 = if record.mutation
+			then Color3.fromHex(CritterRoll.MUTATIONS[record.mutation].callout)
+			else Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0.3
+		label.Parent = billboard
+		billboard.Parent = body
+	end
+
+	model:AddTag("Critter")
+	return model
+end
+
+-- Makes the pen's critters match its slots: only slots whose critter changed are rebuilt, so the
+-- others keep wandering.
+local function render(player: Player)
+	local pen = pens[player]
+	local plot = PlotService.getPlot(player)
+	local model = plot and penOf(plot)
+	local floor = model and model:FindFirstChild("PenFloor") :: BasePart?
+	local folder = model and model:FindFirstChild("Critters")
+	local template = HuntService.template()
+	if not (pen and floor and folder and template) then
+		return
+	end
+	for i, id in pen.slots do
+		local current = pen.models[i]
+		if current and (current:GetAttribute("CritterId") ~= id or current.Parent ~= folder) then
+			current:Destroy()
+			pen.models[i] = nil
+			current = nil
+		end
+		local record = id ~= 0 and CritterInventory.get(player, id)
+		if record and not current then
+			local home, cell = cellFor(floor, i)
+			local critter = makeCritter(template, record, home, cell)
+			critter.Parent = folder
+			pen.models[i] = critter
+		end
+	end
+end
+
+local function clear(player: Player)
+	local pen = pens[player]
+	if pen then
+		for _, model in pen.models do
+			model:Destroy()
+		end
+		pen.models = {}
+	end
+end
+
+local function stateFor(player: Player, message: string?)
+	local pen = getPen(player)
+	local critters = {}
+	for _, record in CritterInventory.list(player) do
+		table.insert(critters, {
+			id = record.id,
+			name = CritterInventory.describe(record),
+			size = record.size,
+			mutation = record.mutation,
+		})
+	end
+	return {
+		slots = Config.Pen.Slots,
+		pen = table.clone(pen.slots),
+		critters = critters,
+		message = message,
+	}
+end
+
+local function toggle(player: Player, id: number): string?
+	local pen = getPen(player)
+	local slot = table.find(pen.slots, id)
+	if slot then
+		pen.slots[slot] = 0
+	else
+		if not CritterInventory.get(player, id) then
+			return "You don't have that critter"
+		end
+		local free = table.find(pen.slots, 0)
+		if not free then
+			return "The pen is full"
+		end
+		pen.slots[free] = id
+	end
+	render(player)
+	return nil
+end
+
+local function onInvoke(player: Player, action: unknown, id: unknown)
+	if action == "list" then
+		return stateFor(player)
+	elseif action == "toggle" then
+		if type(id) ~= "number" or id ~= id // 1 then
+			return stateFor(player, "Something went wrong")
+		end
+		local pen = getPen(player)
+		local now = os.clock()
+		if now - pen.lastChange < Config.Pen.ChangeCooldown then
+			return stateFor(player)
+		end
+		pen.lastChange = now
+		return stateFor(player, toggle(player, id))
+	end
+	return nil
+end
+
+local function onAdded(player: Player, record: CritterInventory.Record)
+	local pen = getPen(player)
+	if Config.Pen.AutoFill then
+		local free = table.find(pen.slots, 0)
+		if free then
+			pen.slots[free] = record.id
+			render(player)
+		end
+	end
+	changedRemote:FireClient(player)
+end
+
+local function plotsFolder(): Instance?
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local hub = graybox and graybox:FindFirstChild("Hub")
+	return hub and hub:FindFirstChild("NestPlots")
+end
+
+-- Studio only: Workspace attribute PenGive gives every player that critter.
+local function watchPenGive()
+	local rng = Random.new()
+	workspace:GetAttributeChangedSignal("PenGive"):Connect(function()
+		local text = workspace:GetAttribute("PenGive")
+		if type(text) ~= "string" or text == "" then
+			return
+		end
+		workspace:SetAttribute("PenGive", nil)
+		local force = HuntService.parseForce(text)
+		for _, player in Players:GetPlayers() do
+			CritterInventory.add(player, CritterRoll.roll(rng, "Puff", 1, force))
+		end
+	end)
+end
+
+function PenService.start(remotes: Folder)
+	local folder = plotsFolder()
+	if folder then
+		for _, plot in folder:GetChildren() do
+			if plot:IsA("BasePart") and plot:GetAttribute("PlotIndex") then
+				setupPen(plot)
+			end
+		end
+	else
+		warn("[PenService] no Workspace.Graybox.Hub.NestPlots: no critter pens")
+	end
+
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = "CritterPen"
+	remote.OnServerInvoke = onInvoke
+	remote.Parent = remotes
+	changedRemote = Instance.new("RemoteEvent")
+	changedRemote.Name = "CritterPenChanged"
+	changedRemote.Parent = remotes
+
+	CritterInventory.Added:Connect(onAdded)
+
+	local function onPlayer(player: Player)
+		local function refreshSign()
+			local plot = PlotService.getPlot(player)
+			if plot then
+				signPlots[player] = plot
+				setSignText(plot, player.DisplayName .. "'s pen")
+			end
+		end
+		player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshSign)
+		refreshSign()
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayer, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		local plot = signPlots[player]
+		clear(player)
+		pens[player] = nil
+		signPlots[player] = nil
+		if plot then
+			setSignText(plot, "Showcase")
+		end
+	end)
+
+	if RunService:IsStudio() then
+		watchPenGive()
+	end
+end
+
+return PenService

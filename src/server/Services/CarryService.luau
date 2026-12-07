@@ -10,8 +10,9 @@
 	  carrying. One critter at a time. Its clouds are gone until the critter respawns there.
 	- Carry: the Puff model at the caught size and colours rides above the player's head (a
 	  placeholder ball if the place has no Puff model).
-	- Deliver: standing on your OWN nest plot while carrying stores the critter (in-memory count for
-	  now; no economy or saving yet).
+	- Deliver: standing on your OWN nest plot while carrying stores the critter in the player's
+	  collection (CritterInventory: in memory for now, no economy or saving yet), where the
+	  showcase pen (PenService) can show it.
 	- Drop rule: checked at Config.Carry.CheckRate per second from the HumanoidRootPart position
 	  against the tagged zones (see Zones). No Touched events, which miss fast falls. The critter drops
 	  if the player is
@@ -37,6 +38,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
 local PlotService = require(script.Parent.PlotService)
 local Zones = require(script.Parent.Zones)
@@ -173,6 +175,7 @@ local function deliver(player: Player)
 	if stat then
 		stat.Value = delivered[player]
 	end
+	CritterInventory.add(player, state.roll)
 	local name = CritterRoll.describe(state.roll)
 	print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, delivered[player]))
 	toast(player, "+1 " .. name)

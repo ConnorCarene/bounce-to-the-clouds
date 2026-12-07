@@ -237,15 +237,9 @@ local function randomKind(): string
 	return if rng:NextNumber() < Config.Hunt.WispChance then "Wisp" else "Lump"
 end
 
--- Studio only: the Workspace attribute HuntForce, e.g. "Giant Rainbow" or "Big surprise".
-local function forcedRoll(): { [string]: any }?
-	if not RunService:IsStudio() then
-		return nil
-	end
-	local text = workspace:GetAttribute("HuntForce")
-	if type(text) ~= "string" or text == "" then
-		return nil
-	end
+-- Reads a Studio test string such as "Giant Rainbow", "Big surprise" or "Tiny none" into the
+-- `force` table CritterRoll.roll takes. Also used by PenService's PenGive.
+function HuntService.parseForce(text: string): { [string]: any }
 	local force: { [string]: any } = {}
 	for word in string.gmatch(string.lower(text), "%a+") do
 		for i, size in CritterRoll.SIZES do
@@ -265,6 +259,18 @@ local function forcedRoll(): { [string]: any }?
 		end
 	end
 	return force
+end
+
+-- Studio only: the Workspace attribute HuntForce, e.g. "Giant Rainbow" or "Big surprise".
+local function forcedRoll(): { [string]: any }?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local text = workspace:GetAttribute("HuntForce")
+	if type(text) ~= "string" or text == "" then
+		return nil
+	end
+	return HuntService.parseForce(text)
 end
 
 local function rollFor(spawn: BasePart): Roll
@@ -438,6 +444,12 @@ end
 -- The critter was delivered: its spawn rolls a new one next time.
 function HuntService.forget(spawn: BasePart)
 	rolls[spawn] = nil
+end
+
+-- The critter model template (ReplicatedStorage.CritterModels.Puff), or nil if the place has none.
+-- Every species uses Puff until the other critters are modelled.
+function HuntService.template(): Model?
+	return template
 end
 
 -- The carried critter: the Puff model at its size and colours, welded above the player's head and
