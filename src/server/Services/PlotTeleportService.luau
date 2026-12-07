@@ -20,13 +20,11 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local CarryService = require(script.Parent.CarryService)
 local PlotService = require(script.Parent.PlotService)
 local SkySpringService = require(script.Parent.SkySpringService)
+local TeleportHelper = require(script.Parent.TeleportHelper)
 local Zones = require(script.Parent.Zones)
 
 local PlotTeleportService = {}
@@ -44,14 +42,7 @@ local function toast(player: Player, text: string)
 	end
 end
 
-local function getRoot(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
-		return nil
-	end
-	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
+local getRoot = TeleportHelper.getRoot
 
 local function trackFloor(player: Player, root: BasePart)
 	local floorY = Zones.floorBelow(player.Character :: Model, root)
@@ -92,25 +83,16 @@ local function teleport(player: Player)
 	busy[player] = true
 	cooldownUntil[player] = os.clock() + Config.PlotTeleport.Cooldown
 
-	-- Stop a Home Cloud ride (or a launch still waiting to start) before moving the character, so
-	-- the client stops playing it. The drop rule is off from here until after the arrival.
-	SkySpringService.cancelFlight(player)
-	CarryService.setDropImmune(player, Config.PlotTeleport.DropImmuneSeconds + Config.SkySpring.StreamTimeout)
-	if Workspace.StreamingEnabled then
-		local ok, err = pcall(function()
-			player:RequestStreamAroundAsync(target.Position, Config.SkySpring.StreamTimeout)
-		end)
-		if not ok then
-			warn("[PlotTeleport] stream request failed: " .. tostring(err))
+	local moved = TeleportHelper.moveTo(
+		player,
+		target,
+		Config.PlotTeleport.DropImmuneSeconds,
+		"PlotTeleport",
+		function()
+			return PlotService.getPlot(player) == plot
 		end
-	end
-
-	local character = player.Character
-	if getRoot(player) and character and PlotService.getPlot(player) == plot then
-		CarryService.setDropImmune(player, Config.PlotTeleport.DropImmuneSeconds)
-		local current = getRoot(player) :: BasePart
-		current.AssemblyLinearVelocity = Vector3.zero
-		character:PivotTo(target)
+	)
+	if moved then
 		lastFloorY[player] = nil
 		player:SetAttribute("PlotTeleportCount", (player:GetAttribute("PlotTeleportCount") or 0) + 1)
 		print(
@@ -148,25 +130,7 @@ function PlotTeleportService.start()
 		busy[player] = nil
 	end)
 
-	local interval = 1 / Config.PlotTeleport.CheckRate
-	local accumulated = 0
-	RunService.Heartbeat:Connect(function(dt)
-		accumulated += dt
-		if accumulated < interval then
-			return
-		end
-		accumulated = 0
-		for _, player in Players:GetPlayers() do
-			local root = getRoot(player)
-			if root then
-				trackFloor(player, root)
-			end
-			local ready = PlotTeleportService.canUse(player)
-			if player:GetAttribute("PlotReady") ~= ready then
-				player:SetAttribute("PlotReady", ready)
-			end
-		end
-	end)
+	TeleportHelper.runCheckLoop("PlotReady", Config.PlotTeleport.CheckRate, PlotTeleportService.canUse, trackFloor)
 end
 
 return PlotTeleportService

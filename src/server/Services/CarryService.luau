@@ -358,6 +358,13 @@ function CarryService.start()
 	toastRemote.Name = "Toast"
 	toastRemote.Parent = remotes
 	HuntService.start(remotes, toastRemote)
+	-- The Drop button: let go of the critter you carry on purpose (it returns to its spawn).
+	local dropRemote = Instance.new("RemoteEvent")
+	dropRemote.Name = "DropCritter"
+	dropRemote.Parent = remotes
+	dropRemote.OnServerEvent:Connect(function(player)
+		CarryService.dropCritter(player, "manual")
+	end)
 
 	for _, spawn in CollectionService:GetTagged("CritterSpawn") do
 		setupSpawn(spawn)

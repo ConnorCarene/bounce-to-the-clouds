@@ -220,7 +220,7 @@ Config.Checkpoints = {
 	ReturnDelay = 0.25,
 }
 
--- The Plot button in the top HUD (src/server/Services/PlotTeleportService, src/client/Ui/PlotButton):
+-- The Plot button in the top HUD (src/server/Services/PlotTeleportService, src/client/Ui/TeleportButtons):
 -- a teleport home to your nest plot, carried critter included. It only works on safe ground (a
 -- SafeZone that counts for you: the hub ground, a sky layer's landing ledge, bridge and Home deck)
 -- or during a Home Cloud ride; it's greyed out on the courses.
@@ -231,6 +231,23 @@ Config.PlotTeleport = {
 	Cooldown = 3,
 	-- The drop rule is skipped this long after the teleport, seconds.
 	DropImmuneSeconds = 2,
+}
+
+-- The Spawn button in the top HUD, beside Plot (src/server/Services/SpawnTeleportService,
+-- src/client/Ui/TeleportButtons): a retreat to the start of the floor you're on. Layer 1's start
+-- pad by the hub, or a sky layer's landing ledge. It works anywhere on that floor, mid-course too,
+-- but not during a launch or a cloud ride, and it's locked while you carry a critter (the Drop
+-- button lets go of one). Using it clears your course checkpoint.
+Config.SpawnTeleport = {
+	-- How often the server re-checks who may use it (the SpawnReady attribute), per second.
+	CheckRate = 5,
+	-- Seconds between two uses by the same player.
+	Cooldown = 3,
+	-- The drop rule is skipped this long after the teleport, seconds.
+	DropImmuneSeconds = 2,
+	-- You're on a layer from this far below its base up (so a sky layer's return cloud, 50 below
+	-- its landing ledge, counts, but the fall-short cloud, ~300 below, doesn't), studs.
+	FloorMargin = 100,
 }
 
 -- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/CritterMenu):

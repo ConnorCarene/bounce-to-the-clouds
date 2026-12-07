@@ -1,6 +1,6 @@
 # Plot button (teleport home)
 
-A "🏠 Plot" button at the top-center of the screen, just under Roblox's top bar, sends you to your own nest plot. It cuts the walk home from the plaza after a Home Cloud ride (and the rest of the ride itself).
+A "🏠 Plot" button at the top-center of the screen (`src/client/Ui/TeleportButtons.luau`, beside Spawn, see [spawn-teleport.md](spawn-teleport.md)), just under Roblox's top bar, sends you to your own nest plot. It cuts the walk home from the plaza after a Home Cloud ride (and the rest of the ride itself).
 
 ## When it works
 

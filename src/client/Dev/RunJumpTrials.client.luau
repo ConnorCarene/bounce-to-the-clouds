@@ -9,6 +9,7 @@
 -- LayerTests runs whenever "LayerTestRun" is set to true ("LayerTestOnly" = "a,b" runs only those).
 -- PlotTeleportTests runs whenever "PlotTestRun" is set to true ("PlotTestOnly" = "a,b" runs only those).
 -- ZoneTests runs whenever "ZoneTestRun" is set to true ("ZoneTestOnly" = "a,b" runs only those).
+-- SpawnTeleportTests runs whenever "SpawnTestRun" is set to true ("SpawnTestOnly" = "a,b" runs only those).
 -- SprintTests runs whenever "SprintTestRun" is set to true ("SprintTestOnly" = "a,b" runs only those).
 
 local Players = game:GetService("Players")
@@ -29,6 +30,7 @@ local JumpTrials = require(script.Parent.JumpTrials)
 local LayerTests = require(script.Parent.LayerTests)
 local PlotTeleportTests = require(script.Parent.PlotTeleportTests)
 local SkySpringTests = require(script.Parent.SkySpringTests)
+local SpawnTeleportTests = require(script.Parent.SpawnTeleportTests)
 local SprintTests = require(script.Parent.SprintTests)
 local ZoneTests = require(script.Parent.ZoneTests)
 local player = Players.LocalPlayer
@@ -69,6 +71,7 @@ while true do
 		or player:GetAttribute("LayerTestRun")
 		or player:GetAttribute("PlotTestRun")
 		or player:GetAttribute("ZoneTestRun")
+		or player:GetAttribute("SpawnTestRun")
 	then
 		player:SetAttribute("DevSkipReveal", true)
 	end
@@ -95,6 +98,11 @@ while true do
 		player:SetAttribute("ZoneTestRun", false)
 		local only = player:GetAttribute("ZoneTestOnly")
 		ZoneTests.runAll(if only then string.split(only, ",") else nil)
+	end
+	if player:GetAttribute("SpawnTestRun") then
+		player:SetAttribute("SpawnTestRun", false)
+		local only = player:GetAttribute("SpawnTestOnly")
+		SpawnTeleportTests.runAll(if only then string.split(only, ",") else nil)
 	end
 	if player:GetAttribute("SprintTestRun") then
 		player:SetAttribute("SprintTestRun", false)
