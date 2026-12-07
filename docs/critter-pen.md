@@ -50,4 +50,13 @@ The critters wander, nap and can be petted by anyone (CritterMotion), with a nam
 4. Check: Giant fits inside the fence; nameplates colour by mutation; petting works over the
    fence; a second player doesn't see your Showcase prompt; leaving empties your pen.
 
-Not tested in Studio yet (static checks only: StyLua, selene, Rojo build).
+## Playtest 2026-12-06 (one player, Studio)
+
+PenGive with five critters: the first four filled the pen by themselves, with nameplates coloured
+by mutation, the Giant shrunk to fit its cell, and everyone inside the fence. The Showcase prompt
+opened the picker (rarest first); taking Tiny out and putting Small Stormy in worked, and a full
+pen showed "Pen full". No errors in the output. Not yet tested: a second player (prompt hidden on
+other pens) and a real catch-and-deliver run.
+
+![Pen](screenshots/pen-1-showcase.jpg)
+![Picker](screenshots/pen-2-picker.jpg)
