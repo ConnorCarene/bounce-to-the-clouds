@@ -3,31 +3,34 @@
 	Runs on each player's device and is visual only: the server never sees the motion.
 
 	Any Model tagged "Critter" (CollectionService) is animated. The model's pivot must sit on
-	the ground under its centre, and the model must face world -Z when it is tagged
-	(Puff does after the import fix in art/puff/puff-variants.md). Set the model's
-	ModelStreamingMode to Atomic so it streams in whole; parts that stream in late are still
-	picked up.
+	the ground under its centre (floaters: anywhere under the body), and the model must face
+	world -Z when it is tagged. Set the model's ModelStreamingMode to Atomic so it streams in
+	whole; parts that stream in late are still picked up.
 
-	Parts are animated in two groups:
-	  - Feet: any part whose name contains "Foot". They stay planted while idle, and step
-	    in turn while walking (quick little shuffling steps, lifting the toe as each foot swings
-	    forward). Left and right are worked out from where each foot sits.
-	  - Body: every other part (body, outline, face, tuft, accessories). While idle it bobbles
-	    on top of the feet, swaying from side to side and rising and settling. While walking it
-	    bounces once per step and waddles a little.
+	How each species moves is set in CritterRigs (gait, legs, tails, wings, hinge points):
+	  - biped (Puff): parts named *Foot* stay planted while idle and take quick alternating
+	    steps while walking. The body bounces once per step and waddles.
+	  - quad (Fluffkin, Diamondback): four legs step in diagonal pairs, each turning about its
+	    own hinge (or shuffling, for stubby feet). The body bobs on top of them.
+	  - hover (Drifflet, Flitwing): floats above the ground with a slow bob, leans into its
+	    glide and banks into turns. Wings flap; tails sway and trail behind.
+	  - slither (Ribboneel): bounces along on its tail coil while a wave runs down its spine
+	    bones.
+	Every other part is the body: while idle it bobbles (sways, rises and settles).
 
-	Each critter loops: idle for a few seconds, then either walks to a random spot near where
+	Each critter loops: idle for a few seconds, then either moves to a random spot near where
 	it started, or (sometimes) dozes off for a while: sleepy face, slow breathing, z's floating
 	up. While awake it blinks now and then.
 
-	A "Pet" prompt sits on the body part (a part whose name contains "Body"). Petting turns the
-	critter to face you and plays one of three reactions: a happy wiggle (Blink face), a startled
+	A "Pet" prompt sits on the body part. Petting turns the critter to face you and plays one of
+	three reactions: a happy wiggle (Blink face; a critter with a "wave" paw waves it), a startled
 	hop (Surprised) or an excited double hop with a spin (Excited). Petting a sleeping critter
 	wakes it up. Face swapping is in CritterFace; the z's are in SleepZzz.
 
 	Optional attributes on the model:
-	  WanderRadius (number, studs)  how far from home it may roam. Default 3 + 3 * scale.
-	  WanderSpeed  (number, studs/s) walking speed at scale 1. Default 3.
+	  Species      (string)          which CritterRigs entry to use. Default: name up to "_".
+	  WanderRadius (number, studs)   how far from home it may roam. Default 3 + 3 * scale.
+	  WanderSpeed  (number, studs/s) moving speed at scale 1. Default from CritterRigs, else 3.
 	  Wander       (bool)            set false for idle bobble only (no walking).
 	  SleepChance  (number, 0-1)     chance each idle spell ends in a nap. Default 0.25.
 	  Pettable     (bool)            set false to hide the Pet prompt.
@@ -38,6 +41,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CritterFace = require(script.Parent.CritterFace)
+local CritterRigs = require(script.Parent.CritterRigs)
 local SleepZzz = require(script.Parent.SleepZzz)
 
 local CritterMotion = {}
@@ -51,7 +55,7 @@ local IDLE_SWAY_HZ = 0.8
 local IDLE_LIFT = 0.07 -- studs at scale 1: body rises and settles twice per sway
 local IDLE_TIME = NumberRange.new(1.5, 4.5)
 
--- Walk: quick alternating steps
+-- Walk: quick alternating steps (biped values; CritterRigs can override per species)
 local STEP_HZ = 2.6 -- full stride cycles per second at scale 1 (one step per foot each cycle)
 local STRIDE = 0.2 -- studs at scale 1: how far each foot swings forward and back
 local FOOT_LIFT = 0.12 -- studs at scale 1
@@ -61,6 +65,14 @@ local WADDLE_DEG = 5
 local LEAN_DEG = 5 -- leans forward while walking
 local HIP_HEIGHT = 0.3 -- studs at scale 1: the body tilts around this point above the ground
 
+-- Hover: floaters bob slowly, lean into the glide and bank into turns
+local HOVER_BOB = 0.18 -- studs at scale 1
+local HOVER_BOB_HZ = 0.35
+local HOVER_LEAN_DEG = 12
+local HOVER_BANK = 0.35 -- radians of roll per radian/s of turning
+local HOVER_BANK_MAX_DEG = 22
+local FLAP_HZ = 3 -- wing beats per second at scale 1 (twice as fast while moving)
+
 -- Naps
 local SLEEP_CHANCE = 0.25 -- chance that an idle spell ends in a nap instead of a walk
 local SLEEP_TIME = NumberRange.new(6, 12)
@@ -68,6 +80,7 @@ local SLEEP_BREATH_HZ = 0.3 -- slow breathing
 local SLEEP_BREATH_LIFT = 0.06 -- studs at scale 1
 local SLEEP_SWAY_DEG = 2
 local SLEEP_DROOP_DEG = 7 -- nods forward while asleep
+local SLEEP_SINK = 0.4 -- floaters drift this fraction of their hover height down while asleep
 
 -- Blinking while awake
 local BLINK_EVERY = NumberRange.new(2, 5)
@@ -81,6 +94,7 @@ local HOP_HEIGHT = 0.6 -- studs at scale 1
 
 local TURN_RATE = 6 -- how fast it turns to face its heading (higher = snappier)
 local BLEND_RATE = 6 -- how fast it eases between idle and walk
+local HEIGHT_RATE = 4 -- how fast it eases up and down to the ground (or hover) height
 
 local rng = Random.new()
 local critters: { [Model]: any } = {}
@@ -95,7 +109,9 @@ end
 
 local function turnToward(c, wantYaw: number, rate: number, dt: number): number
 	local diff = (wantYaw - c.yaw + math.pi) % (2 * math.pi) - math.pi
-	c.yaw += diff * math.min(1, rate * dt)
+	local turn = diff * math.min(1, rate * dt)
+	c.yaw += turn
+	c.turnSpeed = if dt > 0 then turn / dt else 0
 	return diff
 end
 
@@ -130,7 +146,15 @@ end
 
 -- The Pet prompt and the z's hang off the body part, so they move with it.
 local function attachExtras(model: Model, c, part: BasePart)
-	if c.bodyPart or not string.find(part.Name, "Body") then
+	if c.bodyPart then
+		return
+	end
+	local wanted = c.rig.bodyPart
+	if wanted then
+		if part.Name ~= wanted then
+			return
+		end
+	elseif not string.find(part.Name, "Body") or c.index[part].limb then
 		return
 	end
 	c.bodyPart = part
@@ -140,7 +164,7 @@ local function attachExtras(model: Model, c, part: BasePart)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "PetPrompt"
 		prompt.ActionText = "Pet"
-		prompt.ObjectText = string.match(model.Name, "^[^_]+") or model.Name
+		prompt.ObjectText = CritterRigs.speciesOf(model)
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = PET_DISTANCE * math.max(1, c.scale)
 		prompt.RequiresLineOfSight = false
@@ -168,10 +192,13 @@ local function track(model: Model, c, part: Instance)
 		return
 	end
 	local localCf = c.restRotation * c.restPivot:ToObjectSpace(part.CFrame)
+	local _, limb = CritterRigs.limbFor(c.rig, part.Name)
 	local entry = {
 		part = part,
 		localCf = localCf,
-		foot = string.find(part.Name, "Foot") ~= nil,
+		limb = limb,
+		-- bipeds (no limbs table): parts named *Foot* step
+		foot = c.rig.limbs == nil and string.find(part.Name, "Foot") ~= nil,
 		side = if localCf.Position.X >= 0 then 1 else -1,
 	}
 	c.index[part] = entry
@@ -190,22 +217,50 @@ local function untrack(c, part: Instance)
 	end
 end
 
+-- Spine bones for slither gaits, in chain order. Spine01 (the neck) stays still.
+local function findSpine(model: Model): { Bone }
+	local found = {}
+	for _, d in model:GetDescendants() do
+		local n = d:IsA("Bone") and tonumber(string.match(d.Name, "^Spine(%d+)$"))
+		if n and n > 1 then
+			table.insert(found, { bone = d, n = n })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.n < b.n
+	end)
+	local list = {}
+	for i, b in found do
+		list[i] = b.bone
+	end
+	return list
+end
+
 local function add(model: Instance)
 	if not model:IsA("Model") or critters[model] then
 		return
 	end
 	local pivot = model:GetPivot()
 	local scale = model:GetScale()
+	local rig = CritterRigs.get(model)
+	local hover = rig.gait == "hover"
 
 	local c = {
+		rig = rig,
+		hover = hover,
 		restPivot = pivot,
 		restRotation = pivot.Rotation, -- e.g. the import fix; yaw and motion go on top
 		home = pivot.Position,
 		position = pivot.Position,
+		wantY = pivot.Position.Y,
+		hoverHeight = 0,
 		yaw = 0,
+		turnSpeed = 0,
+		bank = 0,
 		scale = scale,
 		radius = model:GetAttribute("WanderRadius") or (3 + 3 * scale),
-		speed = (model:GetAttribute("WanderSpeed") or 3) * math.sqrt(scale),
+		speed = (model:GetAttribute("WanderSpeed") or rig.speed or 3) * math.sqrt(scale),
+		stepHz = rig.stepHz or STEP_HZ,
 		wander = model:GetAttribute("Wander") ~= false,
 		sleepChance = model:GetAttribute("SleepChance") or SLEEP_CHANCE,
 		state = "idle",
@@ -215,6 +270,7 @@ local function add(model: Instance)
 		sleepBlend = 0,
 		phase = rng:NextNumber(0, math.pi * 2), -- so critters don't bobble in sync
 		stepPhase = 0,
+		flapPhase = rng:NextNumber(0, math.pi * 2),
 		sleepPhase = 0,
 		blinkTimer = rng:NextNumber(BLINK_EVERY.Min, BLINK_EVERY.Max),
 		reaction = nil,
@@ -227,7 +283,14 @@ local function add(model: Instance)
 		cframes = {},
 		dirty = true,
 		connections = {},
+		spine = if rig.spine then findSpine(model) else {},
 	}
+	if hover then
+		-- float at least minHover above whatever is below
+		local floor = groundY(pivot.Position, model) or (pivot.Position.Y - 1)
+		c.hoverHeight = math.max(pivot.Position.Y - floor, (rig.minHover or 0.8) * scale)
+		c.wantY = floor + c.hoverHeight
+	end
 	critters[model] = c
 	for _, part in model:GetDescendants() do
 		track(model, c, part)
@@ -258,6 +321,9 @@ local function remove(model: Instance)
 		if c.prompt then
 			c.prompt:Destroy()
 		end
+		for _, bone in c.spine do
+			bone.Transform = CFrame.identity
+		end
 		critters[model :: Model] = nil
 	end
 end
@@ -270,6 +336,7 @@ end
 
 local function updateState(model: Model, c, dt: number)
 	c.timer -= dt
+	c.turnSpeed = 0
 	if c.state == "idle" and c.timer <= 0 then
 		if rng:NextNumber() < c.sleepChance then
 			c.state = "sleep"
@@ -277,7 +344,7 @@ local function updateState(model: Model, c, dt: number)
 		elseif c.wander then
 			local target = pickTarget(c)
 			local y = groundY(target, model)
-			c.target = Vector3.new(target.X, y or c.home.Y, target.Z)
+			c.target = Vector3.new(target.X, if y then y + c.hoverHeight else c.position.Y, target.Z)
 			c.state = "walk"
 		else
 			goIdle(c, IDLE_TIME)
@@ -304,14 +371,16 @@ local function updateState(model: Model, c, dt: number)
 		else
 			local dir = toTarget / dist
 			-- turn toward the heading, and only move once roughly facing it
+			-- (floaters start gliding while still turning)
 			local diff = turnToward(c, math.atan2(-dir.X, -dir.Z), TURN_RATE, dt)
-			local facing = math.clamp(1 - math.abs(diff) / (math.pi / 2), 0, 1)
+			local facing = math.clamp(1 - math.abs(diff) / (if c.hover then math.pi else math.pi / 2), 0, 1)
 			local move = math.min(dist, c.speed * facing * dt)
 			local newPos = c.position + dir * move
-			local y = c.position.Y + (c.target.Y - c.position.Y) * math.min(1, 8 * dt)
-			c.position = Vector3.new(newPos.X, y, newPos.Z)
+			c.position = Vector3.new(newPos.X, c.position.Y, newPos.Z)
+			c.wantY = c.target.Y
 		end
 	end
+	c.position += Vector3.new(0, (c.wantY - c.position.Y) * math.min(1, HEIGHT_RATE * dt), 0)
 end
 
 local function smooth(x: number): number
@@ -373,6 +442,56 @@ local function updateFace(model: Model, c, dt: number)
 	end
 end
 
+-- A turn about a hinge point (model space, already scaled).
+local function about(hinge: Vector3, rotation: CFrame): CFrame
+	return CFrame.new(hinge) * rotation * CFrame.new(-hinge)
+end
+
+-- Pose of one limb relative to the frame it hangs off (body or ground).
+-- w = walk blend, s = scale.
+local function limbPose(c, limb, w: number, s: number, now: number): CFrame
+	local hinge = limb.hinge * s
+	local side = if limb.hinge.X >= 0 then 1 else -1
+	local kind = limb.kind
+	if kind == "leg" then
+		local ph = c.stepPhase + (limb.phase or 0) * 2 * math.pi
+		local swing = math.sin(ph) -- +1 = fully forward
+		local lifted = math.max(0, math.cos(ph)) -- lifted while swinging forward
+		local up = lifted * (limb.lift or FOOT_LIFT) * s * w
+		local pose
+		if limb.mode == "slide" then
+			-- stubby foot: shuffle forward and back, toe tipping up as it swings forward
+			pose = CFrame.new(0, up, -swing * (limb.amp or STRIDE) * s * w)
+				* about(hinge, CFrame.Angles(lifted * math.rad(FOOT_TILT_DEG) * w, 0, 0))
+		else
+			-- long leg: swing about the hip/shoulder (+X rotation moves the foot forward)
+			pose = CFrame.new(0, up, 0) * about(hinge, CFrame.Angles(swing * math.rad(limb.amp or 20) * w, 0, 0))
+		end
+		-- a happy pet makes the "wave" paw wave
+		if limb.wave and c.state == "react" and c.reaction == "Blink" then
+			local t = c.reactAge
+			local raise = smooth(t / 0.25) * smooth((REACT_TIME.Blink - t) / 0.3)
+			local waggle = math.sin(t * 14) * math.rad(18)
+			pose = about(hinge, CFrame.Angles(math.rad(40) * raise, 0, side * (math.rad(115) + waggle) * raise))
+				* pose
+		end
+		return pose
+	elseif kind == "wing" then
+		local flap = math.sin(c.flapPhase) * math.rad(limb.amp or 25) * (1 - 0.6 * c.sleepBlend)
+		return about(hinge, CFrame.Angles(0, 0, side * flap))
+	elseif kind == "tail" then
+		local hz = (limb.hz or 0.6) * (1 + w)
+		local t = now * hz * 2 * math.pi / math.sqrt(s) + c.phase
+		local calm = (1 - 0.7 * c.sleepBlend) * (1 + w)
+		local yaw = math.sin(t) * math.rad(limb.yaw or 0) * calm - c.turnSpeed * 0.08
+		local roll = math.sin(t * 0.8 + 1) * math.rad(limb.roll or 0) * calm
+		-- trailing: +X rotation swings a hanging tail back (+Z)
+		local pitch = math.sin(t * 1.3) * math.rad(limb.pitch or 0) * calm + math.rad(limb.trail or 0) * w
+		return about(hinge, CFrame.Angles(pitch, math.clamp(yaw, -0.6, 0.6), roll))
+	end
+	return CFrame.identity
+end
+
 local function step(model: Model, c, dt: number, now: number)
 	updateState(model, c, dt)
 	updateFace(model, c, dt)
@@ -381,6 +500,8 @@ local function step(model: Model, c, dt: number, now: number)
 		c.zzz:update(dt)
 	end
 
+	local rig = c.rig
+	local gait = rig.gait or "biped"
 	local walkGoal = if c.state == "walk" then 1 else 0
 	c.walkBlend += (walkGoal - c.walkBlend) * math.min(1, BLEND_RATE * dt)
 	local sleepGoal = if c.state == "sleep" then 1 else 0
@@ -390,14 +511,20 @@ local function step(model: Model, c, dt: number, now: number)
 	local w = c.walkBlend
 	local sl = c.sleepBlend
 	local s = c.scale
+	local awake = 1 - sl
 
 	local hop, spin, reactRoll, reactPitch = 0, 0, 0, 0
 	if c.state == "react" then
 		hop, spin, reactRoll, reactPitch = reactionPose(c)
 	end
-	local root = CFrame.new(c.position + Vector3.new(0, hop * s, 0)) * CFrame.Angles(0, c.yaw + spin, 0)
 
-	-- body: idle bobble, walk bounce and sleep breathing, blended
+	-- keep stepping only while walking, so feet settle back in place when it stops
+	if w > 0.01 then
+		c.stepPhase += dt * c.stepHz * 2 * math.pi / math.sqrt(s)
+	end
+	c.flapPhase += dt * 2 * math.pi * FLAP_HZ * (1 + w) * (1 - 0.6 * sl) / math.sqrt(s)
+
+	-- body: idle bobble, gait motion and sleep breathing, blended
 	local idleT = now * IDLE_SWAY_HZ * 2 * math.pi / math.sqrt(s) + c.phase
 	local idleRoll = math.sin(idleT) * math.rad(IDLE_SWAY_DEG)
 	local idlePitch = math.sin(idleT * 0.5) * math.rad(IDLE_NOD_DEG)
@@ -409,19 +536,39 @@ local function step(model: Model, c, dt: number, now: number)
 	local sleepPitch = math.rad(SLEEP_DROOP_DEG) * (0.8 + 0.2 * breath)
 	local sleepLift = breath * SLEEP_BREATH_LIFT * s
 
-	-- keep stepping only while walking, so feet settle back in place when it stops
-	if w > 0.01 then
-		c.stepPhase += dt * STEP_HZ * 2 * math.pi / math.sqrt(s)
+	local gaitRoll, gaitPitch, gaitLift, rootLift = 0, 0, 0, 0
+	if gait == "hover" then
+		-- slow float, lean into the glide, bank into turns; sink a little while asleep
+		local bobT = now * HOVER_BOB_HZ * 2 * math.pi / math.sqrt(s) + c.phase
+		rootLift = math.sin(bobT) * HOVER_BOB * s * (1 - 0.5 * sl) - SLEEP_SINK * c.hoverHeight * sl
+		local bankGoal = math.clamp(-c.turnSpeed * HOVER_BANK, -math.rad(HOVER_BANK_MAX_DEG), math.rad(HOVER_BANK_MAX_DEG))
+		c.bank += (bankGoal - c.bank) * math.min(1, 4 * dt)
+		gaitPitch = -math.rad(HOVER_LEAN_DEG)
+		idleRoll *= 0.5
+		idleLift = 0
+	elseif gait == "slither" then
+		-- springy bounces on the tail coil
+		gaitLift = math.abs(math.sin(c.stepPhase)) * (rig.bounce or 0.3) * s
+		gaitRoll = math.sin(c.stepPhase) * math.rad(6)
+		gaitPitch = -math.rad(8) + math.cos(c.stepPhase * 2) * math.rad(3)
+	elseif gait == "quad" then
+		-- two footfalls per stride: bob twice, rock gently
+		gaitLift = math.abs(math.sin(c.stepPhase * 2)) * (rig.bounce or BODY_BOUNCE) * s
+		gaitRoll = math.sin(c.stepPhase) * math.rad(3)
+		gaitPitch = -math.rad(3) + math.sin(c.stepPhase * 2) * math.rad(2)
+	else
+		gaitLift = math.abs(math.sin(c.stepPhase)) * (rig.bounce or BODY_BOUNCE) * s
+		gaitRoll = math.sin(c.stepPhase) * math.rad(WADDLE_DEG)
+		gaitPitch = -math.rad(LEAN_DEG)
 	end
-	local bounce = math.abs(math.sin(c.stepPhase)) * BODY_BOUNCE * s
-	local waddle = math.sin(c.stepPhase) * math.rad(WADDLE_DEG)
 
-	local awake = 1 - sl
-	local roll = (idleRoll * awake + sleepRoll * sl) * (1 - w) + waddle * w + reactRoll
-	local pitch = (idlePitch * awake + sleepPitch * sl) * (1 - w) - math.rad(LEAN_DEG) * w + reactPitch
-	local lift = (idleLift * awake + sleepLift * sl) * (1 - w) + bounce * w
-	local hip = HIP_HEIGHT * s
+	local root = CFrame.new(c.position + Vector3.new(0, hop * s + rootLift, 0)) * CFrame.Angles(0, c.yaw + spin, 0)
+	local roll = (idleRoll * awake + sleepRoll * sl) * (1 - w) + gaitRoll * w + c.bank + reactRoll
+	local pitch = (idlePitch * awake + sleepPitch * sl) * (1 - w) + gaitPitch * w + reactPitch
+	local lift = (idleLift * awake + sleepLift * sl) * (1 - w) + gaitLift * w
+	local hip = (rig.hip or HIP_HEIGHT) * s
 	local bodyAnim = CFrame.new(0, lift + hip, 0) * CFrame.Angles(pitch, 0, roll) * CFrame.new(0, -hip, 0)
+	local bodyFrame = root * bodyAnim
 
 	if c.dirty then
 		c.parts = table.create(#c.entries)
@@ -435,8 +582,12 @@ local function step(model: Model, c, dt: number, now: number)
 	local cframes = c.cframes
 	for i, entry in c.entries do
 		local localCf = entry.localCf
-		if entry.foot then
-			-- feet: alternate steps, planted when idle
+		local limb = entry.limb
+		if limb then
+			local base = if limb.attach == "body" then bodyFrame else root
+			cframes[i] = base * limbPose(c, limb, w, s, now) * localCf
+		elseif entry.foot then
+			-- biped feet: alternate steps, planted when idle
 			local ph = c.stepPhase + (if entry.side > 0 then 0 else math.pi)
 			local swing = math.sin(ph) -- +1 = foot fully forward
 			local up = math.max(0, math.cos(ph)) -- lifted while swinging forward
@@ -447,11 +598,22 @@ local function step(model: Model, c, dt: number, now: number)
 				* CFrame.new(-center)
 			cframes[i] = root * footAnim * localCf
 		else
-			cframes[i] = root * bodyAnim * localCf
+			cframes[i] = bodyFrame * localCf
 		end
 	end
 
 	workspace:BulkMoveTo(c.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+
+	-- slither: a side-to-side wave runs down the spine, bigger while moving
+	local spine = rig.spine
+	if spine and #c.spine > 0 then
+		local amp = math.rad(spine.amp or 6) * (0.45 + 0.55 * w) * (1 - 0.7 * sl)
+		local t = now * (1.2 + 1.6 * w) * 2 * math.pi / math.sqrt(s) + c.phase
+		for i, bone in c.spine do
+			local a = math.sin(t - i * (spine.wave or 0.7)) * amp
+			bone.Transform = if spine.axis == "X" then CFrame.Angles(a, 0, 0) else CFrame.Angles(0, 0, a)
+		end
+	end
 end
 
 function CritterMotion.start()
