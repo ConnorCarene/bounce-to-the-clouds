@@ -106,6 +106,9 @@ local function play(data, remote: RemoteEvent)
 	local previous = data.start
 	while flying do
 		local dt = RunService.PreSimulation:Wait()
+		if not flying then
+			break -- cancelled (or a teleport) while waiting: don't write one more frame over it
+		end
 		elapsed += dt
 		local t = math.min(elapsed / data.duration, 1)
 		local position = SkyFlight.positionAt(data, t)
@@ -167,6 +170,16 @@ function SkyFlight.start()
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid:GetState() == State.Physics then
 				humanoid:ChangeState(State.Freefall)
+			end
+		elseif message == "place" then
+			-- A server teleport (Plot or Spawn button). Moved here as well, so this device's copy
+			-- of the character can't carry on from where a cancelled ride left it.
+			flying = false
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if character and root and data and typeof(data.target) == "CFrame" then
+				root.AssemblyLinearVelocity = Vector3.zero
+				character:PivotTo(data.target)
 			end
 		end
 	end)

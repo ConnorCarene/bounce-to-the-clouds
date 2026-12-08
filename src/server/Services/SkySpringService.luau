@@ -211,6 +211,13 @@ function SkySpringService.cancelFlight(player: Player)
 	end
 end
 
+-- Tells the player's device to put its character at `target` too. The character is physically
+-- owned by the device, and after a cancelled ride its own copy can carry on falling where it was,
+-- so a server-side PivotTo alone isn't enough (TeleportHelper calls this with every teleport).
+function SkySpringService.placeClient(player: Player, target: CFrame)
+	remote:FireClient(player, "place", { target = target })
+end
+
 local function startFlight(player: Player, flight: Flight)
 	flights[player] = flight
 	player:SetAttribute("InFlight", flight.kind)

@@ -177,7 +177,11 @@ tests[5] = {
 			return H.counts().delivered > before.delivered
 		end, 8)
 		result.rideEnded = player:GetAttribute("InFlight") == nil
-		result.onPlot = onMyPlot()
+		-- The server delivers as soon as its copy of the character is on the plot; this device's
+		-- copy can lag a moment behind after a cancelled ride.
+		result.onPlot = waitUntil(onMyPlot, 2)
+		local _, root = H.character()
+		result.at = root and tostring(root.Position)
 		result.dropDelta = H.counts().drops - before.drops
 		return result.ready and result.delivered and result.rideEnded and result.onPlot and result.dropDelta == 0
 	end,

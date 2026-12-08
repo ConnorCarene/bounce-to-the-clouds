@@ -55,9 +55,13 @@ function TeleportHelper.moveTo(
 	if not root or not character or (stillValid and not stillValid()) then
 		return false
 	end
+	-- Again: while the destination streamed in, a character dropped off a cancelled Home Cloud ride
+	-- can land back on the cloud and start a new ride, which would carry it off after the move.
+	SkySpringService.cancelFlight(player)
 	CarryService.setDropImmune(player, immuneSeconds)
 	root.AssemblyLinearVelocity = Vector3.zero
 	character:PivotTo(target)
+	SkySpringService.placeClient(player, target)
 	return true
 end
 
