@@ -30,7 +30,11 @@
 	    hinge   pivot point, in model space at scale 1 (see B below)
 	    attach  "body" (follows the body's bob and tilt) or "ground" (default for legs)
 	    wave    this paw waves when the critter is happy-petted
-	  spine     slither: { axis = "X"|"Z", amp = degrees per bone, wave = radians between bones }
+	  spine     slither: { amp / slitherAmp = degrees per bone upright / lying, wave = radians
+	            between bones }. Bends about the model's Z axis (across the S-curve).
+	  lie       slither: lies down to move (see Ribboneel)
+	  crawl     quad: { lean = degrees, pivot } leans forward about pivot while moving; legs with
+	            reach (studs, hinge to foot bottom) stretch to keep touching the ground
 
 	Hinge points come from the Hinge_* empties in each critter's Blender scene
 	(art/critters-src/build_<name>.py). B converts Blender coordinates (the critter faces -Y,
@@ -51,19 +55,33 @@ CritterRigs.SPECIES = {
 	Fluffkin = {
 		gait = "quad",
 		stepHz = 2.4,
-		speed = 3,
+		speed = 2,
 		bounce = 0.08,
 		hip = 0.6,
+		-- while moving it leans forward onto its front paws (rear up) and crawls like a cat
+		crawl = { lean = 40, pivot = B(0, -0.45, 0) },
 		limbs = {
-			-- front paws swing from the shoulders; hind feet shuffle
-			Fluffkin_PawL = { kind = "leg", mode = "swing", hinge = B(0.28, -0.34, 0.98), phase = 0, amp = 18, lift = 0.1 },
+			-- front paws swing from the shoulders and stretch to keep reaching the ground
+			-- (reach = shoulder to paw bottom); hind feet shuffle
+			Fluffkin_PawL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.28, -0.34, 0.98),
+				phase = 0,
+				amp = 22,
+				lift = 0.14,
+				reach = 1.08,
+				attach = "body",
+			},
 			Fluffkin_PawR = {
 				kind = "leg",
 				mode = "swing",
 				hinge = B(-0.28, -0.34, 0.98),
 				phase = 0.5,
-				amp = 18,
-				lift = 0.1,
+				amp = 22,
+				lift = 0.14,
+				reach = 1.08,
+				attach = "body",
 				wave = true,
 			},
 			Fluffkin_FootL = { kind = "leg", mode = "slide", hinge = B(0.5, -0.35, 0.32), phase = 0.5, amp = 0.16, lift = 0.12 },
@@ -105,18 +123,34 @@ CritterRigs.SPECIES = {
 			Flitwing_WingL = { kind = "wing", hinge = B(0.56, 0, 1.82), amp = 28, hz = 3, attach = "body" },
 			Flitwing_WingR = { kind = "wing", hinge = B(-0.56, 0, 1.82), amp = 28, hz = 3, attach = "body" },
 			-- the kite string hangs from the body and trails behind like a pendulum
-			Flitwing_Tail = { kind = "tail", hinge = B(0, 0, 1.02), roll = 9, pitch = 5, hz = 0.9, trail = 22, attach = "body" },
+			Flitwing_Tail = { kind = "tail", hinge = B(0, 0, 1.02), roll = 16, pitch = 5, hz = 1.1, trail = 22, attach = "body" },
 		},
 	},
 
 	Ribboneel = {
 		gait = "slither",
 		stepHz = 1.6,
-		speed = 2.4,
+		speed = 1.5,
 		bounce = 0.35,
 		hip = 0.4,
 		bodyPart = "Ribboneel_Head",
-		spine = { axis = "Z", amp = 10, wave = 0.7 },
+		-- side-to-side bend of each spine bone, about the axis across the S-curve (model Z)
+		spine = { amp = 8, slitherAmp = 16, wave = 0.8 },
+		-- while moving it lies down along the ground (the S-curve becomes a slithering snake)
+		-- and its head stays up; it stands back up on its tail coil when it stops.
+		-- neck = where the head meets the body (Spine01), in model space.
+		lie = {
+			angle = 78,
+			lift = 0.38,
+			neck = Vector3.new(-0.04, 1.98, 0.12),
+			bodyParts = {
+				RootPart = true,
+				Ribboneel_Body = true,
+				Ribboneel_Bands = true,
+				Ribboneel_NeckBelly = true,
+				Ribboneel_BodyOutline = true,
+			},
+		},
 	},
 }
 

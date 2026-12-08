@@ -5,11 +5,11 @@
 | Species | Gait | What moves |
 |---|---|---|
 | Puff | biped | `*Foot*` parts shuffle |
-| Fluffkin | quad | front paws swing from the shoulders, hind feet shuffle, tail sways; right paw waves on a happy pet |
+| Fluffkin | quad + crawl | leans 40° forward onto its front paws like a prowling cat while moving (paws stretch to keep reaching the ground), hind feet shuffle, tail sways; right paw waves on a happy pet |
 | Diamondback | quad (slow plod) | 4 legs swing about their hips in diagonal pairs, string tail sways |
 | Drifflet | hover | floats, leans into its glide, banks into turns, tail sways and trails |
-| Flitwing | hover | wings flap (faster while moving), kite string swings like a pendulum and trails |
-| Ribboneel | slither | bounces on its tail coil; a wave runs down bones Spine02..Spine10 |
+| Flitwing | hover | wings flap (faster while moving), kite string swings side to side like a pendulum and trails |
+| Ribboneel | slither + lie | lies down flat to move and slithers like a snake (big wave down bones Spine02..Spine10, head held up and looking around); stands back up on its tail coil with a gentle sway when it stops |
 
 Any part named `<limb>_Something` (outline, pads, bows) moves with `<limb>`. Hinge points come from the `Hinge_*` empties in each Blender build script (`roblox-research/ideas/bounce-to-the-clouds/art/critters-src/build_<name>.py`); `B(x, y, z)` in CritterRigs converts Blender coordinates to Roblox model space.
 
@@ -21,10 +21,13 @@ Any part named `<limb>_Something` (outline, pads, bows) moves with `<limb>`. Hin
 
 New versions were uploaded to the same asset IDs (revision 2) and the showcase copies were replaced in place, keeping colours, labels and spots.
 
-## Showcase
-`Workspace.CritterShowcase` critters are tagged `Critter` with `WanderRadius = 1.2`, so they potter around their spot without bumping neighbours.
+## Testing
+Set the model attribute `HoldPose` to `"walk"` or `"sleep"` (on the client, during a playtest) to freeze a critter in that pose on the spot.
 
-Screenshots: `docs/screenshots/critter-motion-showcase.jpg`, `docs/screenshots/critter-motion-fluffkin-wave.jpg`.
+## Showcase
+`Workspace.CritterShowcase` critters are tagged `Critter` with `WanderRadius = 1.2` (Fluffkin 1.8, Ribboneel 2.2 so their crawl/slither has room to show), so they potter around their spot without bumping neighbours.
+
+Screenshots: `docs/screenshots/critter-motion-*.jpg` (showcase, Fluffkin wave and crawl, Ribboneel slither top/side).
 
 ## Not done
 - New critters only have their default face parts in Studio, so blink/sleepy/surprised faces don't swap yet (CritterFace needs each species' face part names and the `_Parts.fbx` imports).

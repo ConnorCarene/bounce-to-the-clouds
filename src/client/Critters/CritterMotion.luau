@@ -14,8 +14,9 @@
 	    own hinge (or shuffling, for stubby feet). The body bobs on top of them.
 	  - hover (Drifflet, Flitwing): floats above the ground with a slow bob, leans into its
 	    glide and banks into turns. Wings flap; tails sway and trail behind.
-	  - slither (Ribboneel): bounces along on its tail coil while a wave runs down its spine
-	    bones.
+	  - slither (Ribboneel): lies down and slithers like a snake while it moves (a wave runs
+	    down its spine bones, head held up), and stands back up on its tail coil when it stops.
+	  Fluffkin also leans forward onto its front paws and crawls like a cat while it moves.
 	Every other part is the body: while idle it bobbles (sways, rises and settles).
 
 	Each critter loops: idle for a few seconds, then either moves to a random spot near where
@@ -34,6 +35,7 @@
 	  Wander       (bool)            set false for idle bobble only (no walking).
 	  SleepChance  (number, 0-1)     chance each idle spell ends in a nap. Default 0.25.
 	  Pettable     (bool)            set false to hide the Pet prompt.
+	  HoldPose     (string)          testing: "walk" or "sleep" holds that pose on the spot.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -95,6 +97,7 @@ local HOP_HEIGHT = 0.6 -- studs at scale 1
 local TURN_RATE = 6 -- how fast it turns to face its heading (higher = snappier)
 local BLEND_RATE = 6 -- how fast it eases between idle and walk
 local HEIGHT_RATE = 4 -- how fast it eases up and down to the ground (or hover) height
+local POSE_RATE = 3 -- how fast it lies down / stands up (Ribboneel) or crouches (Fluffkin)
 
 local rng = Random.new()
 local critters: { [Model]: any } = {}
@@ -200,6 +203,8 @@ local function track(model: Model, c, part: Instance)
 		-- bipeds (no limbs table): parts named *Foot* step
 		foot = c.rig.limbs == nil and string.find(part.Name, "Foot") ~= nil,
 		side = if localCf.Position.X >= 0 then 1 else -1,
+		-- lying-down rigs: spine-skinned parts lie flat, everything else is the head
+		lieHead = c.rig.lie ~= nil and not c.rig.lie.bodyParts[part.Name],
 	}
 	c.index[part] = entry
 	table.insert(c.entries, entry)
@@ -218,7 +223,8 @@ local function untrack(c, part: Instance)
 end
 
 -- Spine bones for slither gaits, in chain order. Spine01 (the neck) stays still.
-local function findSpine(model: Model): { Bone }
+-- Each bone bends about the model's Z axis (across the S-curve), worked out in its own space.
+local function findSpine(model: Model): ({ Bone }, { Vector3 })
 	local found = {}
 	for _, d in model:GetDescendants() do
 		local n = d:IsA("Bone") and tonumber(string.match(d.Name, "^Spine(%d+)$"))
@@ -229,11 +235,13 @@ local function findSpine(model: Model): { Bone }
 	table.sort(found, function(a, b)
 		return a.n < b.n
 	end)
-	local list = {}
+	local list, axes = {}, {}
+	local across = model:GetPivot().ZVector
 	for i, b in found do
 		list[i] = b.bone
+		axes[i] = b.bone.WorldCFrame:VectorToObjectSpace(across).Unit
 	end
-	return list
+	return list, axes
 end
 
 local function add(model: Instance)
@@ -283,8 +291,16 @@ local function add(model: Instance)
 		cframes = {},
 		dirty = true,
 		connections = {},
-		spine = if rig.spine then findSpine(model) else {},
+		spine = {},
+		spineAxes = {},
+		lieBlend = 0,
+		crawlBlend = 0,
+		bodyPitch = 0,
+		bodyAnim = CFrame.identity,
 	}
+	if rig.spine then
+		c.spine, c.spineAxes = findSpine(model)
+	end
 	if hover then
 		-- float at least minHover above whatever is below
 		local floor = groundY(pivot.Position, model) or (pivot.Position.Y - 1)
@@ -328,6 +344,11 @@ local function remove(model: Instance)
 	end
 end
 
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
 local function pickTarget(c)
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local dist = rng:NextNumber(0.35, 1) * c.radius
@@ -337,6 +358,13 @@ end
 local function updateState(model: Model, c, dt: number)
 	c.timer -= dt
 	c.turnSpeed = 0
+	-- Studio/testing: HoldPose = "walk" or "sleep" freezes it in that pose on the spot
+	local hold = model:GetAttribute("HoldPose")
+	if hold == "walk" or hold == "sleep" then
+		c.state = hold
+		c.timer = 1
+		return
+	end
 	if c.state == "idle" and c.timer <= 0 then
 		if rng:NextNumber() < c.sleepChance then
 			c.state = "sleep"
@@ -374,6 +402,9 @@ local function updateState(model: Model, c, dt: number)
 			-- (floaters start gliding while still turning)
 			local diff = turnToward(c, math.atan2(-dir.X, -dir.Z), TURN_RATE, dt)
 			local facing = math.clamp(1 - math.abs(diff) / (if c.hover then math.pi else math.pi / 2), 0, 1)
+			if c.rig.lie then
+				facing *= smooth(c.lieBlend) -- lie down first, then slither off
+			end
 			local move = math.min(dist, c.speed * facing * dt)
 			local newPos = c.position + dir * move
 			c.position = Vector3.new(newPos.X, c.position.Y, newPos.Z)
@@ -381,11 +412,6 @@ local function updateState(model: Model, c, dt: number)
 		end
 	end
 	c.position += Vector3.new(0, (c.wantY - c.position.Y) * math.min(1, HEIGHT_RATE * dt), 0)
-end
-
-local function smooth(x: number): number
-	x = math.clamp(x, 0, 1)
-	return x * x * (3 - 2 * x)
 end
 
 -- Extra motion for a pet reaction: hop (whole critter, feet too), spin, and body tilt.
@@ -463,6 +489,16 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 			-- stubby foot: shuffle forward and back, toe tipping up as it swings forward
 			pose = CFrame.new(0, up, -swing * (limb.amp or STRIDE) * s * w)
 				* about(hinge, CFrame.Angles(lifted * math.rad(FOOT_TILT_DEG) * w, 0, 0))
+		elseif limb.reach then
+			-- leg hung off a leaning body: undo the body's tilt so it points down again, then
+			-- angle it forward until the foot reaches the ground from where the shoulder now is
+			local L = limb.reach * s
+			local restAngle = math.acos(math.clamp(hinge.Y / L, -1, 1))
+			local shoulderY = (c.bodyAnim * hinge).Y
+			local reachAngle = math.acos(math.clamp((shoulderY - up) / L, -1, 1)) - restAngle
+			pose = about(hinge, CFrame.Angles(-c.bodyPitch, 0, 0))
+				* CFrame.new(0, up, 0)
+				* about(hinge, CFrame.Angles(reachAngle + swing * math.rad(limb.amp or 20) * w, 0, 0))
 		else
 			-- long leg: swing about the hip/shoulder (+X rotation moves the foot forward)
 			pose = CFrame.new(0, up, 0) * about(hinge, CFrame.Angles(swing * math.rad(limb.amp or 20) * w, 0, 0))
@@ -508,6 +544,13 @@ local function step(model: Model, c, dt: number, now: number)
 	-- dozing off is gentle; waking up is quick
 	local sleepRate = if sleepGoal > c.sleepBlend then 1.5 else BLEND_RATE * 1.5
 	c.sleepBlend += (sleepGoal - c.sleepBlend) * math.min(1, sleepRate * dt)
+	local poseGoal = if c.state == "walk" then 1 else 0
+	if rig.lie then
+		c.lieBlend += (poseGoal - c.lieBlend) * math.min(1, POSE_RATE * dt)
+	end
+	if rig.crawl then
+		c.crawlBlend += (poseGoal - c.crawlBlend) * math.min(1, POSE_RATE * dt)
+	end
 	local w = c.walkBlend
 	local sl = c.sleepBlend
 	local s = c.scale
@@ -547,10 +590,11 @@ local function step(model: Model, c, dt: number, now: number)
 		idleRoll *= 0.5
 		idleLift = 0
 	elseif gait == "slither" then
-		-- springy bounces on the tail coil
-		gaitLift = math.abs(math.sin(c.stepPhase)) * (rig.bounce or 0.3) * s
-		gaitRoll = math.sin(c.stepPhase) * math.rad(6)
-		gaitPitch = -math.rad(8) + math.cos(c.stepPhase * 2) * math.rad(3)
+		-- springy bounces on the tail coil while getting up or down, none once lying flat
+		local upright = 1 - c.lieBlend
+		gaitLift = math.abs(math.sin(c.stepPhase)) * (rig.bounce or 0.3) * s * upright * 0.4
+		gaitRoll = math.sin(c.stepPhase) * math.rad(4) * upright
+		gaitPitch = 0
 	elseif gait == "quad" then
 		-- two footfalls per stride: bob twice, rock gently
 		gaitLift = math.abs(math.sin(c.stepPhase * 2)) * (rig.bounce or BODY_BOUNCE) * s
@@ -568,7 +612,29 @@ local function step(model: Model, c, dt: number, now: number)
 	local lift = (idleLift * awake + sleepLift * sl) * (1 - w) + gaitLift * w
 	local hip = (rig.hip or HIP_HEIGHT) * s
 	local bodyAnim = CFrame.new(0, lift + hip, 0) * CFrame.Angles(pitch, 0, roll) * CFrame.new(0, -hip, 0)
+	local crawl = rig.crawl
+	if crawl then
+		-- lean forward onto the front paws (rear rises), like a cat on the prowl
+		local lean = -math.rad(crawl.lean) * smooth(c.crawlBlend)
+		bodyAnim = CFrame.new(0, lift, 0) * about(crawl.pivot * s, CFrame.Angles(lean, 0, 0)) * CFrame.new(0, -lift, 0) * bodyAnim
+		pitch += lean
+	end
+	c.bodyPitch = pitch
+	c.bodyAnim = bodyAnim
 	local bodyFrame = root * bodyAnim
+
+	-- lying down: the spine-skinned body tips forward onto the ground; the head stays up,
+	-- carried on the end of the neck, and looks from side to side as it slithers
+	local lie = rig.lie
+	local lieCf, headCf
+	if lie then
+		local k = smooth(c.lieBlend)
+		local neck = lie.neck * s
+		lieCf = CFrame.new(0, lie.lift * s * k, 0) * CFrame.Angles(-math.rad(lie.angle) * k, 0, 0)
+		local neckNow = lieCf * neck
+		local look = math.sin(now * 2.2 + c.phase) * math.rad(12) * k * w
+		headCf = CFrame.new(neckNow - neck) * about(neck, CFrame.Angles(math.rad(8) * k, look, 0))
+	end
 
 	if c.dirty then
 		c.parts = table.create(#c.entries)
@@ -586,6 +652,8 @@ local function step(model: Model, c, dt: number, now: number)
 		if limb then
 			local base = if limb.attach == "body" then bodyFrame else root
 			cframes[i] = base * limbPose(c, limb, w, s, now) * localCf
+		elseif lieCf then
+			cframes[i] = bodyFrame * (if entry.lieHead then headCf else lieCf) * localCf
 		elseif entry.foot then
 			-- biped feet: alternate steps, planted when idle
 			local ph = c.stepPhase + (if entry.side > 0 then 0 else math.pi)
@@ -604,14 +672,17 @@ local function step(model: Model, c, dt: number, now: number)
 
 	workspace:BulkMoveTo(c.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 
-	-- slither: a side-to-side wave runs down the spine, bigger while moving
+	-- slither: a side-to-side wave runs down the spine; big and quick while lying down
+	-- and slithering, a gentle sway while standing
 	local spine = rig.spine
 	if spine and #c.spine > 0 then
-		local amp = math.rad(spine.amp or 6) * (0.45 + 0.55 * w) * (1 - 0.7 * sl)
-		local t = now * (1.2 + 1.6 * w) * 2 * math.pi / math.sqrt(s) + c.phase
+		local k = c.lieBlend
+		local amp = math.rad((spine.amp or 6) * (1 - k) + (spine.slitherAmp or spine.amp or 6) * k)
+			* (1 - 0.7 * sl)
+		c.wavePhase = (c.wavePhase or c.phase) + dt * (0.8 + 1.6 * k) * 2 * math.pi / math.sqrt(s)
 		for i, bone in c.spine do
-			local a = math.sin(t - i * (spine.wave or 0.7)) * amp
-			bone.Transform = if spine.axis == "X" then CFrame.Angles(a, 0, 0) else CFrame.Angles(0, 0, a)
+			local a = math.sin(c.wavePhase - i * (spine.wave or 0.7)) * amp
+			bone.Transform = CFrame.fromAxisAngle(c.spineAxes[i], a)
 		end
 	end
 end
