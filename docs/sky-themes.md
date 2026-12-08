@@ -32,6 +32,17 @@ The panel never shows in a live game.
 
 They're there to make the fade obvious. Swap them for the final palette.
 
+## Studio check (2026-12-08)
+
+The same spot on the plaza at three preview positions:
+
+| Floor 1 | Halfway (1.5) | Floor 2 |
+|---|---|---|
+| ![](screenshots/sky-floor1.jpg) | ![](screenshots/sky-floor1.5.jpg) | ![](screenshots/sky-floor2.jpg) |
+
+- The blend and the panel work. Halfway is a soft grey-violet haze (MidHaze), and floor 2 has a warm coral horizon and peach-tinted ground.
+- The place's skybox is a blue day sky, and Atmosphere only colors it near the horizon, so floor 2's upper sky still looks blue. For a sky that's peach all over, give floor 2 its own skybox, or raise floor 2's Atmosphere Density and Haze so more of the sky takes its color.
+
 ## Not built yet
 
 - **Floating themed islands** around each floor. Put them in that floor's folder, out of reach (far enough out, or with collisions off). Streaming is on with a 1,024-stud radius, so islands farther out than that need low-detail stand-ins or to stay loaded.

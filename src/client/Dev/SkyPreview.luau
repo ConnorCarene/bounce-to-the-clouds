@@ -71,7 +71,7 @@ function SkyPreview.start()
 	local track = Instance.new("Frame")
 	track.Position = UDim2.fromOffset(12, 44)
 	track.Size = UDim2.fromOffset(TRACK_WIDTH, 24)
-	track.BackgroundColor3 = Color3.fromRGB(70, 75, 90)
+	track.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient multiplies this, so keep it white
 	track.Active = true
 	track.Parent = panel
 	Instance.new("UICorner").Parent = track
