@@ -294,6 +294,65 @@ Config.Save = {
 	MaxCritters = 200,
 }
 
+-- Sky and lighting themes per floor (src/client/Visuals/SkyThemes). Each player's own device blends
+-- the Lighting between floors by their height, so climbing (or a Sky Spring launch) fades one
+-- floor's sky into the next. Colors are placeholders to tune: in a Studio playtest the Sky preview
+-- panel (Config.Dev.SkyPreview) scrubs the height and prints the live values as a theme.
+Config.SkyThemes = {
+	-- A floor's theme holds fully from HoldBelow studs under its base to HoldAbove over it, so its
+	-- course and its return cloud (50 under a sky layer) stay on-theme. Between floors it blends.
+	HoldBelow = 100,
+	HoldAbove = 200,
+	-- Extra Atmosphere haze at the middle of a blend (0 at both ends), so the sky goes soft in
+	-- between floors and a skybox swap there can't be seen.
+	MidHaze = 2.5,
+	-- A floor's skybox (if it gives one) takes over at this point of the blend from the floor below.
+	SkyboxSwapAt = 0.5,
+	-- One theme per floor, in Config.World.Layers order. Missing fields keep the place's value.
+	--   atmosphere: Atmosphere Color, Decay, Density, Offset, Glare, Haze
+	--   lighting: Lighting Ambient, OutdoorAmbient, Brightness, ClockTime
+	--   tint: a ColorCorrection TintColor, Saturation, Contrast, Brightness
+	--   skybox: optional Sky textures { Bk, Dn, Ft, Lf, Rt, Up } (rbxassetid strings)
+	Floors = {
+		-- Meadow Hills: a clear, fresh morning, soft green-gold horizon.
+		{
+			atmosphere = {
+				Color = Color3.fromRGB(205, 225, 240),
+				Decay = Color3.fromRGB(125, 150, 115),
+				Density = 0.3,
+				Offset = 0.25,
+				Glare = 0,
+				Haze = 0,
+			},
+			lighting = {
+				Ambient = Color3.fromRGB(75, 75, 75),
+				OutdoorAmbient = Color3.fromRGB(110, 110, 105),
+				Brightness = 3,
+				ClockTime = 14.5,
+			},
+			tint = { TintColor = Color3.fromRGB(255, 255, 250), Saturation = 0.05, Contrast = 0, Brightness = 0 },
+		},
+		-- Kite Cliffs: high and breezy at golden hour, peach sky and coral horizon.
+		{
+			atmosphere = {
+				Color = Color3.fromRGB(255, 215, 190),
+				Decay = Color3.fromRGB(230, 135, 120),
+				Density = 0.28,
+				Offset = 0.3,
+				Glare = 0.4,
+				Haze = 0.5,
+			},
+			lighting = {
+				Ambient = Color3.fromRGB(95, 80, 80),
+				OutdoorAmbient = Color3.fromRGB(135, 115, 110),
+				Brightness = 2.6,
+				ClockTime = 16.8,
+			},
+			tint = { TintColor = Color3.fromRGB(255, 240, 228), Saturation = 0.12, Contrast = 0.03, Brightness = 0 },
+		},
+	},
+}
+
 -- Player settings applied by the server.
 Config.Players = {
 	-- Seconds before a character respawns after dying (Roblox default is 5).
@@ -310,6 +369,10 @@ Config.Dev = {
 	-- Studio only: every player can sprint before reaching layer 2. Nothing is saved, so turning this
 	-- off brings back each player's real (saved) unlock. Never applies in a live server.
 	UnlockSprint = true,
+	-- Studio only: the Sky preview panel (src/client/Dev/SkyPreview) on the right of the screen in
+	-- playtests. Drag to preview the sky at any height, freeze the blend to tweak Lighting by hand,
+	-- and print the live values as a Config.SkyThemes floor.
+	SkyPreview = true,
 }
 
 return Config
