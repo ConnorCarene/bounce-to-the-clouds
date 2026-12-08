@@ -508,8 +508,7 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 			local t = c.reactAge
 			local raise = smooth(t / 0.25) * smooth((REACT_TIME.Blink - t) / 0.3)
 			local waggle = math.sin(t * 14) * math.rad(18)
-			pose = about(hinge, CFrame.Angles(math.rad(40) * raise, 0, side * (math.rad(115) + waggle) * raise))
-				* pose
+			pose = about(hinge, CFrame.Angles(math.rad(40) * raise, 0, side * (math.rad(115) + waggle) * raise)) * pose
 		end
 		return pose
 	elseif kind == "wing" then
@@ -584,7 +583,8 @@ local function step(model: Model, c, dt: number, now: number)
 		-- slow float, lean into the glide, bank into turns; sink a little while asleep
 		local bobT = now * HOVER_BOB_HZ * 2 * math.pi / math.sqrt(s) + c.phase
 		rootLift = math.sin(bobT) * HOVER_BOB * s * (1 - 0.5 * sl) - SLEEP_SINK * c.hoverHeight * sl
-		local bankGoal = math.clamp(-c.turnSpeed * HOVER_BANK, -math.rad(HOVER_BANK_MAX_DEG), math.rad(HOVER_BANK_MAX_DEG))
+		local bankGoal =
+			math.clamp(-c.turnSpeed * HOVER_BANK, -math.rad(HOVER_BANK_MAX_DEG), math.rad(HOVER_BANK_MAX_DEG))
 		c.bank += (bankGoal - c.bank) * math.min(1, 4 * dt)
 		gaitPitch = -math.rad(HOVER_LEAN_DEG)
 		idleRoll *= 0.5
@@ -616,7 +616,10 @@ local function step(model: Model, c, dt: number, now: number)
 	if crawl then
 		-- lean forward onto the front paws (rear rises), like a cat on the prowl
 		local lean = -math.rad(crawl.lean) * smooth(c.crawlBlend)
-		bodyAnim = CFrame.new(0, lift, 0) * about(crawl.pivot * s, CFrame.Angles(lean, 0, 0)) * CFrame.new(0, -lift, 0) * bodyAnim
+		bodyAnim = CFrame.new(0, lift, 0)
+			* about(crawl.pivot * s, CFrame.Angles(lean, 0, 0))
+			* CFrame.new(0, -lift, 0)
+			* bodyAnim
 		pitch += lean
 	end
 	c.bodyPitch = pitch
@@ -677,8 +680,7 @@ local function step(model: Model, c, dt: number, now: number)
 	local spine = rig.spine
 	if spine and #c.spine > 0 then
 		local k = c.lieBlend
-		local amp = math.rad((spine.amp or 6) * (1 - k) + (spine.slitherAmp or spine.amp or 6) * k)
-			* (1 - 0.7 * sl)
+		local amp = math.rad((spine.amp or 6) * (1 - k) + (spine.slitherAmp or spine.amp or 6) * k) * (1 - 0.7 * sl)
 		c.wavePhase = (c.wavePhase or c.phase) + dt * (0.8 + 1.6 * k) * 2 * math.pi / math.sqrt(s)
 		for i, bone in c.spine do
 			local a = math.sin(c.wavePhase - i * (spine.wave or 0.7)) * amp
