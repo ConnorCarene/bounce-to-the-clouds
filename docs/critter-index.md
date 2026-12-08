@@ -1,9 +1,10 @@
 # Critter index (collection book)
 
-Week 3 (2026-12-07), branch `week3-critter-index` (off `week3-saving`). Connor asked for an index of the critters on each floor, styled after a screenshot from another game (style only: chunky outlined text, blue title bar, red X, floor art tab, rarity-coloured cards, ??? silhouettes, detail pane, progress bars, claimable floor rewards).
+Week 3 (2026-12-07), branch `week3-critter-index` (off `week3-saving`). Roster update 2026-12-08 on `week4-index-roster`. Connor asked for an index of the critters on each floor, styled after a screenshot from another game (style only: chunky outlined text, blue title bar, red X, floor art tab, rarity-coloured cards, ??? silhouettes, detail pane, progress bars, claimable floor rewards).
 
-![Meadow Hills complete](screenshots/index-1-meadow-complete.png)
-![Kite Cliffs with silhouettes](screenshots/index-2-kite-silhouettes.png)
+![Kite Cliffs with silhouettes](screenshots/index-1-kite-silhouettes.png)
+![Kite Cliffs found](screenshots/index-2-kite-found.png)
+![Meadow Hills found](screenshots/index-3-meadow-found.png)
 
 ## Pieces
 
@@ -16,7 +17,16 @@ Week 3 (2026-12-07), branch `week3-critter-index` (off `week3-saving`). Connor a
 
 ## Species
 
-Only **Puff** (Meadow Hills) and **Flitwing** (Kite Cliffs) spawn. Each floor has 2 placeholders (`placeholder = true`): Dandelune and Bumbleburr, Gustling and Kitetail. They show as ??? with "Not in the sky yet". To make one real, add its model to `ReplicatedStorage.CritterModels`, give a spawn its `Species` attribute, and drop the flag. All are Common for now (design-plan §4: 3 Common per layer at launch), so every card is green until Uncommon and up arrive. Cards without their own model use the Puff model.
+The six launch critters (design-plan §4 "Critter roster"), all Common, each floor its home family:
+
+| Floor | Family | Species |
+|---|---|---|
+| Meadow Hills | Cloud | Puff, Drifflet, Fluffkin |
+| Kite Cliffs | Kite | Flitwing, Ribboneel, Diamondback |
+
+Only Puff and Flitwing have spawns. The others are `comingSoon = true` and show "Not in the sky yet" until found; drop the flag when a spawn gets their `Species` attribute. Family shows as a labelled badge on each card and floor tab (never a colour, so it can't clash with rarity).
+
+**Models:** `CritterModels.share()` (server, at start) copies each species' model into `ReplicatedStorage.CritterModels`, from `ServerStorage.CritterModels` or else `Workspace.CritterShowcase`, made inert. The cards and silhouettes draw those, so a ??? shows the real critter's shape (the server sends unfound species' model name as `shape`, never as text). Side effect: the catch reveal now shows a Flitwing as a Flitwing instead of a Puff. The picture camera fits the model's bounding sphere to the narrower side of its frame.
 
 ## Saved data
 
@@ -26,7 +36,7 @@ Only **Puff** (Meadow Hills) and **Flitwing** (Kite Cliffs) spawn. Each floor ha
 
 ## Rewards (stub)
 
-Claiming a complete floor adds Coins to `data.coins`: Meadow Hills 500, Kite Cliffs 1,500. One claim per floor. **Nothing spends Coins yet**, and with placeholders in every floor no floor can be completed in normal play yet.
+Claiming a complete floor adds Coins to `data.coins`: Meadow Hills 500, Kite Cliffs 1,500. One claim per floor. **Nothing spends Coins yet**, and until the comingSoon species get spawns no floor can be completed in normal play.
 
 ## Studio
 
@@ -38,3 +48,5 @@ Claiming a complete floor adds Coins to `data.coins`: Meadow Hills 500, Kite Cli
 `docs/data/index-tests-2026-12-07.json`: backfill from a schema-1 save (Puff 4, Flitwing 2), a delivery and `IndexGive floor 1` completing Meadow Hills, claim (+500), a second claim refused, and everything still there after restarting the playtest. All passed.
 
 Not verified: the phone layout. The Device Simulator's screenshots hung in Play mode, so the iPhone 17 Pro (874×402) size wasn't captured. The panel keeps a 1.8:1 shape and is sized by scale, so it should fit. Check it by hand.
+
+2026-12-08 roster check (Studio): all six models shared; the four unfound species showed their own silhouettes; `IndexGive all` completed both floors (6/6) with each critter's own picture; Kite Cliffs offered CLAIM!.

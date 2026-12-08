@@ -184,7 +184,13 @@ local function critterPicture(parent: Instance, species: string?, silhouette: bo
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
 	local radius = size.Magnitude / 2
-	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * 1.05
+	-- fit the critter's bounding sphere in the narrower of the two directions (cards are tall and
+	-- narrow, the detail picture is wide); 0.7 if the frame hasn't been laid out yet
+	local box2 = parent:IsA("GuiObject") and parent.AbsoluteSize or Vector2.zero
+	local aspect = if box2.X > 0 and box2.Y > 0 then box2.X / box2.Y else 0.7
+	local halfV = math.rad(camera.FieldOfView / 2)
+	local halfH = math.atan(math.tan(halfV) * aspect)
+	local distance = radius / math.tan(math.min(halfV, halfH)) * 0.8
 	local center = box.Position
 	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, radius * 0.25, -distance), center)
 	camera.Parent = view
@@ -564,7 +570,7 @@ function CritterIndex.start()
 			gradient(card, color:Lerp(Color3.new(1, 1, 1), 0.25), color:Lerp(Color3.new(0, 0, 0), 0.2), 60)
 			local selected = i == selectedCard
 			stroke(card, 3, if selected then Color3.new(1, 1, 1) else OUTLINE, true)
-			critterPicture(card, critter.name, not critter.found)
+			critterPicture(card, critter.name or critter.shape, not critter.found)
 			text({
 				Name = "CardName",
 				Position = UDim2.fromScale(0.04, 0.03),
@@ -598,7 +604,7 @@ function CritterIndex.start()
 			BackgroundTransparency = 1,
 			Parent = detail,
 		})
-		critterPicture(pictureBox, critter.name, not critter.found)
+		critterPicture(pictureBox, critter.name or critter.shape, not critter.found)
 		text({
 			Name = "CritterName",
 			Position = UDim2.fromScale(0.05, 0.53),

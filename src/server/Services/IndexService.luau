@@ -13,9 +13,10 @@
 	  state = { loading = true } until the save has loaded, then
 	    { found = n, total = n, coins = n, message = string?,
 	      floors = { { layer, name, reached, found, total, claimed, complete, reward = { coins },
-	                   species = { { name = string?, rarity, family, found, comingSoon,
+	                   species = { { name = string?, shape = string?, rarity, family, found, comingSoon,
 	                                 delivered?, bestSize?, mutations? }, ... } }, ... } }
-	  An unfound species has no name: the client shows ???.
+	  An unfound species has no name (the client shows ???), only `shape`, the model its
+	  silhouette is drawn from.
 	Remotes.CritterIndexChanged (RemoteEvent) tells the device to refresh an open index.
 
 	Studio: set the Workspace attribute IndexGive to a species name ("Dandelune"), a floor
@@ -72,6 +73,7 @@ local function floorState(data: PlayerData.Data, floor: Species.Floor)
 				rarity = info.rarity,
 				family = info.family,
 				found = false,
+				shape = info.name, -- which model to draw the silhouette from (not shown as text)
 				comingSoon = info.comingSoon == true,
 			})
 		end
