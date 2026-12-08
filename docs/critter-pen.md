@@ -62,3 +62,43 @@ other pens) and a real catch-and-deliver run.
 ![Picker](screenshots/pen-2-picker.jpg)
 
 > **Update 2026-12-07 (week3-saving):** the "Showcase" prompt on the sign is gone. Pen critters are picked in the Critters menu (button on the left), and the pen and collection are saved. See [saving.md](saving.md).
+
+## Update 2026-12-08: bigger pen and pen tiers (branch week4-pen-tiers)
+
+- **Size doubled each way:** the inside of the fence is now 32 x 32 studs (was 16 x 16), so 4x
+  the floor area. Still 1 stud off the plot's right-hand edge. Its centre sits 3 studs behind the
+  plot's centre (`Config.Pen.BackShift`), so it reaches 3 studs toward the plaza past the plot's
+  front edge and 9 past its back edge. That keeps plot 1's pen 3 studs clear of layer 1's catch
+  cloud (z -134) and every pen corner inside the hub SafeZone (169 of 170 studs from the plaza
+  centre). The nearest neighbour plot is about 20 studs away. Layer start pads and ledges did not
+  move. Plot 2's pen front corner sits on the ground under the edge of layer 1's catch cloud, as
+  the old pen's did; walking there is safe (only a fall from above drops a critter).
+- **Tiers:** `Config.Pen.Tiers` sets each tier's `Slots`, `Size`, `FenceHeight` and `Look` (floor
+  colour and material, fence colour, sign colour, post spacing). Tier 1 is the new base (4 slots,
+  32 x 32). Tier 2 is a **placeholder** (6 slots, 36 x 32, grass floor, wood fence) so the switch
+  can be tested; real numbers come with the upgrade design. The player's tier is saved as
+  `data.penTier` (1 for everyone; no purchase flow yet). An empty plot shows `BaseTier`. The pen
+  is rebuilt when its owner's tier differs, and goes back to `BaseTier` when they leave. An
+  art-pass `CritterPen` (no `PenTier` attribute) is kept as it is at any tier.
+- **Room limits for later tiers:** with the graybox ring, a pen deeper than 34 leaves the hub
+  SafeZone at its back corners, and one wider than about 48 comes within 4 studs of the next
+  plot. More slots in the same area means smaller cells, so big critters are shown smaller
+  (tier 2's Giants show at about 1.2-1.7 instead of 1.9-2.5).
+- **Species models:** pen critters now use their own species' model (ReplicatedStorage
+  .CritterModels), so the week-4 gaits show in the pen. Before, every pen critter was a Puff.
+  Mutation colours still only recolour Puff's parts.
+- **Staying inside:** each critter's room is measured for any heading and for lying down, plus
+  `Config.Pen.PoseRoom` (1.3) for Fluffkin's leaning crawl. A critter too big to walk 1.5 studs
+  in its cell is shrunk until it can (before, it stood still).
+- **Studio:** `PenGive` now takes a species word ("Giant Galaxy Ribboneel"; Puff if none).
+  `PenTier` (a number) sets every player's tier, saved.
+
+### Studio check 2026-12-08
+
+Giant Ribboneel, Fluffkin, Flitwing and Diamondback in a tier-1 pen, every part's box sampled 10
+times a second on the client for 90 seconds: all inside the fence (closest: Ribboneel's slither,
+0.02 studs past the fence line, inside the 0.5-stud posts). Tier 2 with 6 critters for 60 seconds:
+all at least 1 stud inside. Tier switch rebuilt the pen (36 x 32, grass, wood fence) and back. No
+errors in the output. Not tested: a second player, an art-pass pen.
+
+![Tier 1 pen](screenshots/pen-3-tier1.png)

@@ -3,20 +3,25 @@
 	critters they own (Config.Pen).
 
 	- The pen: a fenced yard just off the plot's right-hand edge (as you face the plaza), with a
-	  sign at its front. If the plot already has a Model named CritterPen with a PenFloor part (the
-	  art pass), that one is used; otherwise a graybox pen is built here when the server starts.
-	  The sign shows the owner's name. The owner picks the pen's critters in the Critters menu
-	  (CritterMenu, the "Critters" button on screen), from anywhere.
-	- Slots: Config.Pen.Slots. Each holds a critter id from the owner's collection
+	  sign at its front. Its size, look and slot count come from the owner's pen tier
+	  (Config.Pen.Tiers, saved as data.penTier; an empty plot shows Config.Pen.BaseTier). The
+	  graybox pen is built here, and rebuilt when the plot's owner (or their tier) changes; it
+	  carries the attribute PenTier. If the plot already has a Model named CritterPen with a
+	  PenFloor part and no PenTier attribute (the art pass), that one is used as it is, whatever
+	  the tier. The sign shows the owner's name. The owner picks the pen's critters in the
+	  Critters menu (CritterMenu, the "Critters" button on screen), from anywhere.
+	- Slots: the tier's Slots. Each holds a critter id from the owner's collection
 	  (CritterInventory) or 0. The slots are saved (PlayerData: data.pen), so the pen is back as
 	  it was when the owner rejoins. With Config.Pen.AutoFill, a newly delivered critter takes an
 	  empty slot by itself. The owner adds and removes critters through Remotes.CritterPen; the
 	  server checks they own the critter and that a slot is free.
-	- The critters: a copy of the Puff model at the critter's size (capped at
+	- The critters: a copy of the species' own model (ReplicatedStorage.CritterModels, shared by
+	  CritterModels; Puff if it has none) at the critter's size (capped at
 	  Config.Pen.MaxDisplayScale) and mutation colours, tagged "Critter" so CritterMotion makes it
 	  wander, nap and react to petting on every player's device. Each slot is a cell of the yard;
 	  the critter's WanderRadius keeps it inside its cell, so critters stay apart and inside the
-	  fence. A critter too big to walk in its cell just bobbles in place.
+	  fence. The room it needs is measured for any heading and for lying down (Ribboneel). A
+	  critter too big to walk at least MIN_WANDER studs in its cell is shrunk until it can.
 	- The pen's critters are taken away when its owner leaves (their choice stays in the save).
 
 	Remotes.CritterPen (RemoteFunction), from the owner's device (the Critters menu):
@@ -27,8 +32,9 @@
 	            critters = { { id, name, size, mutation, zone, stray }, ... }, message = string? }
 	Remotes.CritterPenChanged (RemoteEvent) tells the owner's device to refresh an open menu.
 
-	Studio: set the Workspace attribute PenGive (e.g. "Giant Galaxy", "Tiny none") to give every
-	player that critter, as if delivered. It clears itself.
+	Studio: set the Workspace attribute PenGive (e.g. "Giant Galaxy", "Tiny none Ribboneel") to give
+	every player that critter, as if delivered (Puff unless a species is named). PenTier (a number)
+	sets every player's pen tier, saved. Both clear themselves.
 ]]
 
 local Players = game:GetService("Players")
@@ -38,6 +44,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local Species = require(ReplicatedStorage.Shared.Species)
 local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -46,13 +53,10 @@ local PlotService = require(script.Parent.PlotService)
 local PenService = {}
 
 local PEN_NAME = "CritterPen"
-local FLOOR_COLOR = Color3.fromRGB(150, 205, 120)
-local FENCE_COLOR = Color3.fromRGB(245, 240, 228)
-local SIGN_COLOR = Color3.fromRGB(120, 84, 52)
-local POST_SPACING = 4
 local RAIL_THICKNESS = 0.3
 local POST_WIDTH = 0.5
 local EDGE_MARGIN = 0.4 -- studs kept between a critter and the fence or the next cell
+local MIN_WANDER = 1.5 -- a big critter is shrunk until it has at least this far to walk, studs
 
 type PenState = {
 	models: { [number]: Model }, -- slot -> model
@@ -79,11 +83,19 @@ local function slotsOf(player: Player): { number }?
 	return if data and CritterInventory.ready(player) then data.pen else nil
 end
 
--- Makes a loaded pen fit Config.Pen.Slots and hold only critters the player still owns, once each.
+-- The player's pen tier number (a valid index into Config.Pen.Tiers).
+local function tierIndexOf(player: Player): number
+	local data = PlayerData.get(player)
+	local tier = data and tonumber(data.penTier) or Config.Pen.BaseTier
+	return math.clamp(math.floor(tier), 1, #Config.Pen.Tiers)
+end
+
+-- Makes a loaded pen fit the tier's slot count and hold only critters the player still owns, once each.
 local function sanitize(player: Player, data: PlayerData.Data)
+	data.penTier = tierIndexOf(player)
 	local slots = {}
 	local seen = {}
-	for i = 1, Config.Pen.Slots do
+	for i = 1, Config.penTier(data.penTier).Slots do
 		local id = data.pen[i]
 		if type(id) == "number" and id ~= 0 and not seen[id] and CritterInventory.get(player, id) then
 			slots[i] = id
@@ -108,17 +120,17 @@ local function part(props: { [string]: any }): BasePart
 end
 
 -- A straight run of fence from `a` to `b` (points on the floor's top), with posts and two rails.
-local function fenceRun(parent: Instance, a: Vector3, b: Vector3, height: number)
+local function fenceRun(parent: Instance, a: Vector3, b: Vector3, height: number, look)
 	local length = (b - a).Magnitude
 	local along = CFrame.lookAt(a, b)
-	local posts = math.max(1, math.ceil(length / POST_SPACING))
+	local posts = math.max(1, math.ceil(length / look.PostSpacing))
 	for i = 0, posts do
 		local at = along * CFrame.new(0, height / 2, -length * i / posts)
 		part({
 			Name = "Post",
 			Size = Vector3.new(POST_WIDTH, height, POST_WIDTH),
 			CFrame = at,
-			Color = FENCE_COLOR,
+			Color = look.Fence,
 			Parent = parent,
 		})
 	end
@@ -127,27 +139,31 @@ local function fenceRun(parent: Instance, a: Vector3, b: Vector3, height: number
 			Name = "Rail",
 			Size = Vector3.new(RAIL_THICKNESS, RAIL_THICKNESS, length),
 			CFrame = along * CFrame.new(0, y, -length / 2),
-			Color = FENCE_COLOR,
+			Color = look.Fence,
 			Parent = parent,
 		})
 	end
 end
 
--- The graybox pen: floor, fence on four sides, and a sign at the front (toward the plaza).
-local function buildPen(plot: BasePart): Model
-	local cfg = Config.Pen
+-- The graybox pen for pen tier `tierIndex`: floor, fence on four sides, and a sign at the front
+-- (toward the plaza).
+local function buildPen(plot: BasePart, tierIndex: number): Model
+	local cfg = Config.penTier(tierIndex)
+	local look = cfg.Look
 	local pen = Instance.new("Model")
 	pen.Name = PEN_NAME
 	pen.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	pen:SetAttribute("PenTier", tierIndex)
 
 	local width, depth = cfg.Size.X, cfg.Size.Y
-	local centerX = plot.Size.X / 2 + cfg.Gap + width / 2
-	local floorCf = plot.CFrame * CFrame.new(centerX, 0, 0)
+	local centerX = plot.Size.X / 2 + Config.Pen.Gap + width / 2
+	local floorCf = plot.CFrame * CFrame.new(centerX, 0, Config.Pen.BackShift)
 	local floor = part({
 		Name = "PenFloor",
 		Size = Vector3.new(width, plot.Size.Y, depth),
 		CFrame = floorCf,
-		Color = FLOOR_COLOR,
+		Color = look.Floor,
+		Material = look.FloorMaterial,
 		Parent = pen,
 	})
 
@@ -163,7 +179,7 @@ local function buildPen(plot: BasePart): Model
 		top * Vector3.new(-hw, 0, hd),
 	}
 	for i = 1, 4 do
-		fenceRun(fence, corners[i], corners[i % 4 + 1], cfg.FenceHeight)
+		fenceRun(fence, corners[i], corners[i % 4 + 1], cfg.FenceHeight, look)
 	end
 
 	-- Sign on two legs, just outside the front fence, facing the plaza.
@@ -172,7 +188,7 @@ local function buildPen(plot: BasePart): Model
 		Name = "PenSign",
 		Size = Vector3.new(6, 2.2, 0.3),
 		CFrame = signCf,
-		Color = SIGN_COLOR,
+		Color = look.Sign,
 		Parent = pen,
 	})
 	for _, x in { -2.4, 2.4 } do
@@ -181,7 +197,7 @@ local function buildPen(plot: BasePart): Model
 			Name = "SignLeg",
 			Size = Vector3.new(0.3, legHeight, 0.3),
 			CFrame = top * CFrame.new(x, legHeight / 2, -hd - 0.8),
-			Color = SIGN_COLOR,
+			Color = look.Sign,
 			Parent = pen,
 		})
 	end
@@ -211,19 +227,30 @@ local function buildPen(plot: BasePart): Model
 	return pen
 end
 
-local function setupPen(plot: BasePart)
-	local pen = plot:FindFirstChild(PEN_NAME)
-	if not (pen and pen:IsA("Model") and pen:FindFirstChild("PenFloor")) then
-		pen = buildPen(plot)
-	end
-	local critters = pen:FindFirstChild("Critters") or Instance.new("Folder")
-	critters.Name = "Critters"
-	critters.Parent = pen
-end
-
 local function penOf(plot: BasePart): Model?
 	local pen = plot:FindFirstChild(PEN_NAME)
 	return if pen and pen:IsA("Model") then pen else nil
+end
+
+-- Makes the plot's pen the one for `tierIndex`: an art-pass pen (no PenTier attribute) stays as it
+-- is; a graybox pen of another tier is replaced. Returns the pen and whether it was (re)built, which
+-- takes any critters in it away.
+local function ensurePen(plot: BasePart, tierIndex: number): (Model, boolean)
+	local pen = penOf(plot)
+	local built = false
+	local isArt = pen ~= nil and pen:FindFirstChild("PenFloor") ~= nil and pen:GetAttribute("PenTier") == nil
+	if not isArt and not (pen and pen:GetAttribute("PenTier") == tierIndex and pen:FindFirstChild("PenFloor")) then
+		if pen then
+			pen:Destroy()
+		end
+		pen = buildPen(plot, tierIndex)
+		built = true
+	end
+	local model = pen :: Model
+	local critters = model:FindFirstChild("Critters") or Instance.new("Folder")
+	critters.Name = "Critters"
+	critters.Parent = model
+	return model, built
 end
 
 local function setSignText(plot: BasePart, text: string)
@@ -236,9 +263,8 @@ local function setSignText(plot: BasePart, text: string)
 	end
 end
 
--- The yard cell for slot `i`: its centre on the floor's top, and its size.
-local function cellFor(floor: BasePart, i: number): (CFrame, Vector2)
-	local n = Config.Pen.Slots
+-- The yard cell for slot `i` of `n`: its centre on the floor's top, and its size.
+local function cellFor(floor: BasePart, i: number, n: number): (CFrame, Vector2)
 	local cols = math.ceil(math.sqrt(n))
 	local rows = math.ceil(n / cols)
 	local width, depth = floor.Size.X - 2 * EDGE_MARGIN, floor.Size.Z - 2 * EDGE_MARGIN
@@ -250,32 +276,95 @@ local function cellFor(floor: BasePart, i: number): (CFrame, Vector2)
 	return center, Vector2.new(cw, cd)
 end
 
-local function makeCritter(template: Model, record: CritterInventory.Record, home: CFrame, cell: Vector2): Model
+-- The model a species is shown with: its own (shared by CritterModels), else Puff.
+local function templateFor(species: string): Model?
+	local folder = ReplicatedStorage:FindFirstChild("CritterModels")
+	local model = folder and folder:FindFirstChild(species)
+	if model and model:IsA("Model") then
+		return model
+	end
+	return HuntService.template()
+end
+
+-- The world-axis box around a model's visible parts (an invisible RootPart, half under the
+-- ground, is left out).
+local function worldBounds(model: Model): (Vector3, Vector3)
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local half = d.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local p = d.CFrame * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz)
+						lo = lo:Min(p)
+						hi = hi:Max(p)
+					end
+				end
+			end
+		end
+	end
+	return lo, hi
+end
+
+-- How far a critter can reach from its pivot sideways, whichever way it faces, standing or lying
+-- down (Ribboneel lies flat, so its height becomes length): the half-diagonal of its widest pose,
+-- plus Config.Pen.PoseRoom for leaning gaits (Fluffkin's crawl) and outlines.
+local function reachOf(size: Vector3): number
+	local long = math.max(size.Y, size.Z)
+	return math.sqrt(size.X * size.X + long * long) / 2 * Config.Pen.PoseRoom
+end
+
+-- Moves a model's pivot to `pivot` without moving its parts.
+local function setPivot(model: Model, pivot: CFrame)
+	if model.PrimaryPart then
+		model.PrimaryPart.PivotOffset = model.PrimaryPart.CFrame:ToObjectSpace(pivot)
+	else
+		model.WorldPivot = pivot
+	end
+end
+
+local function makeCritter(record: CritterInventory.Record, home: CFrame, cell: Vector2): Model?
+	local template = templateFor(record.species)
+	if not template then
+		return nil
+	end
 	local model = template:Clone()
 	model.Name = record.species .. "_" .. record.id
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-
-	-- Size: the critter's own scale, capped, and small enough to fit its cell.
-	local scale = math.min(CritterRoll.SIZES[record.size].scale, Config.Pen.MaxDisplayScale)
-	model:ScaleTo(template:GetScale() * scale)
-	local cellMin = math.min(cell.X, cell.Y)
-	local extents = model:GetExtentsSize()
-	local footprint = math.max(extents.X, extents.Z)
-	if footprint > cellMin - EDGE_MARGIN then
-		model:ScaleTo(model:GetScale() * (cellMin - EDGE_MARGIN) / footprint)
-		extents = model:GetExtentsSize()
-		footprint = math.max(extents.X, extents.Z)
-	end
-	CritterRoll.applyMutation(model, record.mutation)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
+		elseif d:IsA("BillboardGui") then
+			d:Destroy() -- the showcase's species label: the pen adds its own nameplate
 		end
 	end
 
-	-- Upright and facing world -Z, as CritterMotion expects; it picks its own heading from there.
-	model:PivotTo(CFrame.new(home.Position) * template:GetPivot().Rotation)
-	local radius = cellMin / 2 - footprint / 2 - EDGE_MARGIN
+	-- Size: the critter's own scale, capped, and small enough to walk around its cell.
+	local scale = math.min(CritterRoll.SIZES[record.size].scale, Config.Pen.MaxDisplayScale)
+	model:ScaleTo(template:GetScale() * scale)
+	local cellMin = math.min(cell.X, cell.Y)
+	local lo, hi = worldBounds(model)
+	local reach = reachOf(hi - lo)
+	local room = cellMin / 2 - EDGE_MARGIN - MIN_WANDER
+	if reach > room and room > 0 then
+		model:ScaleTo(model:GetScale() * room / reach)
+		lo, hi = worldBounds(model)
+		reach = reachOf(hi - lo)
+	end
+	CritterRoll.applyMutation(model, record.mutation)
+
+	-- Pivot on the ground under its centre, upright and facing world -Z, as CritterMotion expects;
+	-- it picks its own heading from there.
+	local rotation = model:GetPivot().Rotation
+	model:PivotTo(CFrame.new(home.Position) * rotation)
+	lo, hi = worldBounds(model)
+	local ground = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
+	setPivot(model, CFrame.new(ground) * rotation)
+	model:PivotTo(CFrame.new(home.Position) * rotation)
+	local extents = hi - lo
+	local radius = cellMin / 2 - reach - EDGE_MARGIN
 	if radius >= 0.8 then
 		model:SetAttribute("WanderRadius", radius)
 	else
@@ -321,12 +410,25 @@ local function render(player: Player)
 	local pen = getPen(player)
 	local slots = slotsOf(player)
 	local plot = PlotService.getPlot(player)
-	local model = plot and penOf(plot)
-	local floor = model and model:FindFirstChild("PenFloor") :: BasePart?
-	local folder = model and model:FindFirstChild("Critters")
-	local template = HuntService.template()
-	if not (slots and floor and folder and template) then
+	if not plot then
 		return
+	end
+	local model, rebuilt = ensurePen(plot, tierIndexOf(player))
+	if rebuilt then
+		-- the old pen took its critters with it
+		pen.models = {}
+		setSignText(plot, player.DisplayName .. "'s pen")
+	end
+	local floor = model:FindFirstChild("PenFloor") :: BasePart?
+	local folder = model:FindFirstChild("Critters")
+	if not (slots and floor and folder) then
+		return
+	end
+	for i, critter in pen.models do
+		if i > #slots then
+			critter:Destroy()
+			pen.models[i] = nil
+		end
 	end
 	for i, id in slots do
 		local current = pen.models[i]
@@ -337,10 +439,12 @@ local function render(player: Player)
 		end
 		local record = id ~= 0 and CritterInventory.get(player, id)
 		if record and not current then
-			local home, cell = cellFor(floor, i)
-			local critter = makeCritter(template, record, home, cell)
-			critter.Parent = folder
-			pen.models[i] = critter
+			local home, cell = cellFor(floor, i, #slots)
+			local critter = makeCritter(record, home, cell)
+			if critter then
+				critter.Parent = folder
+				pen.models[i] = critter
+			end
 		end
 	end
 end
@@ -372,7 +476,7 @@ local function stateFor(player: Player, message: string?)
 		})
 	end
 	return {
-		slots = Config.Pen.Slots,
+		slots = #slots,
 		pen = table.clone(slots),
 		owned = #critters,
 		max = Config.Save.MaxCritters,
@@ -449,8 +553,39 @@ local function watchPenGive()
 		end
 		workspace:SetAttribute("PenGive", nil)
 		local force = HuntService.parseForce(text)
+		local species = "Puff"
+		for word in string.gmatch(string.lower(text), "%a+") do
+			for _, floor in Species.FLOORS do
+				for _, info in floor.species do
+					if string.lower(info.name) == word then
+						species = info.name
+					end
+				end
+			end
+		end
 		for _, player in Players:GetPlayers() do
-			CritterInventory.add(player, CritterRoll.roll(rng, "Puff", 1, force))
+			CritterInventory.add(player, CritterRoll.roll(rng, species, 1, force))
+		end
+	end)
+end
+
+-- Studio only: Workspace attribute PenTier sets every player's pen tier (saved) and rebuilds pens.
+local function watchPenTier()
+	workspace:GetAttributeChangedSignal("PenTier"):Connect(function()
+		local tier = tonumber(workspace:GetAttribute("PenTier"))
+		if not tier then
+			return
+		end
+		workspace:SetAttribute("PenTier", nil)
+		for _, player in Players:GetPlayers() do
+			local data = PlayerData.get(player)
+			if data and CritterInventory.ready(player) then
+				data.penTier = tier
+				sanitize(player, data)
+				render(player)
+				changedRemote:FireClient(player)
+				print(string.format("[PenService] %s pen tier %d", player.Name, data.penTier))
+			end
 		end
 	end)
 end
@@ -460,7 +595,7 @@ function PenService.start(remotes: Folder)
 	if folder then
 		for _, plot in folder:GetChildren() do
 			if plot:IsA("BasePart") and plot:GetAttribute("PlotIndex") then
-				setupPen(plot)
+				ensurePen(plot, Config.Pen.BaseTier)
 			end
 		end
 	else
@@ -505,12 +640,14 @@ function PenService.start(remotes: Folder)
 		pens[player] = nil
 		signPlots[player] = nil
 		if plot then
+			ensurePen(plot, Config.Pen.BaseTier)
 			setSignText(plot, "Showcase")
 		end
 	end)
 
 	if RunService:IsStudio() then
 		watchPenGive()
+		watchPenTier()
 	end
 end
 

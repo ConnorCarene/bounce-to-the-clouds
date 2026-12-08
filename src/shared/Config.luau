@@ -251,25 +251,78 @@ Config.SpawnTeleport = {
 }
 
 -- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/CritterMenu):
--- a small fenced yard where a player shows off a few of the critters they've delivered. The
--- critters wander, nap and can be petted (CritterMotion). The owner picks which ones in the
--- Critters menu (the "Critters" button on the left of the screen).
+-- a fenced yard where a player shows off a few of the critters they've delivered. The critters
+-- wander, nap and can be petted (CritterMotion). The owner picks which ones in the Critters menu
+-- (the "Critters" button on the left of the screen).
+--
+-- Pen tiers: each player has a pen tier (saved as data.penTier, 1 for everyone for now). The tier
+-- sets the pen's size, look and how many critters it shows. Upgrades will raise it later (not built
+-- yet); until then, Studio's Workspace attribute PenTier sets every player's tier for testing.
+--
+-- Room around a pen: it sits BackShift studs behind the plot's centre line, so tier 1 (32 deep)
+-- reaches 3 studs toward the plaza past the plot's front edge and 9 past its back edge. With the
+-- graybox ring (radius 150), a pen deeper than 2 * (20 - BackShift) = 34 leaves the hub SafeZone
+-- (170 from the plaza centre) at its back corners, and one wider than about 48 comes within 4 studs
+-- of the next plot. Bigger tiers need the hub SafeZone (GrayboxBuilder) widened first.
 Config.Pen = {
-	-- How many critters the pen shows. Later this can grow with Feathers, like nest slots.
-	Slots = 4,
-	-- Inside of the fence (width along the plot's side, depth front to back), studs.
-	Size = Vector2.new(16, 16),
+	Tiers = {
+		{
+			Name = "Showcase Pen",
+			-- How many critters the pen shows.
+			Slots = 4,
+			-- Inside of the fence (width along the plot's side, depth front to back), studs.
+			Size = Vector2.new(32, 32),
+			FenceHeight = 3,
+			Look = {
+				Floor = Color3.fromRGB(150, 205, 120),
+				FloorMaterial = Enum.Material.SmoothPlastic,
+				Fence = Color3.fromRGB(245, 240, 228),
+				Sign = Color3.fromRGB(120, 84, 52),
+				-- Studs between fence posts.
+				PostSpacing = 4,
+			},
+		},
+		{
+			-- PLACEHOLDER so the tier switch can be tested: real numbers come with the upgrade design.
+			Name = "Big Pen",
+			Slots = 6,
+			Size = Vector2.new(36, 32),
+			FenceHeight = 3.5,
+			Look = {
+				Floor = Color3.fromRGB(128, 196, 110),
+				FloorMaterial = Enum.Material.Grass,
+				Fence = Color3.fromRGB(176, 128, 82),
+				Sign = Color3.fromRGB(96, 64, 40),
+				PostSpacing = 3,
+			},
+		},
+	},
+	-- The tier of an empty plot's pen, and of every player until upgrades exist.
+	BaseTier = 1,
 	-- Gap between the plot's right-hand edge (facing the plaza) and the fence, studs.
 	Gap = 1,
-	FenceHeight = 3,
+	-- How far the pen's centre sits behind the plot's centre (away from the plaza), studs. Keeps
+	-- plot 1's pen clear of layer 1's catch cloud (it ends at z -134) and inside the hub SafeZone.
+	BackShift = 3,
 	-- Critters in the pen are shown at most this scale (a Giant is 8: it would flatten the fence).
 	-- Their nameplate still says Giant.
 	MaxDisplayScale = 2.5,
+	-- Extra room each pen critter keeps from the fence and its neighbours, as a share of its size:
+	-- Fluffkin's crawl leans its body forward and Ribboneel lies flat, past their standing outline.
+	-- 1.3 measured in Studio (2026-12-08) keeps every species inside at the 2.5 cap.
+	PoseRoom = 1.3,
 	-- A newly delivered critter takes an empty slot by itself, so a new player's pen fills up.
 	AutoFill = true,
 	-- Seconds between two changes by the same player (the server ignores faster ones).
 	ChangeCooldown = 0.25,
 }
+
+-- The pen tier's settings, for a tier number that may be out of range (clamped to the table).
+function Config.penTier(tier: number?): typeof(Config.Pen.Tiers[1])
+	local tiers = Config.Pen.Tiers
+	local n = math.clamp(math.floor(tonumber(tier) or Config.Pen.BaseTier), 1, #tiers)
+	return tiers[n]
+end
 
 -- Saving player data (PlayerData): one DataStore entry per player (design-plan.md §8 "Saving").
 Config.Save = {
