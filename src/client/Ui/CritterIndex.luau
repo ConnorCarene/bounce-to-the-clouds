@@ -119,6 +119,35 @@ local function button(props: { [string]: any }, label: string, maxSize: number):
 	return b, l
 end
 
+-- A small pill naming a critter family ("Cloud", "Kite"). Family is shown by label, never by
+-- colour, so it never clashes with the rarity colours (design-plan.md §4 "Critter roster").
+local function familyBadge(parent: Instance, family: string?, props: { [string]: any })
+	local look = family and Species.FAMILIES[family]
+	if not look then
+		return
+	end
+	local pill = frame({
+		Name = "Family",
+		BackgroundColor3 = look.badge,
+		ZIndex = 3,
+		Parent = parent,
+	})
+	for key, value in props do
+		(pill :: any)[key] = value
+	end
+	corner(pill, 999)
+	stroke(pill, 2, OUTLINE, true)
+	text({
+		Name = "Label",
+		Position = UDim2.fromScale(0.08, 0.1),
+		Size = UDim2.fromScale(0.84, 0.8),
+		Text = look.label,
+		TextColor3 = look.ink,
+		ZIndex = 4,
+		Parent = pill,
+	}, 18, 0)
+end
+
 -- A 3D picture of a species in a ViewportFrame. silhouette: drawn as a dark shape.
 local function critterPicture(parent: Instance, species: string?, silhouette: boolean): ViewportFrame
 	local view = Instance.new("ViewportFrame")
@@ -482,6 +511,11 @@ function CritterIndex.start()
 				ZIndex = 2,
 				Parent = tab,
 			}, 26, 2)
+			familyBadge(tab, floor.family, {
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0.44),
+				Size = UDim2.fromScale(0.5, 0.2),
+			})
 			text({
 				Name = "Count",
 				Position = UDim2.fromScale(0.05, 0.72),
@@ -539,6 +573,11 @@ function CritterIndex.start()
 				ZIndex = 2,
 				Parent = card,
 			}, 26, 2)
+			familyBadge(card, critter.family, {
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 0.96),
+				Size = UDim2.fromScale(0.62, 0.13),
+			})
 			card.Activated:Connect(function()
 				selectedCard = i
 				render()
@@ -571,7 +610,7 @@ function CritterIndex.start()
 			Name = "Rarity",
 			Position = UDim2.fromScale(0.05, 0.67),
 			Size = UDim2.fromScale(0.9, 0.1),
-			Text = critter.rarity,
+			Text = critter.rarity .. (if critter.family then "  ·  " .. critter.family else ""),
 			TextColor3 = Species.rarityColor(critter.rarity):Lerp(Color3.new(1, 1, 1), 0.2),
 			Parent = detail,
 		}, 28, 2)
@@ -580,7 +619,7 @@ function CritterIndex.start()
 		if critter.found then
 			local size = CritterRoll.SIZES[critter.bestSize]
 			stat = string.format("Delivered %d · Biggest %s", critter.delivered or 0, if size then size.name else "?")
-		elseif critter.placeholder then
+		elseif critter.comingSoon then
 			stat = "Not in the sky yet"
 		else
 			stat = "Not found yet"

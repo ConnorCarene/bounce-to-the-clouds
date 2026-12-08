@@ -1,12 +1,12 @@
 --[[
-	Species: every critter species, by floor (layer), with its rarity. The critter index
-	(IndexService on the server, CritterIndex on the client) is built from this list.
+	Species: every critter species, by floor (layer), with its rarity and family. The critter
+	index (IndexService on the server, CritterIndex on the client) is built from this list.
 
 	design-plan.md §4: each layer will have 6 species (3 Common, then Uncommon, Rare, Epic); at
-	launch each has 3. Only Puff and Flitwing spawn so far. The others are placeholders
-	(placeholder = true): they hold their slot in the index as ??? until their model and spawns
-	exist. To make one real, give it a model in ReplicatedStorage.CritterModels and a spawn with
-	its Species attribute, then drop the placeholder flag.
+	launch each has 3, all from the layer's home family (§4 "Critter roster"): Cloud on Meadow
+	Hills, Kite on Kite Cliffs. All six launch critters have models (Workspace.CritterShowcase).
+	Only Puff and Flitwing have spawns so far; the others are marked comingSoon (shown as
+	"Not in the sky yet" until found). Drop the flag once a spawn has the species' Species attribute.
 
 	reward: what claiming a complete floor in the index gives (IndexService). Coins have no use yet.
 ]]
@@ -18,12 +18,14 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Se
 export type SpeciesInfo = {
 	name: string,
 	rarity: Rarity,
-	placeholder: boolean?,
+	family: string,
+	comingSoon: boolean?, -- has a model but no spawn yet
 }
 
 export type Floor = {
 	layer: number,
 	name: string,
+	family: string, -- the floor's home family
 	species: { SpeciesInfo },
 	reward: { coins: number },
 }
@@ -42,24 +44,33 @@ Species.FLOORS = {
 	{
 		layer = 1,
 		name = "Meadow Hills",
+		family = "Cloud",
 		species = {
-			{ name = "Puff", rarity = "Common" },
-			{ name = "Dandelune", rarity = "Common", placeholder = true },
-			{ name = "Bumbleburr", rarity = "Common", placeholder = true },
+			{ name = "Puff", rarity = "Common", family = "Cloud" },
+			{ name = "Drifflet", rarity = "Common", family = "Cloud", comingSoon = true },
+			{ name = "Fluffkin", rarity = "Common", family = "Cloud", comingSoon = true },
 		},
 		reward = { coins = 500 },
 	},
 	{
 		layer = 2,
 		name = "Kite Cliffs",
+		family = "Kite",
 		species = {
-			{ name = "Flitwing", rarity = "Common" },
-			{ name = "Gustling", rarity = "Common", placeholder = true },
-			{ name = "Kitetail", rarity = "Common", placeholder = true },
+			{ name = "Flitwing", rarity = "Common", family = "Kite" },
+			{ name = "Ribboneel", rarity = "Common", family = "Kite", comingSoon = true },
+			{ name = "Diamondback", rarity = "Common", family = "Kite", comingSoon = true },
 		},
 		reward = { coins = 1500 },
 	},
 } :: { Floor }
+
+-- Critter families (design-plan.md §4 "Critter roster"). The index shows a family as a small
+-- labelled badge, never as a colour, so it can't be confused with rarity.
+Species.FAMILIES = {
+	Cloud = { label = "Cloud", badge = Color3.fromRGB(235, 245, 255), ink = Color3.fromRGB(60, 110, 170) },
+	Kite = { label = "Kite", badge = Color3.fromRGB(255, 236, 200), ink = Color3.fromRGB(190, 90, 40) },
+}
 
 -- species name -> { info, floor }
 local byName: { [string]: { info: SpeciesInfo, floor: Floor } } = {}

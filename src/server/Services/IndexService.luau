@@ -13,14 +13,15 @@
 	  state = { loading = true } until the save has loaded, then
 	    { found = n, total = n, coins = n, message = string?,
 	      floors = { { layer, name, reached, found, total, claimed, complete, reward = { coins },
-	                   species = { { name = string?, rarity, found, placeholder,
+	                   species = { { name = string?, rarity, family, found, comingSoon,
 	                                 delivered?, bestSize?, mutations? }, ... } }, ... } }
 	  An unfound species has no name: the client shows ???.
 	Remotes.CritterIndexChanged (RemoteEvent) tells the device to refresh an open index.
 
 	Studio: set the Workspace attribute IndexGive to a species name ("Dandelune"), a floor
 	("floor 1") or "all" to mark it found for every player, as if delivered (a Tiny, no mutation).
-	Placeholders can be found this way, so a floor can be completed and its reward tested.
+	Species with no spawn yet (comingSoon) can be found this way, so a floor can be completed and
+	its reward tested.
 ]]
 
 local Players = game:GetService("Players")
@@ -60,18 +61,25 @@ local function floorState(data: PlayerData.Data, floor: Species.Floor)
 				name = info.name,
 				rarity = info.rarity,
 				found = true,
-				placeholder = info.placeholder == true,
+				comingSoon = info.comingSoon == true,
+				family = info.family,
 				delivered = entry.delivered,
 				bestSize = entry.bestSize,
 				mutations = mutations,
 			})
 		else
-			table.insert(list, { rarity = info.rarity, found = false, placeholder = info.placeholder == true })
+			table.insert(list, {
+				rarity = info.rarity,
+				family = info.family,
+				found = false,
+				comingSoon = info.comingSoon == true,
+			})
 		end
 	end
 	return {
 		layer = floor.layer,
 		name = floor.name,
+		family = floor.family,
 		reached = floor.layer <= data.highestLayerReached or found > 0,
 		found = found,
 		total = #floor.species,
