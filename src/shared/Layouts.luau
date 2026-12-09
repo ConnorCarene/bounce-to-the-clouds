@@ -49,6 +49,8 @@ local ISLAND_RADIUS = 250 -- each island's main lobe (Islands: lobes[1]); bumps 
 local RIM_OVERLAP = 3
 -- How much higher each island is than the one below it.
 local ISLAND_RISE = 200
+-- Rows in the Loop's switchback (8 stones, 24 studs up each): Daisy's top is 1 + 3 * (8 * rows + 1).
+local LOOP_ROWS = 4
 
 Layouts.Layer1 = {
 	index = 1,
@@ -57,27 +59,61 @@ Layouts.Layer1 = {
 	style = "float",
 	species = "Puff",
 	islandRadius = ISLAND_RADIUS,
-	-- The Loop (Daisy Loop): start pad just north of the plot ring, then east along the Daisy
-	-- island's south cliff, and a last step north onto its terrace. Safe band (gaps 3-3.5, rises 2-3).
-	climb = {
-		{ name = "Climb00_Start", x = -60, z = -190, sx = 12, sz = 12, top = B1 + 1, color = "start" },
-		{ name = "Climb01", x = -46.5, z = -190, sx = 8, sz = 8, top = B1 + 4, color = "climb" },
-		{ name = "Climb02", x = -35, z = -190, sx = 8, sz = 8, top = B1 + 7, color = "climb" },
-		{ name = "Climb03", x = -23.5, z = -190, sx = 8, sz = 8, top = B1 + 10, color = "climb" },
-		{ name = "Climb04", x = -12, z = -190, sx = 8, sz = 8, top = B1 + 13, color = "climb" },
-		{ name = "Climb05", x = -0.5, z = -190, sx = 8, sz = 8, top = B1 + 16, color = "climb" },
-		{ name = "Climb06", x = 11, z = -190, sx = 8, sz = 8, top = B1 + 19, color = "climb" },
-		-- The twist: a smaller pad, and the route turns north.
-		{ name = "Climb07_Twist", x = 21.5, z = -190, sx = 6, sz = 6, top = B1 + 22, color = "twist" },
-		-- The Daisy island's south terrace: the Loop's spawn ledge (checkpoint).
-		{ name = "Climb08_CritterLedge", x = 21.5, z = -202, sx = 12, sz = 12, top = B1 + 24, color = "terrace" },
-	},
+	climb = {}, -- built below: the Loop's switchback
 	spawnOffsets = {},
 }
 
 do
 	local layout = Layouts.Layer1
 	local climb = layout.climb
+
+	-- The Loop (Daisy Loop): a tall switchback up Daisy's south cliff. From a start pad just north
+	-- of the plot ring, rows of 8 stones run east and west, each row 11.5 studs from the last and
+	-- every stone 3 up (Safe band: gaps 3.5, rises 3), so the climb goes up 4 rows (96 studs) in
+	-- one 90-stud-wide strip. The last stone of each row is a rest pad and a checkpoint. A smaller
+	-- twist stone at the top turns north, then a flat step onto Daisy's south terrace.
+	table.insert(climb, { name = "Climb00_Start", x = -60, z = -190, sx = 12, sz = 12, top = B1 + 1, color = "start" })
+	local rowZ = { -190, -178.5 }
+	local n = 0
+	for row = 1, LOOP_ROWS do
+		for k = 1, 8 do
+			n += 1
+			local col = if row % 2 == 1 then k else 9 - k
+			local rest = k == 8 and row < LOOP_ROWS
+			table.insert(climb, {
+				name = string.format("Climb%02d%s", n, if rest then "_Rest" else ""),
+				x = -46.5 + (col - 1) * 11.5,
+				z = rowZ[(row - 1) % 2 + 1],
+				sx = 8,
+				sz = 8,
+				top = B1 + 1 + 3 * n,
+				color = if rest then "rest" else "climb",
+				checkpoint = rest or nil,
+				zone = if rest then "Loop" else nil,
+			})
+		end
+	end
+	-- The twist: smaller, right above the first stone, and the route turns north.
+	n += 1
+	table.insert(climb, {
+		name = string.format("Climb%02d_Twist", n),
+		x = -46.5,
+		z = -190,
+		sx = 6,
+		sz = 6,
+		top = B1 + 1 + 3 * n,
+		color = "twist",
+	})
+	-- Daisy's south terrace: the Loop's spawn ledge (checkpoint), level with the twist.
+	table.insert(climb, {
+		name = "ClimbTop_CritterLedge",
+		x = -46.5,
+		z = -202,
+		sx = 12,
+		sz = 12,
+		top = B1 + 1 + 3 * n,
+		color = "terrace",
+	})
 	local loopLedge = climb[#climb]
 	loopLedge.checkpoint = true
 	loopLedge.zone = "Loop"
@@ -85,7 +121,7 @@ do
 
 	-- Daisy: its rim passes through the terrace's inner part.
 	local daisyZ = (loopLedge.z - loopLedge.sz / 2 + RIM_OVERLAP) - math.sqrt(R * R - loopLedge.x ^ 2)
-	local daisy = v(0, B1 + 24, daisyZ)
+	local daisy = v(0, loopLedge.top, daisyZ)
 	local function rimZ(center, x, side) -- z of the rim at x (side -1 north, +1 south)
 		return center.Z + side * math.sqrt(R * R - (x - center.X) ^ 2)
 	end
@@ -158,8 +194,10 @@ do
 	layout.islandCenters = { Daisy = daisy, Windmill = windmill, Hilltop = hilltop }
 	layout.gates = { daisyEastGate, daisyFastGate, windmillNorthGate }
 
-	-- The safe path home: off Daisy's south rim at x 160, two long ramps down to the ground inside
-	-- the plot ring (between plots 2 and 3). Ramps about 13°.
+	-- The safe path home: off Daisy's south rim at x 160, a bridge sloping gently south over the
+	-- plot ring's edge, ending 92 studs over the hub ground: walk off and drop home. The drop is a
+	-- route zone (`homeDrops`), so a carried critter rides down with you. (Daisy is 100 up: a ramp
+	-- all the way down would be over 400 studs long.)
 	local safeStartZ = rimZ(daisy, 160, 1) - 6
 	layout.safePath = {
 		width = 6,
@@ -167,24 +205,30 @@ do
 		points = {
 			v(160, daisy.Y, safeStartZ),
 			v(160, daisy.Y, safeStartZ + 12),
-			v(160, B1 + 13, -203),
-			v(150, B1 + 13, -203),
-			v(150, B1 + 0, -146),
+			v(160, daisy.Y - 8, -156),
 		},
 	}
-	layout.safeLane = { v(150, B1, -146), v(24, B1, -18) }
+	layout.safeLane = { v(160, B1, -150), v(24, B1, -18) }
 	-- The fast drop: off Daisy's south gate, four jumps DOWN over 6-stud gaps onto 4x4 pads
-	-- (Standard band), then an 8x8 exit pad by the plot ring.
+	-- (Standard band), then an 8x8 exit pad over the hub's edge: step off it and drop home.
 	layout.fastStart = "DaisySouthGate"
 	local f = daisyFastGate.z + daisyFastGate.sz / 2
+	local d = daisy.Y
 	layout.fastDrop = {
-		{ name = "Fast01", x = 100, z = f + 8, sx = 4, sz = 4, top = B1 + 20 },
-		{ name = "Fast02", x = 100, z = f + 18, sx = 4, sz = 4, top = B1 + 15 },
-		{ name = "Fast03", x = 100, z = f + 28, sx = 4, sz = 4, top = B1 + 10 },
-		{ name = "Fast04", x = 100, z = f + 38, sx = 4, sz = 4, top = B1 + 5 },
-		{ name = "Fast05_Exit", x = 100, z = f + 50, sx = 8, sz = 8, top = B1 + 2 },
+		{ name = "Fast01", x = 100, z = f + 8, sx = 4, sz = 4, top = d - 4 },
+		{ name = "Fast02", x = 100, z = f + 18, sx = 4, sz = 4, top = d - 9 },
+		{ name = "Fast03", x = 100, z = f + 28, sx = 4, sz = 4, top = d - 14 },
+		{ name = "Fast04", x = 100, z = f + 38, sx = 4, sz = 4, top = d - 19 },
+		{ name = "Fast05_Exit", x = 100, z = f + 50, sx = 8, sz = 8, top = d - 22 },
 	}
-	layout.fastLane = { v(100, B1, f + 54), v(17, B1, -25) }
+	local exit = layout.fastDrop[#layout.fastDrop]
+	layout.fastLane = { v(100, B1, exit.z + 4), v(17, B1, -25) }
+	-- The drops home (min, max corners): under the safe path's end and the fast drop's exit pad,
+	-- down to the hub ground.
+	layout.homeDrops = {
+		{ name = "SafePathDrop", min = v(155, B1 - 3, -164), max = v(165, d + 4, -148) },
+		{ name = "FastDropDrop", min = v(95, B1 - 3, exit.z - 5), max = v(105, exit.top + 10, exit.z + 9) },
+	}
 	layout.safeArch = { v(156.5, daisy.Y, safeStartZ + 6), v(163.5, daisy.Y, safeStartZ + 6) }
 	layout.fastArch = { v(96.5, daisy.Y, f), v(103.5, daisy.Y, f) }
 
@@ -200,12 +244,12 @@ do
 			min = v(daisy.X - R - 200, B1 - 6, hilltop.Z - R - 200),
 			max = v(windmill.X + R + 200, B1 + 3.8, -200),
 		},
-		{ name = "CatchCloud_LoopStones", min = v(-52, B1 - 6, -200), max = v(30, B1 + 3.8, -171) },
-		{ name = "CatchCloud_Fast", min = v(94, B1 - 6, -230), max = v(106, B1 + 3.8, f + 42) },
+		{ name = "CatchCloud_LoopStones", min = v(-52, B1 - 6, -200), max = v(40, B1 + 3.8, -171) },
+		{ name = "CatchCloud_Fast", min = v(94, B1 - 6, -230), max = v(106, B1 + 3.8, exit.z - 5) },
 	}
 
 	-- The Loop's stray nook: a wide Safe pad beside Climb03, south, no detour.
-	local loopNook = ObbyKit.nook("Loop_Nook", climb[4], "S", "Loop")
+	local loopNook = islandNook("Loop_Nook", loopLedge, 30, -30)
 
 	local function walkway(name, ledge, points, dropTo)
 		return {

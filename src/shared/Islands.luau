@@ -51,13 +51,13 @@ local Islands = {}
 
 Islands.Layer1 = {
 	-- Daisy island (Loop): a meadow village round a big hill with the giant tree on top.
-	-- Course spots on the rim: the Loop's terrace (21, 252) south; the fast drop's gate (100, 232)
+	-- Course spots on the rim: the Loop's terrace (-46, 249) south; the fast drop's gate (100, 232)
 	-- and the safe path (160, 192) south-east; the Spur's gate (252, 0) east; the bridge down from
 	-- Windmill lands at (228, 60).
 	Daisy = {
 		zone = "Loop",
 		title = "Daisy Loop",
-		depth = 18, -- keeps the spires above the cloud sea's floor (the island is only 24 up)
+		depth = 80,
 		lobes = {
 			{ 0, 0, 250 },
 			{ -190, -160, 90 },
@@ -77,7 +77,7 @@ Islands.Layer1 = {
 		},
 		paths = {
 			-- the Loop's terrace up to the village green, then on to the big hill
-			{ { 21, 244 }, { 30, 196 }, { 40, 160 }, { 20, 90 }, { 0, 62 } },
+			{ { -46, 240 }, { -30, 212 }, { 10, 208 }, { 40, 192 }, { 40, 160 }, { 20, 90 }, { 0, 62 } },
 			-- the east road: green to the Spur's gate
 			{ { 40, 160 }, { 110, 120 }, { 180, 60 }, { 230, 10 }, { 247, 0 } },
 			-- off the east road to the fast drop and the safe path

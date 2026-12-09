@@ -6,7 +6,7 @@ Layer 1 (Meadow Hills) is three big floating islands, one per zone, joined by th
 
 **Second pass (same day):** Connor asked for islands at least 500 studs across. Each island's main body is now a 500-stud circle with bumps on its rim that take it to 550-600, and they sit outside the plot ring with longer stages between them. A lap round the ring road of one island takes about a minute and a half at walk speed.
 
-**Third pass (same day):** Connor asked for a lot more height between the islands and said to leave the obby between them to him. Windmill now sits 200 studs above Daisy and Hilltop 200 above Windmill, with deeper rock undersides. The Spur and Summit stages are removed: each upper island keeps its landing terrace (checkpoint) and the lower island keeps the stone gate where its stage will start. The screenshots below are from before this pass (the PC was locked, so Studio's captures came back blank).
+**Third pass (same day):** Connor asked for a lot more height between the islands and said to leave the obby between them to him. Windmill now sits 200 studs above Daisy and Hilltop 200 above Windmill, with deeper rock undersides. The Spur and Summit stages are removed: each upper island keeps its landing terrace (checkpoint) and the lower island keeps the stone gate where its stage will start. **Fourth pass:** Connor asked for more verticality in the obby. Daisy went up to 100 (Windmill 300, Hilltop 500), and the Loop is now a tall switchback: 4 rows of 8 stones up Daisy's south cliff, each stone 3 up, a rest pad and checkpoint at the end of each row. The ways home off Daisy end in long drops onto the hub ground. The screenshots below are from before these passes (the PC was locked, so Studio's captures came back blank).
 
 ![Overview](screenshots/islands-big-over.png)
 ![Daisy island's village and big tree](screenshots/islands-big-daisy.png)
@@ -17,9 +17,9 @@ Layer 1 (Meadow Hills) is three big floating islands, one per zone, joined by th
 
 | Island (zone) | Top | Center | Vibe |
 |---|---|---|---|
-| **Daisy** (Loop) | y 24 | (0, −454), north of the plot ring | meadow village of six cottages round a green with a well, the giant tree on a big central hill, a cloud-shrub meadow, groves, two ponds with waterfalls, a little gazebo on a hill |
-| **Windmill** (Spur) | y 224 | (615, −454), east of Daisy | farmland: a 2.5× windmill on its hill (sails turn), barnyard with a big barn, two cottages and a well, an orchard, four wheat fields, haystacks, a pond and waterfall |
-| **Hilltop** (Summit) | y 424 | (615, −1084), north of Windmill | the top of the layer: a 24-stud summit hill with a 2× pavilion and stone steps, a lake, twin waterfalls off the north point, pine woods, two cottages |
+| **Daisy** (Loop) | y 100 | (0, −451), north of the plot ring | meadow village of six cottages round a green with a well, the giant tree on a big central hill, a cloud-shrub meadow, groves, two ponds with waterfalls, a little gazebo on a hill |
+| **Windmill** (Spur) | y 300 | (615, −451), east of Daisy | farmland: a 2.5× windmill on its hill (sails turn), barnyard with a big barn, two cottages and a well, an orchard, four wheat fields, haystacks, a pond and waterfall |
+| **Hilltop** (Summit) | y 500 | (615, −1081), north of Windmill | the top of the layer: a 24-stud summit hill with a 2× pavilion and stone steps, a lake, twin waterfalls off the north point, pine woods, two cottages |
 
 Each island has a ring road round its main hill plus roads to its landing terrace, gates and bridges. Each island is its zone's spawn ledge: standing anywhere on it sets its landing terrace as your checkpoint.
 
@@ -27,14 +27,14 @@ The island centers are worked out in `Layouts.Layer1` (`islandCenters`): Daisy's
 
 ## The course
 
-- **Loop (Daisy Loop):** start pad just north of the plot ring, past plot 1 (−60, −190). 7 Safe-band stones east along Daisy's south cliff, a smaller twist stone, then a step north onto its south terrace (8 jumps, up 24). Arch and zone board by the start pad.
-- **Spur (Windmill Spur):** stage not built yet (Connor is designing it). It will climb 200 studs from Daisy's east gate (252, −454) to Windmill's west terrace `SpurLedge` (362, −454).
-- **Summit (Hilltop Summit):** stage not built yet. It will climb 200 studs from Windmill's north gate (615, −706) to Hilltop's south terrace `SummitLedge` (615, −831).
-- **Ways down:** from Hilltop, a long, almost flat wooden bridge south (60 studs east of where the Summit will climb) out over Windmill; walk off its end and drop about 200 studs onto Windmill. From Windmill, the same west onto Daisy. From Daisy, the safe path (off the south-east rim, two ramps down to the ground between plots 2 and 3) or the fast drop (off Daisy's south gate, 4 jumps down and an exit pad by the plot ring). The drops are route zones, so a carried critter rides down with you. Playtest: walked off Windmill's bridge, landed on Daisy 2 seconds later and the checkpoint switched to Daisy.
+- **Loop (Daisy Loop):** start pad just north of the plot ring, past plot 1 (−60, −190). A switchback of 4 rows of 8 Safe-band stones (gaps 3.5, every stone 3 up) along Daisy's south cliff, the rows alternating between z −190 and −178.5. The end of each of the first three rows is a rest pad and checkpoint. A twist stone at the top turns north, then a flat step onto Daisy's south terrace at 100 (34 jumps). Playtest: falling off a row returns you to the last rest pad. Arch and zone board by the start pad.
+- **Spur (Windmill Spur):** stage not built yet (Connor is designing it). It will climb 200 studs from Daisy's east gate to Windmill's west terrace `SpurLedge`.
+- **Summit (Hilltop Summit):** stage not built yet. It will climb 200 studs from Windmill's north gate to Hilltop's south terrace `SummitLedge`.
+- **Ways down:** from Hilltop, a long, almost flat wooden bridge south (60 studs east of where the Summit will climb) out over Windmill; walk off its end and drop about 200 studs onto Windmill. From Windmill, the same west onto Daisy. From Daisy, the safe path (a bridge off the south-east rim that ends 92 studs over the hub ground near plot 3: walk off and drop home) or the fast drop (off Daisy's south gate, 4 jumps down, then step off its exit pad and drop home). The home drops are route zones too (`homeDrops`). The drops are route zones, so a carried critter rides down with you. Playtest: walked off Windmill's bridge, landed on Daisy 2 seconds later and the checkpoint switched to Daisy.
 - **Stray nooks:** until the stages exist, the Spur's and Summit's strays wait on the meadow near each landing terrace.
 - **Audits pass:** `audit(1)` (Loop, all Safe), `auditZones(1)` (no Spur or Summit jumps until the stages are built), `auditFastDrop(1)` (all Standard, 42+ studs from the safe path).
 - **Cloud sea:** one catch cloud under all three islands, reaching 200 studs past each island's main body, plus strips under the Loop's stones and the fast drop. Its floor is solid now, because past the hub's Baseplate there is nothing else to land on. Playtest: walked off Hilltop's east point and was carried back to its terrace.
-- `Config.SkySpring.HeightCeiling` went from 80 to 520: Hilltop's top is 424 and its hill and pavilion go well above that.
+- `Config.SkySpring.HeightCeiling` went from 80 to 650: Hilltop's top is 500 and its hill and pavilion go well above that.
 
 ## Critter hiding
 

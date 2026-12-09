@@ -525,6 +525,11 @@ local function buildRoutes(layout, layer)
 	end
 	padZone("RouteZone_CritterLedge", ledge, routeZones, index)
 	pathZones("RouteZone_SafePath", layout.safePath, routeZones, index)
+	-- Drops home (layer 1, whose island is too high to ramp down from): the air from the safe
+	-- path's end and the fast drop's exit pad down to the hub ground.
+	for _, drop in layout.homeDrops or {} do
+		boxVolume("RouteZone_" .. drop.name, drop.min, drop.max, "RouteZone", routeZones, index)
+	end
 	local fastChain = { gates[layout.fastStart] or ledge }
 	for _, pad in layout.fastDrop do
 		table.insert(fastChain, pad)
@@ -752,6 +757,12 @@ local function buildZones(layout, layer, routeZones)
 	end
 	for _, gate in layout.gates or {} do
 		byName[gate.name] = gate
+	end
+	-- The Loop's rest pads are checkpoints too.
+	for _, pad in layout.climb do
+		if pad.checkpoint then
+			tagCheckpoint(layer.Climb[pad.name], index, "Loop")
+		end
 	end
 	for _, zone in layout.zones do
 		local zoneFolder = if zone.name == "Loop" then layer.Climb else folder(zone.name, layer)

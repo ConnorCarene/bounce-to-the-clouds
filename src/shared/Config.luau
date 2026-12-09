@@ -34,7 +34,7 @@ Config.Abilities = {
 -- World layout. The plan stacks the layers in one shared column above the hub, ~1,024 studs apart,
 -- so a player never has two layers streamed in at once (design-plan.md §8).
 -- Layer 1 (Meadow Hills) is the exception: it starts at ground level next to the hub, so a new
--- player can walk to it in the first minute (§3). Its islands sit 24, 224 and 424 studs up. Layer 2
+-- player can walk to it in the first minute (§3). Its islands sit 100, 300 and 500 studs up. Layer 2
 -- and up sit at (n - 1) * LayerSpacing and are reached with the Sky Spring.
 Config.World = {
 	LayerSpacing = 1024,
@@ -86,9 +86,9 @@ Config.SkySpring = {
 	HomeArrival = Vector3.new(0, 0, 14),
 	-- Anti-exploit: a player more than this far above their highest unlocked layer's base, outside a
 	-- flight or ride, is sent back to the plaza (design-plan.md §8 says ~30). Layer 1's Hilltop
-	-- island is 424 up with a 24-stud hill and a pavilion on it, and the Springboard will bounce
+	-- island is 500 up with a 24-stud hill and a pavilion on it, and the Springboard will bounce
 	-- players, so this is generous. Tune later.
-	HeightCeiling = 520,
+	HeightCeiling = 650,
 	-- How often the server runs the pad, cloud and height checks, per second.
 	CheckRate = 8,
 }
