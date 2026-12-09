@@ -1,0 +1,966 @@
+--[[
+	IslandBuilder: builds the look of the big sky islands (docs/sky-islands-layer1.md) from
+	ReplicatedStorage.Shared.Islands: terrain for each island (grass top, sandstone cliffs, rock
+	spires underneath, hills, ponds), and parts for the stone paths, trees, buildings, waterfalls,
+	cloud shrubs, flowers and the cloud sea. It also dresses the course's stepping stones (built by
+	GrayboxBuilder) with rock undersides. Studio-only developer tool: the result is owned by the
+	place, so run it in Edit mode and save the place.
+
+	Run from the Studio command bar (Edit mode):
+		require(game.ServerScriptService.Server.Dev.IslandBuilder).buildAll()
+	buildAll() rebuilds Workspace.Graybox (the course and its gameplay pieces) first, then the islands
+	in Workspace.SkyIslands. build() alone redoes only the islands' look. Both replace what's there,
+	and the islands' terrain region is cleared first, so a rebuild after editing Islands.luau is clean.
+
+	Everything here is scenery: gameplay (hiding spots, spawns, checkpoints, route zones, catch
+	clouds) is GrayboxBuilder's, from the same data. Scenery parts that could get in the way of a
+	jump (canopies, flowers, waterfalls, clouds) have no collision.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Islands = require(ReplicatedStorage.Shared.Islands)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
+
+local IslandBuilder = {}
+
+local terrain = Workspace.Terrain
+
+local GRASS = Enum.Material.Grass
+local CLIFF = Enum.Material.Sandstone
+local SPIRE = Enum.Material.Rock
+local WATER = Enum.Material.Water
+
+-- Floor 1's palette: bright pastel meadow, warm cliffs (Islands' reference art).
+local MATERIAL_COLORS = {
+	[GRASS] = Color3.fromRGB(120, 196, 92),
+	[CLIFF] = Color3.fromRGB(196, 156, 116),
+	[SPIRE] = Color3.fromRGB(150, 128, 112),
+}
+
+local COLORS = {
+	paver = Color3.fromRGB(222, 212, 192),
+	trunk = Color3.fromRGB(122, 86, 60),
+	leaves = { Color3.fromRGB(104, 178, 84), Color3.fromRGB(88, 160, 76), Color3.fromRGB(138, 202, 98) },
+	pine = { Color3.fromRGB(62, 130, 84), Color3.fromRGB(76, 146, 92) },
+	wall = Color3.fromRGB(246, 238, 220),
+	timber = Color3.fromRGB(140, 98, 66),
+	roof = Color3.fromRGB(214, 104, 82),
+	roofBlue = Color3.fromRGB(92, 140, 200),
+	barnWall = Color3.fromRGB(196, 78, 66),
+	barnRoof = Color3.fromRGB(92, 82, 80),
+	door = Color3.fromRGB(120, 82, 56),
+	window = Color3.fromRGB(170, 215, 245),
+	stone = Color3.fromRGB(190, 182, 170),
+	cloud = Color3.fromRGB(248, 250, 255),
+	cloudShade = Color3.fromRGB(232, 238, 250),
+	water = Color3.fromRGB(150, 210, 250),
+	foam = Color3.fromRGB(240, 250, 255),
+	wheat = Color3.fromRGB(232, 204, 102),
+	soil = Color3.fromRGB(150, 110, 78),
+	hay = Color3.fromRGB(232, 200, 120),
+	petal = Color3.fromRGB(255, 255, 255),
+	petalPink = Color3.fromRGB(255, 190, 215),
+	heart = Color3.fromRGB(255, 214, 72),
+	sail = Color3.fromRGB(244, 234, 210),
+	gazeboRoof = Color3.fromRGB(96, 170, 160),
+	gold = Color3.fromRGB(240, 200, 90),
+	boulder = Color3.fromRGB(176, 160, 146),
+}
+
+local rng = Random.new(20261209)
+
+local function part(props: { [string]: any }): BasePart
+	local className = props.ClassName or "Part"
+	local p = Instance.new(className) :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		if key ~= "ClassName" and key ~= "Parent" then
+			(p :: any)[key] = value
+		end
+	end
+	p.Parent = props.Parent
+	return p
+end
+
+-- Scenery that never blocks or catches anything.
+local function ghost(props: { [string]: any }): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return part(props)
+end
+
+local function folder(name: string, parent: Instance): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local function model(name: string, parent: Instance): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent
+	return m
+end
+
+local function ball(position: Vector3, diameter: number, color: Color3, parent: Instance, solid: boolean?): BasePart
+	local props = {
+		Name = "Ball",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * diameter,
+		Position = position,
+		Color = color,
+		Parent = parent,
+	}
+	return if solid then part(props) else ghost(props)
+end
+
+-- A vertical cylinder part (Roblox cylinders run along X, so it's turned upright).
+local function column(base: Vector3, height: number, diameter: number, color: Color3, parent: Instance, solid: boolean?)
+	local props = {
+		Name = "Column",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Parent = parent,
+	}
+	return if solid == false then ghost(props) else part(props)
+end
+
+local function jitter(amount: number): number
+	return rng:NextNumber(-amount, amount)
+end
+
+-- Island geometry helpers ------------------------------------------------------------------------
+
+local function insideLobes(island, x: number, z: number, margin: number?): boolean
+	for _, lobe in island.lobes do
+		local dx, dz = x - lobe[1], z - lobe[2]
+		if dx * dx + dz * dz <= (lobe[3] - (margin or 0)) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Height of the meadow (top plus any hill) at x, z.
+local function groundY(island, x: number, z: number): number
+	local y = island.top
+	for _, hill in island.hills or {} do
+		local d = math.sqrt((x - hill[1]) ^ 2 + (z - hill[2]) ^ 2)
+		if d < hill[3] then
+			y = math.max(y, island.top + hill[4] * (1 - (d / hill[3]) ^ 2))
+		end
+	end
+	return y
+end
+
+local function bounds(island)
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, lobe in island.lobes do
+		minX = math.min(minX, lobe[1] - lobe[3])
+		maxX = math.max(maxX, lobe[1] + lobe[3])
+		minZ = math.min(minZ, lobe[2] - lobe[3])
+		maxZ = math.max(maxZ, lobe[2] + lobe[3])
+	end
+	return minX, maxX, minZ, maxZ
+end
+
+-- Terrain ------------------------------------------------------------------------------------------
+
+local function clearTerrain(island)
+	local minX, maxX, minZ, maxZ = bounds(island)
+	local hillTop = 0
+	for _, hill in island.hills or {} do
+		hillTop = math.max(hillTop, hill[4])
+	end
+	local bottom = island.top - island.depth - 8
+	local top = island.top + hillTop + 8
+	terrain:FillBlock(
+		CFrame.new((minX + maxX) / 2, (bottom + top) / 2, (minZ + maxZ) / 2),
+		Vector3.new(maxX - minX + 16, top - bottom, maxZ - minZ + 16),
+		Enum.Material.Air
+	)
+end
+
+local function buildTerrain(island)
+	local top = island.top
+	local depth = island.depth
+	for _, lobe in island.lobes do
+		local x, z, r = lobe[1], lobe[2], lobe[3]
+		-- Cliff body: a straight sandstone face below the grass, then nested cylinders, each deeper
+		-- and narrower, that terrain smoothing rounds into a rocky cone. Nothing goes below
+		-- top - depth.
+		terrain:FillCylinder(CFrame.new(x, top - 6, z), 8, r - 0.5, CLIFF)
+		local layers = 6
+		for k = 1, layers do
+			local f = k / layers
+			local reach = 6 + f * (depth - 6)
+			local radius = math.max(r * 0.95 * (1 - f) ^ 0.7, 2.5)
+			local cx, cz = x + jitter(r * 0.06), z + jitter(r * 0.06)
+			terrain:FillCylinder(
+				CFrame.new(cx, top - 2 - reach / 2, cz),
+				reach,
+				radius,
+				if f < 0.5 then CLIFF else SPIRE
+			)
+		end
+		-- Hanging spires around the underside.
+		for _ = 1, math.clamp(math.floor(r / 8), 2, 5) do
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local dist = rng:NextNumber(0.3, 0.65) * r
+			local sx, sz = x + math.cos(angle) * dist, z + math.sin(angle) * dist
+			local length = rng:NextNumber(0.6, 0.95) * depth
+			local radius = math.max(rng:NextNumber(0.14, 0.2) * r, 2.5)
+			for k = 1, 3 do
+				local f = k / 3
+				local reach = 6 + f * (length - 6)
+				terrain:FillCylinder(
+					CFrame.new(sx, top - 2 - reach / 2, sz),
+					reach,
+					math.max(radius * (1 - f * 0.6), 2),
+					SPIRE
+				)
+			end
+		end
+	end
+	-- The grass top last, so it caps every lobe cleanly.
+	for _, lobe in island.lobes do
+		terrain:FillCylinder(CFrame.new(lobe[1], top - 2, lobe[2]), 4, lobe[3], GRASS)
+	end
+	-- Hills: nested grass cylinders, each a stud taller and narrower (a dome that stays inside the
+	-- island's outline).
+	for _, hill in island.hills or {} do
+		local x, z, r, h = hill[1], hill[2], hill[3], hill[4]
+		for k = 1, h do
+			local radius = r * math.sqrt(1 - (k - 1) / h)
+			local height = k + 2
+			terrain:FillCylinder(CFrame.new(x, top - 2 + height / 2, z), height, radius, GRASS)
+		end
+	end
+	-- Ponds: water set into the meadow.
+	for _, pond in island.ponds or {} do
+		terrain:FillCylinder(CFrame.new(pond[1], top - 3.5, pond[2]), 7, pond[3], WATER)
+	end
+end
+
+-- Terrain's surface over a full 4-stud voxel comes out 2 studs above the voxel's top, and fills
+-- by cylinder are always whole voxels. So after the fills, every column whose top voxel is the
+-- layer just under the island's top (and has air above) is set half full, which puts the meadow
+-- exactly at the top, flush with the stone terraces and gates (measured in Studio, 2026-12-09).
+-- Hills, being taller, keep their shape. Needs `top` on the 4-stud grid.
+local function flattenTop(island)
+	assert(island.top % 4 == 0, "an island's top must be a multiple of 4")
+	local minX, maxX, minZ, maxZ = bounds(island)
+	local layer = island.top - 4
+	local region = Region3.new(Vector3.new(minX - 8, layer, minZ - 8), Vector3.new(maxX + 8, layer + 8, maxZ + 8))
+		:ExpandToGrid(4)
+	local materials, occupancies = terrain:ReadVoxels(region, 4)
+	local regionBottom = region.CFrame.Position.Y - region.Size.Y / 2
+	local yi = math.floor((layer - regionBottom) / 4 + 0.5) + 1
+	local size = materials.Size
+	if yi < 1 or yi + 1 > size.Y then
+		return
+	end
+	for x = 1, size.X do
+		for z = 1, size.Z do
+			local m = materials[x][yi][z]
+			if m ~= Enum.Material.Air and materials[x][yi + 1][z] == Enum.Material.Air then
+				occupancies[x][yi][z] = math.min(occupancies[x][yi][z], 0.5)
+			end
+		end
+	end
+	terrain:WriteVoxels(region, 4, materials, occupancies)
+end
+
+-- Paths: flat stone pavers along each polyline, with round joints.
+local function buildPaths(island, parent: Instance)
+	local paths = folder("Paths", parent)
+	local width = 5
+	for _, line in island.paths or {} do
+		for i = 1, #line - 1 do
+			local a, b = line[i], line[i + 1]
+			local pa = Vector3.new(a[1], groundY(island, a[1], a[2]) + 0.1, a[2])
+			local pb = Vector3.new(b[1], groundY(island, b[1], b[2]) + 0.1, b[2])
+			ghost({
+				Name = "Paver",
+				Size = Vector3.new(width, 0.6, (pb - pa).Magnitude),
+				CFrame = CFrame.lookAt((pa + pb) / 2, pb),
+				Color = COLORS.paver,
+				Material = Enum.Material.Cobblestone,
+				CanQuery = true, -- the floor raycasts (hunt clouds, checkpoints) may stand on it
+				Parent = paths,
+			})
+		end
+		for _, point in line do
+			ghost({
+				Name = "Joint",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.6, width, width),
+				CFrame = CFrame.new(point[1], groundY(island, point[1], point[2]) + 0.1, point[2])
+					* CFrame.Angles(0, 0, math.rad(90)),
+				Color = COLORS.paver,
+				Material = Enum.Material.Cobblestone,
+				CanQuery = true,
+				Parent = paths,
+			})
+		end
+	end
+	-- Stone steps up a hill: one slab per stud of rise, following the hill's slope.
+	for _, steps in island.steps or {} do
+		local a = Vector3.new(steps.from[1], 0, steps.from[2])
+		local b = Vector3.new(steps.to[1], 0, steps.to[2])
+		local count = math.max(math.ceil(steps.top - steps.bottom), 2)
+		local dir = (b - a).Unit
+		for i = 0, count do
+			local p = a + (b - a) * (i / count)
+			local y = groundY(island, p.X, p.Z)
+			part({
+				Name = "Step",
+				Size = Vector3.new(4.5, 1, 2.2),
+				CFrame = CFrame.lookAt(Vector3.new(p.X, y - 0.2, p.Z), Vector3.new(p.X, y - 0.2, p.Z) + dir),
+				Color = COLORS.paver,
+				Material = Enum.Material.Slate,
+				Parent = paths,
+			})
+		end
+	end
+end
+
+-- Trees -------------------------------------------------------------------------------------------
+
+local function roundTree(position: Vector3, size: number, parent: Instance)
+	local tree = model("Tree", parent)
+	local height = 10 * size
+	column(position - Vector3.new(0, 1, 0), height + 1, 1.8 * size, COLORS.trunk, tree).Material = Enum.Material.Wood
+	local crown = position + Vector3.new(0, height + 1.5 * size, 0)
+	ball(crown, 9 * size, COLORS.leaves[1], tree)
+	for i = 1, 5 do
+		local angle = i * math.pi * 2 / 5 + jitter(0.4)
+		local offset =
+			Vector3.new(math.cos(angle) * 3.6 * size, jitter(1.2) * size - 0.8 * size, math.sin(angle) * 3.6 * size)
+		ball(crown + offset, rng:NextNumber(5.2, 6.8) * size, COLORS.leaves[rng:NextInteger(1, 3)], tree)
+	end
+	ball(crown + Vector3.new(jitter(1), 3.2 * size, jitter(1)), 5.5 * size, COLORS.leaves[3], tree)
+	return tree
+end
+
+-- The Daisy island's big tree (the reference art's centerpiece): a thick leaning trunk, two
+-- branches and a wide crown.
+local function heroTree(position: Vector3, size: number, parent: Instance)
+	local tree = model("HeroTree", parent)
+	local height = 14 * size
+	local trunk = column(position - Vector3.new(0, 1, 0), height + 1, 3 * size, COLORS.trunk, tree)
+	trunk.Material = Enum.Material.Wood
+	-- root flare
+	column(position - Vector3.new(0, 1, 0), 2.5, 5 * size, COLORS.trunk, tree).Material = Enum.Material.Wood
+	local crownBase = position + Vector3.new(0, height, 0)
+	for _, branch in { { 1, 0.45 }, { -1, 0.6 } } do
+		local tip = crownBase + Vector3.new(branch[1] * 6 * size, 3 * size, branch[2] * 3 * size)
+		local from = crownBase - Vector3.new(0, 2 * size, 0)
+		part({
+			Name = "Branch",
+			Size = Vector3.new(1.6 * size, 1.6 * size, (tip - from).Magnitude),
+			CFrame = CFrame.lookAt((from + tip) / 2, tip),
+			Color = COLORS.trunk,
+			Material = Enum.Material.Wood,
+			Parent = tree,
+		})
+	end
+	local crown = crownBase + Vector3.new(0, 5 * size, 0)
+	ball(crown, 14 * size, COLORS.leaves[1], tree)
+	for i = 1, 8 do
+		local angle = i * math.pi * 2 / 8 + jitter(0.3)
+		local offset = Vector3.new(math.cos(angle) * 7 * size, jitter(2) * size - size, math.sin(angle) * 7 * size)
+		ball(crown + offset, rng:NextNumber(7.5, 10) * size, COLORS.leaves[rng:NextInteger(1, 3)], tree)
+	end
+	ball(crown + Vector3.new(0, 5 * size, 0), 9 * size, COLORS.leaves[3], tree)
+	return tree
+end
+
+local function pineTree(position: Vector3, size: number, parent: Instance)
+	local tree = model("Pine", parent)
+	column(position - Vector3.new(0, 1, 0), 5 * size, 1.4 * size, COLORS.trunk, tree).Material = Enum.Material.Wood
+	local y = 4 * size
+	for i, d in { 8, 6.4, 4.8, 3.2 } do
+		ball(position + Vector3.new(0, y, 0), d * size, COLORS.pine[(i % 2) + 1], tree)
+		y += d * size * 0.55
+	end
+	return tree
+end
+
+-- Buildings ---------------------------------------------------------------------------------------
+
+-- A house body: walls, a gable roof (a square prism turned 45° and half sunk into the walls), a
+-- door and windows on the front (-Z in `cf`), and a chimney.
+local function house(
+	cf: CFrame,
+	w: number,
+	h: number,
+	d: number,
+	wallColor: Color3,
+	roofColor: Color3,
+	parent: Instance
+)
+	local m = model("House", parent)
+	part({
+		Name = "Foundation",
+		Size = Vector3.new(w + 0.8, 1.2, d + 0.8),
+		CFrame = cf * CFrame.new(0, 0, 0),
+		Color = COLORS.stone,
+		Material = Enum.Material.Cobblestone,
+		Parent = m,
+	})
+	part({
+		Name = "Walls",
+		Size = Vector3.new(w, h, d),
+		CFrame = cf * CFrame.new(0, h / 2, 0),
+		Color = wallColor,
+		Parent = m,
+	})
+	-- Timber corners.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			part({
+				Name = "Timber",
+				Size = Vector3.new(0.6, h, 0.6),
+				CFrame = cf * CFrame.new(sx * w / 2, h / 2, sz * d / 2),
+				Color = COLORS.timber,
+				Material = Enum.Material.Wood,
+				Parent = m,
+			})
+		end
+	end
+	local side = d / math.sqrt(2) + 0.8
+	part({
+		Name = "Roof",
+		Size = Vector3.new(w + 1.6, side, side),
+		CFrame = cf * CFrame.new(0, h, 0) * CFrame.Angles(math.rad(45), 0, 0),
+		Color = roofColor,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = m,
+	})
+	part({
+		Name = "Door",
+		Size = Vector3.new(math.min(2.4, w * 0.25), math.min(4.2, h * 0.55), 0.3),
+		CFrame = cf * CFrame.new(0, math.min(4.2, h * 0.55) / 2, -d / 2 - 0.1),
+		Color = COLORS.door,
+		Material = Enum.Material.Wood,
+		Parent = m,
+	})
+	for _, sx in { -1, 1 } do
+		part({
+			Name = "Window",
+			Size = Vector3.new(1.8, 1.8, 0.3),
+			CFrame = cf * CFrame.new(sx * w * 0.3, h * 0.6, -d / 2 - 0.1),
+			Color = COLORS.window,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+			Parent = m,
+		})
+		part({
+			Name = "Window",
+			Size = Vector3.new(0.3, 1.8, 1.8),
+			CFrame = cf * CFrame.new(sx * (w / 2 + 0.1), h * 0.6, 0),
+			Color = COLORS.window,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+			Parent = m,
+		})
+	end
+	part({
+		Name = "Chimney",
+		Size = Vector3.new(1.4, 4, 1.4),
+		CFrame = cf * CFrame.new(w * 0.3, h + d * 0.35, d * 0.15),
+		Color = COLORS.stone,
+		Material = Enum.Material.Brick,
+		Parent = m,
+	})
+	return m
+end
+
+local function cottage(cf: CFrame, s: number, parent: Instance)
+	local m = house(cf, 12 * s, 8 * s, 10 * s, COLORS.wall, COLORS.roof, parent)
+	m.Name = "Cottage"
+	return m
+end
+
+local function barn(cf: CFrame, s: number, parent: Instance)
+	local m = house(cf, 14 * s, 10 * s, 18 * s, COLORS.barnWall, COLORS.barnRoof, parent)
+	m.Name = "Barn"
+	return m
+end
+
+local function well(cf: CFrame, parent: Instance)
+	local m = model("Well", parent)
+	column(cf.Position - Vector3.new(0, 0.5, 0), 3, 4.5, COLORS.stone, m).Material = Enum.Material.Cobblestone
+	ghost({
+		Name = "Water",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.2, 3.4, 3.4),
+		CFrame = CFrame.new(cf.Position + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = COLORS.water,
+		Parent = m,
+	})
+	for _, sx in { -1, 1 } do
+		part({
+			Name = "Post",
+			Size = Vector3.new(0.4, 5, 0.4),
+			CFrame = cf * CFrame.new(sx * 2, 2.5, 0),
+			Color = COLORS.timber,
+			Material = Enum.Material.Wood,
+			Parent = m,
+		})
+	end
+	part({
+		Name = "Roof",
+		Size = Vector3.new(5.6, 2.6, 2.6),
+		CFrame = cf * CFrame.new(0, 5.2, 0) * CFrame.Angles(math.rad(45), 0, 0),
+		Color = COLORS.roof,
+		Parent = m,
+	})
+	return m
+end
+
+-- The windmill: a tapered tower, a cap, and four sails on a hub at the front (-Z in `cf`). The
+-- sails are a Model tagged Spin, which every player's device turns (src/client/Visuals/Spinners).
+local function windmill(cf: CFrame, parent: Instance)
+	local m = model("Windmill", parent)
+	column(cf.Position - Vector3.new(0, 1, 0), 13, 9, COLORS.wall, m)
+	column(cf.Position + Vector3.new(0, 12, 0), 7, 7.4, COLORS.wall, m)
+	ball(cf.Position + Vector3.new(0, 19, 0), 8, COLORS.roof, m, true)
+	part({
+		Name = "Door",
+		Size = Vector3.new(2.6, 4.4, 0.4),
+		CFrame = cf * CFrame.new(0, 2.2, -4.4),
+		Color = COLORS.door,
+		Material = Enum.Material.Wood,
+		Parent = m,
+	})
+	local hubCf = cf * CFrame.new(0, 17, -4.6)
+	local sails = model("Sails", m)
+	local hub = ghost({
+		Name = "Hub",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.6, 2.2, 2.2),
+		CFrame = hubCf * CFrame.Angles(0, math.rad(90), 0),
+		Color = COLORS.timber,
+		Parent = sails,
+	})
+	for i = 0, 3 do
+		local arm = hubCf * CFrame.Angles(0, 0, math.rad(i * 90 + 20))
+		ghost({
+			Name = "Arm",
+			Size = Vector3.new(0.6, 15, 0.4),
+			CFrame = arm * CFrame.new(0, 8, -0.4),
+			Color = COLORS.timber,
+			Material = Enum.Material.Wood,
+			Parent = sails,
+		})
+		ghost({
+			Name = "Sail",
+			Size = Vector3.new(3.4, 11, 0.2),
+			CFrame = arm * CFrame.new(1.9, 9, -0.5),
+			Color = COLORS.sail,
+			Material = Enum.Material.Fabric,
+			Parent = sails,
+		})
+	end
+	sails.PrimaryPart = hub
+	sails.WorldPivot = hubCf
+	sails:SetAttribute("SpinSpeed", 25)
+	CollectionService:AddTag(sails, "Spin")
+	return m
+end
+
+-- The Hilltop pavilion (the second reference's gazebo): a stone floor, eight posts, a three-tier
+-- round roof and a gold finial.
+local function gazebo(cf: CFrame, parent: Instance)
+	local m = model("Pavilion", parent)
+	column(cf.Position - Vector3.new(0, 0.8, 0), 1.4, 16, COLORS.stone, m).Material = Enum.Material.Slate
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		part({
+			Name = "Post",
+			Size = Vector3.new(0.8, 8, 0.8),
+			Position = cf.Position + Vector3.new(math.cos(angle) * 6.6, 4.4, math.sin(angle) * 6.6),
+			Color = COLORS.wall,
+			Parent = m,
+		})
+	end
+	local y = 8.6
+	for _, tier in { { 17, 1 }, { 12.5, 1.4 }, { 8, 1.6 } } do
+		column(cf.Position + Vector3.new(0, y, 0), tier[2], tier[1], COLORS.gazeboRoof, m)
+		y += tier[2]
+	end
+	ball(cf.Position + Vector3.new(0, y + 0.8, 0), 2, COLORS.gold, m, true)
+	return m
+end
+
+local function haystack(position: Vector3, parent: Instance)
+	local m = model("Haystack", parent)
+	column(position - Vector3.new(0, 0.5, 0), 3, 4.4, COLORS.hay, m).Material = Enum.Material.Fabric
+	ball(position + Vector3.new(0, 2.6, 0), 4.4, COLORS.hay, m, true).Material = Enum.Material.Fabric
+	return m
+end
+
+local function crops(island, spec, parent: Instance)
+	local m = model("Field", parent)
+	local cf = CFrame.new(spec.x, island.top, spec.z) * CFrame.Angles(0, math.rad(spec.rot or 0), 0)
+	part({
+		Name = "Soil",
+		Size = Vector3.new(spec.w, 0.6, spec.d),
+		CFrame = cf * CFrame.new(0, 0.1, 0),
+		Color = COLORS.soil,
+		Material = Enum.Material.Ground,
+		Parent = m,
+	})
+	for i = 1, spec.rows do
+		local z = -spec.d / 2 + (i - 0.5) * spec.d / spec.rows
+		ghost({
+			Name = "Row",
+			Size = Vector3.new(spec.w - 1, 1.6, 1.4),
+			CFrame = cf * CFrame.new(0, 1, z),
+			Color = COLORS.wheat,
+			Material = Enum.Material.Grass,
+			Parent = m,
+		})
+	end
+	return m
+end
+
+-- Cloud shrubs: white puff clusters the disguised critters blend into. Solid, so the hunt's
+-- clouds never spawn inside one.
+local function cloudShrub(position: Vector3, size: number, parent: Instance)
+	local m = model("CloudShrub", parent)
+	local count = rng:NextInteger(3, 5)
+	for i = 1, count do
+		local angle = i * math.pi * 2 / count + jitter(0.5)
+		local d = rng:NextNumber(2.4, 3.8) * size
+		local offset = if i == 1
+			then Vector3.zero
+			else Vector3.new(math.cos(angle) * 1.5 * size, 0, math.sin(angle) * 1.5 * size)
+		ball(
+			position + offset + Vector3.new(0, d * 0.32, 0),
+			d,
+			if i % 2 == 0 then COLORS.cloudShade else COLORS.cloud,
+			m,
+			true
+		)
+	end
+	return m
+end
+
+local function daisies(island, patch, parent: Instance)
+	local m = model("Daisies", parent)
+	for _ = 1, patch[4] do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local dist = math.sqrt(rng:NextNumber()) * patch[3]
+		local x, z = patch[1] + math.cos(angle) * dist, patch[2] + math.sin(angle) * dist
+		local y = groundY(island, x, z)
+		local petal = if rng:NextNumber() < 0.2 then COLORS.petalPink else COLORS.petal
+		ball(Vector3.new(x, y + 0.45, z), 0.9, petal, m)
+		ball(Vector3.new(x, y + 0.75, z), 0.4, COLORS.heart, m)
+	end
+	return m
+end
+
+-- Water: a stream from the pond to the rim and a waterfall from there down to the cloud sea.
+local function waterfalls(island, parent: Instance)
+	local f = folder("Waterfalls", parent)
+	for _, pond in island.ponds or {} do
+		if not pond.fall then
+			continue
+		end
+		local from = Vector3.new(pond[1], 0, pond[2])
+		local dir = (Vector3.new(pond.fall[1], 0, pond.fall[2]) - from).Unit
+		-- March out to the rim.
+		local rim = from
+		for step = 0, 200 do
+			local p = from + dir * step * 0.5
+			if not insideLobes(island, p.X, p.Z) then
+				rim = p
+				break
+			end
+		end
+		local streamStart = from + dir * (pond[3] - 1)
+		local length = (rim - streamStart).Magnitude
+		if length > 0.5 then
+			terrain:FillBlock(
+				CFrame.lookAt(streamStart, rim) * CFrame.new(0, island.top - 2, -length / 2),
+				Vector3.new(4, 2, length),
+				WATER
+			)
+		end
+		local top = island.top - 0.4
+		local bottom = 1
+		local height = top - bottom
+		local face = CFrame.lookAt(rim, rim + dir) * CFrame.new(0, 0, -1.2)
+		local sheetCf = CFrame.new(face.Position.X, (top + bottom) / 2, face.Position.Z) * face.Rotation
+		ghost({
+			Name = "Waterfall",
+			Size = Vector3.new(8, height, 0.6),
+			CFrame = sheetCf,
+			Color = COLORS.water,
+			Transparency = 0.25,
+			Parent = f,
+		})
+		for i = -1, 1 do
+			ghost({
+				Name = "Streak",
+				Size = Vector3.new(0.5, height, 0.7),
+				CFrame = sheetCf * CFrame.new(i * 2.4 + jitter(0.3), 0, 0),
+				Color = COLORS.foam,
+				Transparency = 0.45,
+				Parent = f,
+			})
+		end
+		for i = -1, 1 do
+			ball(face.Position + face.RightVector * i * 2.6 + Vector3.new(0, top, 0), 3.2, COLORS.foam, f)
+		end
+		-- Spray where it meets the clouds.
+		local spray = ghost({
+			Name = "Spray",
+			Size = Vector3.new(6, 1, 3),
+			Position = Vector3.new(face.Position.X, bottom + 1, face.Position.Z),
+			Transparency = 1,
+			Parent = f,
+		})
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(COLORS.foam)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 8) })
+		emitter.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Lifetime = NumberRange.new(1.5, 2.5)
+		emitter.Rate = 12
+		emitter.Speed = NumberRange.new(2, 4)
+		emitter.SpreadAngle = Vector2.new(60, 60)
+		emitter.Parent = spray
+	end
+	return f
+end
+
+-- Boulders along the rim, half sunk.
+local function boulders(island, parent: Instance)
+	local f = folder("Boulders", parent)
+	for _, lobe in island.lobes do
+		for _ = 1, math.floor(lobe[3] / 10) do
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local x = lobe[1] + math.cos(angle) * (lobe[3] - 2.5)
+			local z = lobe[2] + math.sin(angle) * (lobe[3] - 2.5)
+			-- only on the outer rim, not inside another lobe
+			if not insideLobes(island, x + math.cos(angle) * 4, z + math.sin(angle) * 4) then
+				ball(Vector3.new(x, island.top - 0.3, z), rng:NextNumber(2, 4), COLORS.boulder, f, true).Material =
+					Enum.Material.Rock
+			end
+		end
+	end
+	return f
+end
+
+-- One island -----------------------------------------------------------------------------------------
+
+local function buildIsland(name: string, island, parent: Instance)
+	clearTerrain(island)
+	buildTerrain(island)
+	local root = folder(name, parent)
+	root:SetAttribute("Zone", island.zone)
+	root:SetAttribute("Title", island.title)
+	buildPaths(island, root)
+
+	local trees = folder("Trees", root)
+	for _, t in island.trees or {} do
+		local y = t.y or groundY(island, t[1], t[2])
+		local position = Vector3.new(t[1], y, t[2])
+		if t.kind == "hero" then
+			heroTree(position, t[3], trees)
+		elseif t.kind == "pine" then
+			pineTree(position, t[3], trees)
+		else
+			roundTree(position, t[3], trees)
+		end
+	end
+
+	local buildings = folder("Buildings", root)
+	for _, b in island.buildings or {} do
+		local y = b.y or groundY(island, b.x, b.z)
+		local cf = CFrame.new(b.x, y, b.z) * CFrame.Angles(0, math.rad(b.rot or 0), 0)
+		if b.kind == "cottage" then
+			cottage(cf, b.scale or 1, buildings)
+		elseif b.kind == "barn" then
+			barn(cf, b.scale or 1, buildings)
+		elseif b.kind == "windmill" then
+			windmill(cf, buildings)
+		elseif b.kind == "gazebo" then
+			gazebo(cf, buildings)
+		elseif b.kind == "well" then
+			well(cf, buildings)
+		end
+	end
+	for _, spec in island.crops or {} do
+		crops(island, spec, buildings)
+	end
+	for _, h in island.haystacks or {} do
+		haystack(Vector3.new(h[1], groundY(island, h[1], h[2]), h[2]), buildings)
+	end
+
+	local shrubs = folder("CloudShrubs", root)
+	for _, s in island.shrubs or {} do
+		cloudShrub(Vector3.new(s[1], groundY(island, s[1], s[2]) - 0.3, s[2]), s[3] or 1, shrubs)
+	end
+	local flowers = folder("Flowers", root)
+	for _, patch in island.flowers or {} do
+		daisies(island, patch, flowers)
+	end
+	waterfalls(island, root)
+	flattenTop(island)
+	boulders(island, root)
+
+	-- Feature slots: empty anchors for later features (mini-obbies, secrets, NPCs).
+	local slots = folder("FeatureSlots", root)
+	for _, slot in island.featureSlots or {} do
+		local anchor = ghost({
+			Name = slot.name,
+			Size = Vector3.new(2, 2, 2),
+			Position = Vector3.new(slot.x, slot.y or groundY(island, slot.x, slot.z), slot.z),
+			Transparency = 1,
+			Parent = slots,
+		})
+		anchor:SetAttribute("Note", slot.note)
+		CollectionService:AddTag(anchor, "FeatureSlot")
+	end
+	return root
+end
+
+-- The course's stones: rock undersides so they read as little floating islands. Scenery only.
+local function dressStones(layout, parent: Instance)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local layer = graybox and graybox:FindFirstChild(layout.folder)
+	if not layer then
+		return
+	end
+	local undersides = folder("StoneUndersides", parent)
+	for _, f in { "Climb", "Spur", "Summit", "FastDrop", "Gates" } do
+		local group = layer:FindFirstChild(f)
+		if not group then
+			continue
+		end
+		for _, pad in group:GetChildren() do
+			if not pad:IsA("BasePart") then
+				continue
+			end
+			-- Island terraces and gates sit in the island's terrain: stone, no underside.
+			if f == "Gates" or pad.Name:find("Ledge") then
+				pad.Material = Enum.Material.Cobblestone
+				continue
+			end
+			pad.Material = if pad.Name:find("Rest") then Enum.Material.Slate else Enum.Material.Grass
+			local top = pad.Position.Y + pad.Size.Y / 2
+			local d = math.min(pad.Size.X, pad.Size.Z)
+			ball(Vector3.new(pad.Position.X, top - 3 - d * 0.22, pad.Position.Z), d * 0.98, COLORS.boulder, undersides).Material =
+				Enum.Material.Rock
+			ball(
+				Vector3.new(pad.Position.X + jitter(0.4), top - 3 - d * 0.75, pad.Position.Z + jitter(0.4)),
+				d * 0.55,
+				COLORS.boulder,
+				undersides
+			).Material =
+				Enum.Material.Rock
+		end
+	end
+	-- The safe path and the ways down read as wooden sky bridges.
+	for _, name in { "SafePath", "SpurWayDown", "SummitWayDown" } do
+		local path = layer:FindFirstChild(name)
+		for _, p in if path then path:GetDescendants() else {} do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				p.Material = Enum.Material.WoodPlanks
+				p.Color = if p.Name == "Lip" then COLORS.timber else Color3.fromRGB(206, 172, 128)
+			end
+		end
+	end
+end
+
+-- The cloud sea: soft white puffs over the catch clouds, low inside the plot ring (tops ~5 studs)
+-- and big out past it.
+local function cloudSea(layout, parent: Instance)
+	local sea = folder("CloudSea", parent)
+	for _, cloud in layout.catchClouds do
+		local big = cloud.name == "CatchCloud_Sea"
+		local spacing = if big then 13 else 9
+		local minX, maxX = cloud.min.X, cloud.max.X
+		local minZ, maxZ = cloud.min.Z, cloud.max.Z
+		-- A soft white floor under the puffs, so no bare ground shows between them.
+		ghost({
+			Name = "CloudFloor",
+			Size = Vector3.new(maxX - minX, 0.4, maxZ - minZ),
+			Position = Vector3.new((minX + maxX) / 2, 0.25, (minZ + maxZ) / 2),
+			Color = COLORS.cloudShade,
+			CastShadow = false,
+			Parent = sea,
+		})
+		local x = minX + spacing / 2
+		while x < maxX do
+			local z = minZ + spacing / 2
+			while z < maxZ do
+				local d = if big then rng:NextNumber(18, 32) else rng:NextNumber(8, 13)
+				local y = if big then rng:NextNumber(-7, -2) else -d / 2 + rng:NextNumber(3.5, 5)
+				ball(
+					Vector3.new(x + jitter(spacing * 0.35), y, z + jitter(spacing * 0.35)),
+					d,
+					if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
+					sea
+				).CastShadow =
+					false
+				z += spacing
+			end
+			x += spacing
+		end
+	end
+	return sea
+end
+
+function IslandBuilder.destroy()
+	local existing = Workspace:FindFirstChild("SkyIslands")
+	if existing then
+		existing:Destroy()
+	end
+end
+
+-- Builds (or rebuilds) Workspace.SkyIslands: every island of layer 1, the stones' dressing and the
+-- cloud sea. Needs Workspace.Graybox built first (for the stones).
+function IslandBuilder.build()
+	IslandBuilder.destroy()
+	rng = Random.new(20261209)
+	for material, color in MATERIAL_COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+	terrain.Decoration = true
+	local root = Instance.new("Folder")
+	root.Name = "SkyIslands"
+	local layer1 = folder("Layer1_MeadowHills", root)
+	for _, name in Islands.Order.Layer1 do
+		buildIsland(name, Islands.Layer1[name], layer1)
+	end
+	dressStones(Layouts.Layer1, layer1)
+	cloudSea(Layouts.Layer1, layer1)
+	root.Parent = Workspace
+	return root
+end
+
+-- The whole layer: the course and gameplay pieces (GrayboxBuilder), then the islands.
+function IslandBuilder.buildAll()
+	local GrayboxBuilder = require(script.Parent.GrayboxBuilder)
+	GrayboxBuilder.build()
+	return IslandBuilder.build()
+end
+
+return IslandBuilder

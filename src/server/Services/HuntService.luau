@@ -3,7 +3,8 @@
 	CarryService owns the carry itself; this module owns what sits at a spawn and what a catch is.
 
 	- Dress: while a CritterSpawn marker is available, its critter waits near it disguised as a
-	  cloud: a lump on the ground or a floating wisp. Config.Hunt.DecoysPerSpawn decoy clouds are
+	  cloud: a lump on the ground or a floating wisp. An island spawn (attribute HideGroup) first
+	  hops to a random free hiding spot on its island whenever it rolls a new critter. Config.Hunt.DecoysPerSpawn decoy clouds are
 	  scattered around it. The marker itself is invisible and moves onto the critter's cloud, so its
 	  "Poke" prompt is the critter's. Every decoy has the same prompt.
 	- Hints: the critter's cloud is sized by its bucket (small / medium / large, Config.Hunt.Buckets)
@@ -23,6 +24,7 @@
 	so clients can show it. Without it, the carry falls back to CarryService's placeholder ball.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -369,10 +371,54 @@ function HuntService.cloudName(spawn: BasePart, role: string): string
 	return string.format("L%d_%s_%s", spawn:GetAttribute("Layer") or 1, spawn.Name, role)
 end
 
+-- Island spawns (attribute HideGroup) hop to a random free hiding spot (tag HideSpot, same
+-- HideGroup) each time they roll a new critter, so the critters aren't always in the same places.
+-- A spot is free when no other spawn's home is on it. A dropped critter keeps its roll, and so its
+-- spot.
+local function moveToHideSpot(spawn: BasePart)
+	local group = spawn:GetAttribute("HideGroup")
+	if not group then
+		return
+	end
+	local taken = {}
+	for _, other in CollectionService:GetTagged("CritterSpawn") do
+		local home = other:GetAttribute("HomePosition")
+		if other ~= spawn and other:GetAttribute("HideGroup") == group and typeof(home) == "Vector3" then
+			table.insert(taken, home)
+		end
+	end
+	local free = {}
+	for _, spot in CollectionService:GetTagged("HideSpot") do
+		if spot:IsA("BasePart") and spot:GetAttribute("HideGroup") == group then
+			local used = false
+			for _, home in taken do
+				if (home - spot.Position).Magnitude < 1 then
+					used = true
+					break
+				end
+			end
+			if not used then
+				table.insert(free, spot)
+			end
+		end
+	end
+	if #free == 0 then
+		return
+	end
+	local spot = free[rng:NextInteger(1, #free)]
+	spawn.CFrame = CFrame.new(spot.Position)
+	spawn:SetAttribute("HomePosition", spot.Position)
+	spawn:SetAttribute("HomeGroundY", nil)
+	spawn:SetAttribute("HideSpot", spot.Name)
+end
+
 -- Puts the spawn's critter (rolling it if it's new) and its decoys out.
 function HuntService.dress(spawn: BasePart)
 	HuntService.clear(spawn, false)
 	refreshGroundFilter()
+	if rolls[spawn] == nil then
+		moveToHideSpot(spawn)
+	end
 	local roll = rollFor(spawn)
 	local home, groundY = homeOf(spawn)
 	local d: Dressing = { cloud = nil, decoys = {} }

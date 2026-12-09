@@ -14,7 +14,9 @@
 	(docs/jump-measurements.md).
 
 	Coordinates: studs. The Baseplate's top is y = 0, and the template SpawnLocation at the origin is in
-	the middle of the plaza. Layer 1 is on the ground north of the plaza. Layer 2 floats at
+	the middle of the plaza. Layer 1 is three sky islands north of the plaza, joined by floating
+	stepping stones (the islands' terrain and props are IslandBuilder's; this builds the course and
+	the gameplay pieces, docs/sky-islands-layer1.md). Layer 2 floats at
 	Config.World.Layers[2].baseY above it, reached with the Sky Spring.
 
 	Tags (helper volumes are invisible, with CanCollide/CanTouch/CanQuery off):
@@ -25,6 +27,10 @@
 	                 SkillLedge on layer 2's skill ledge)
 	  Checkpoint   - spawn ledges and rest pads (attributes Layer, Zone): a fall returns you to the
 	                 last one you stood on (CheckpointService)
+	  HideSpot     - invisible markers where an island's critters can hide (attributes Layer, Zone,
+	                 HideGroup); spawn markers with the same HideGroup hop between them (HuntService)
+	  CheckpointVolume - over each island lobe; its Anchor (ObjectValue) is the zone's ledge, which
+	                 becomes your checkpoint while you stand anywhere on the island
 	  StrayNook    - invisible markers on stray nooks (attributes Layer, Zone, ZoneTitle, Species):
 	                 where StrayService puts stray critters
 	  SkySpring    - launch pads on the plaza (attribute TargetLayer)
@@ -39,6 +45,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
@@ -91,6 +98,7 @@ local COLORS = {
 	summitArch = Color3.fromRGB(170, 100, 235),
 	wayDownArch = Color3.fromRGB(70, 190, 90),
 	board = Color3.fromRGB(60, 70, 90),
+	terrace = Color3.fromRGB(214, 204, 186),
 }
 
 -- Back-compat names used by older tools.
@@ -484,6 +492,15 @@ local function buildRoutes(layout, layer)
 		buildPad(pad, layout, climb)
 	end
 	local ledge = layout.climb[#layout.climb]
+	-- Island gates (layer 1): stone pads flush with an island's rim where a stage or route leaves.
+	local gates = {}
+	if layout.gates then
+		local gateFolder = folder("Gates", layer)
+		for _, gate in layout.gates do
+			gates[gate.name] = gate
+			buildPad(gate, layout, gateFolder, COLORS[gate.color])
+		end
+	end
 	local spawns = folder("CritterSpawns", layer)
 	for spawnIndex, offset in layout.spawnOffsets do
 		spawnMarker(
@@ -508,7 +525,7 @@ local function buildRoutes(layout, layer)
 	end
 	padZone("RouteZone_CritterLedge", ledge, routeZones, index)
 	pathZones("RouteZone_SafePath", layout.safePath, routeZones, index)
-	local fastChain = { ledge }
+	local fastChain = { gates[layout.fastStart] or ledge }
 	for _, pad in layout.fastDrop do
 		table.insert(fastChain, pad)
 	end
@@ -650,6 +667,78 @@ local function buildWayDown(spec, layout, parent, routeZones)
 	return path
 end
 
+-- An island's gameplay pieces (Islands.Layer<n>[zone.island]; the terrain and props are
+-- IslandBuilder's): its hiding spots (tag HideSpot) and spawn markers, which HuntService moves
+-- between the spots, and over each lobe of its outline a route zone and a checkpoint volume. A
+-- checkpoint volume (tag CheckpointVolume) has an Anchor pointing at the zone's ledge, so standing
+-- anywhere on the island sets the ledge as your checkpoint (CheckpointService).
+local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
+	local index = layout.index
+	local island = Islands["Layer" .. index][zone.island]
+	assert(island, "no island " .. tostring(zone.island))
+	local group = string.format("L%d_%s", index, zone.name)
+	local floorY = island.top
+	local spots = layer:FindFirstChild("HideSpots") or folder("HideSpots", layer)
+	for i, spot in island.hideSpots do
+		local marker = makePart({
+			Name = string.format("HideSpot_%s%d", zone.name, i),
+			Size = Vector3.new(2, 2, 2),
+			Position = Vector3.new(spot[1], floorY + 1.5, spot[2]),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+			CastShadow = false,
+			Parent = spots,
+		})
+		marker:SetAttribute("Layer", index)
+		marker:SetAttribute("Zone", zone.name)
+		marker:SetAttribute("HideGroup", group)
+		marker:SetAttribute("Note", spot.note)
+		CollectionService:AddTag(marker, "HideSpot")
+	end
+	for i = 1, island.spawns do
+		local spot = island.hideSpots[i]
+		local marker = spawnMarker(
+			string.format("CritterSpawn_%s%d", zone.name, i),
+			Vector3.new(spot[1], floorY + 1.5, spot[2]),
+			layout,
+			layer.CritterSpawns,
+			zone.name
+		)
+		marker:SetAttribute("HideGroup", group)
+	end
+	local hillTop = 0
+	for _, hill in island.hills or {} do
+		hillTop = math.max(hillTop, hill[4])
+	end
+	local volumes = layer:FindFirstChild("CheckpointVolumes") or folder("CheckpointVolumes", layer)
+	for i, lobe in island.lobes do
+		local x, z, r = lobe[1], lobe[2], lobe[3]
+		boxVolume(
+			string.format("RouteZone_%sIsland%d", zone.island, i),
+			Vector3.new(x - r, floorY - ROUTE_FLOOR_MARGIN, z - r),
+			Vector3.new(x + r, floorY + hillTop + ROUTE_HEADROOM, z + r),
+			"RouteZone",
+			routeZones,
+			index
+		)
+		local volume = boxVolume(
+			string.format("CheckpointVolume_%s%d", zone.island, i),
+			Vector3.new(x - r, floorY - ROUTE_FLOOR_MARGIN, z - r),
+			Vector3.new(x + r, floorY + hillTop + 6, z + r),
+			"CheckpointVolume",
+			volumes,
+			index
+		)
+		volume:SetAttribute("Zone", zone.name)
+		local anchor = Instance.new("ObjectValue")
+		anchor.Name = "Anchor"
+		anchor.Value = ledgePart
+		anchor.Parent = volume
+	end
+end
+
 -- Layer 1's zones (Layouts.Layer1.zones): the Spur and Summit stages, their spawn ledges, rest
 -- pads and stray nooks, the stage arches, the ways down, the zone board, and their route zones.
 -- The Loop's own pads are the climb (buildRoutes); this adds its arch, nook and checkpoint.
@@ -660,6 +749,9 @@ local function buildZones(layout, layer, routeZones)
 	local byName = {}
 	for _, pad in layout.climb do
 		byName[pad.name] = pad
+	end
+	for _, gate in layout.gates or {} do
+		byName[gate.name] = gate
 	end
 	for _, zone in layout.zones do
 		local zoneFolder = if zone.name == "Loop" then layer.Climb else folder(zone.name, layer)
@@ -680,6 +772,10 @@ local function buildZones(layout, layer, routeZones)
 		ledgePart:SetAttribute("Zone", zone.name)
 		if zone.name ~= "Loop" then
 			padZone("RouteZone_" .. zone.ledge.name, zone.ledge, routeZones, index)
+		end
+		if zone.island then
+			buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
+		elseif zone.name ~= "Loop" then
 			for i, offset in zone.spawnOffsets do
 				spawnMarker(
 					string.format("CritterSpawn_%s%d", zone.name, i),
@@ -716,7 +812,7 @@ local function buildZones(layout, layer, routeZones)
 				zone.wayDownArch,
 				COLORS.wayDownArch,
 				"⬇ WAY DOWN",
-				"to the Daisy Loop ledge: safe path or fast drop",
+				zone.wayDownText or "to the Daisy Loop ledge: safe path or fast drop",
 				arches,
 				45
 			)
@@ -792,6 +888,10 @@ local function buildLayer1(root)
 	local catchClouds = folder("CatchClouds", layer)
 	for _, cloud in layout.catchClouds do
 		boxVolume(cloud.name, cloud.min, cloud.max, "CatchCloud", catchClouds, layout.index)
+		-- With islands, IslandBuilder dresses the catch clouds as a cloud sea instead.
+		if layout.gates then
+			continue
+		end
 		makePart({
 			Name = cloud.name .. "Floor",
 			Size = Vector3.new(cloud.max.X - cloud.min.X, 0.3, cloud.max.Z - cloud.min.Z),
@@ -1062,7 +1162,11 @@ GrayboxBuilder.StandardBand = { minGap = 5, maxGap = 7, minLanding = 4 }
 function GrayboxBuilder.auditFastDrop(layerIndex)
 	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
 	local layer = layerFolder(layout)
-	local parts = { layer.Climb:FindFirstChild(layout.climb[#layout.climb].name) }
+	local parts = {
+		if layout.fastStart
+			then layer.Gates:FindFirstChild(layout.fastStart)
+			else layer.Climb:FindFirstChild(layout.climb[#layout.climb].name),
+	}
 	for _, pad in layout.fastDrop do
 		table.insert(parts, layer.FastDrop:FindFirstChild(pad.name))
 	end

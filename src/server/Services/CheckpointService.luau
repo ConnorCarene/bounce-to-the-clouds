@@ -2,7 +2,9 @@
 	CheckpointService: course checkpoints (design-plan.md §4 Zones).
 
 	- Standing on a part tagged Checkpoint (a spawn ledge or rest pad; GrayboxBuilder tags them)
-	  makes it your checkpoint. The player attribute Checkpoint names it.
+	  makes it your checkpoint. The player attribute Checkpoint names it. On a sky island the floor
+	  is terrain and props, so a CheckpointVolume over the island stands in: standing anywhere
+	  inside one makes its Anchor (the island's landing terrace) your checkpoint.
 	- A fall into the layer's catch cloud (the same "fell into it" rule as the drop rule: your last
 	  floor was higher than the cloud's top minus Config.Carry.CatchGroundClearance) puts you back on
 	  your checkpoint, if it's on that layer. A carried critter still drops first, as the drop rule
@@ -116,6 +118,13 @@ local function checkPlayer(player: Player)
 
 	if hit then
 		local part = hit.Instance
+		local volume = if CollectionService:HasTag(part, "Checkpoint")
+			then nil
+			else Zones.taggedAt("CheckpointVolume", position)
+		local anchor = volume and volume:FindFirstChild("Anchor") :: ObjectValue?
+		if anchor and anchor.Value and anchor.Value:IsA("BasePart") then
+			part = anchor.Value
+		end
 		if CollectionService:HasTag(part, "Checkpoint") then
 			if part ~= checkpoint then
 				set(player, part :: BasePart)
