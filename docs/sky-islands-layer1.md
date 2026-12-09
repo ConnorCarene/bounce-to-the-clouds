@@ -1,57 +1,58 @@
-# Layer 1 sky islands (first pass)
+# Layer 1 sky islands
 
 **Date:** 2026-12-09. **Branch:** `week5-sky-islands` (off `week4-pen-tiers`). Reference art: `docs/reference/skyislands/`.
 
-Layer 1 (Meadow Hills) is now three big floating islands, one per zone, joined by the obby stages. This **replaces** the old ground-level graybox for layer 1 (the pillar climb, the Spur and Summit pad rows and their walkways). Zones, odds, checkpoints, strays, the drop rule and the hunt all work as before, just on the new layout.
+Layer 1 (Meadow Hills) is three big floating islands, one per zone, joined by the obby stages. They **replace** the old ground-level graybox for layer 1 (the pillar climb, the Spur and Summit pad rows and their walkways). Zones, odds, checkpoints, strays, the drop rule and the hunt all work as before, on the new layout.
 
-![Overview](screenshots/islands-over1.png)
-![Daisy island from the Loop's stones](screenshots/islands-daisy1.png)
-![Windmill island](screenshots/islands-wind1.png)
-![Hilltop island](screenshots/islands-hill1.png)
+**Second pass (same day):** Connor asked for islands at least 500 studs across. Each island's main body is now a 500-stud circle with bumps on its rim that take it to 550-600, and they sit outside the plot ring with longer stages between them. A lap round the ring road of one island takes about a minute and a half at walk speed.
+
+![Overview](screenshots/islands-big-over.png)
+![Daisy island's village and big tree](screenshots/islands-big-daisy.png)
+![Windmill island, Hilltop behind](screenshots/islands-big-wind.png)
+![Hilltop island from the Summit's terrace](screenshots/islands-big-hill.png)
 
 ## The islands
 
-| Island (zone) | Top | Size | Where | Vibe |
-|---|---|---|---|---|
-| **Daisy** (Loop) | y 20 | ~90 × 80 | just north of the plaza, inside the plot ring | meadow village: two cottages, a well, the big tree on a hill, a pond and waterfall |
-| **Windmill** (Spur) | y 36 | ~115 × 95 | north-east, past the plot ring | farmland: windmill on a hill (sails turn), barn, cottage, wheat fields, haystacks, waterfall |
-| **Hilltop** (Summit) | y 52 | ~115 × 100 | north-west, past the plot ring | the top of the layer: summit hill with a pavilion and stone steps, pines, a lake, twin waterfalls |
+| Island (zone) | Top | Center | Vibe |
+|---|---|---|---|
+| **Daisy** (Loop) | y 24 | (0, −454), north of the plot ring | meadow village of six cottages round a green with a well, the giant tree on a big central hill, a cloud-shrub meadow, groves, two ponds with waterfalls, a little gazebo on a hill |
+| **Windmill** (Spur) | y 52 | (614, −454), east of Daisy | farmland: a 2.5× windmill on its hill (sails turn), barnyard with a big barn, two cottages and a well, an orchard, four wheat fields, haystacks, a pond and waterfall |
+| **Hilltop** (Summit) | y 80 | (614, −1084), north of Windmill | the top of the layer: a 24-stud summit hill with a 2× pavilion and stone steps, a lake, twin waterfalls off the north point, pine woods, two cottages |
 
-Each island is its zone's spawn ledge. Standing anywhere on an island sets its landing terrace as your checkpoint.
+Each island has a ring road round its main hill plus roads to its landing terrace, gates and bridges. Each island is its zone's spawn ledge: standing anywhere on it sets its landing terrace as your checkpoint.
+
+The island centers are not typed in: `Layouts.Layer1` works them out from where each stage lands (`islandCenters`), so a stage change moves its island with it.
 
 ## The course
 
-- **Loop (Daisy Loop):** start pad by the plaza (−30, −36), 5 Safe-band stones up the island's west side, then a step onto the west terrace. Arch and zone board by the start pad.
-- **Spur (Windmill Spur):** leaves the Daisy island's north gate. 7 jumps north (4 Standard, 3 Safe, rest pad after the first), crossing the plot ring between plot 1 and plot 2's pen, onto the Windmill island's south terrace.
-- **Summit (Hilltop Summit):** leaves the Windmill island's west gate. 7 Standard jumps west (rest pad in the middle) onto the Hilltop island's east terrace.
-- **Ways down:** Hilltop → a wooden bridge east that ends in a 13-stud drop onto the Windmill island → a bridge south that ends in a 13-stud drop onto the Daisy island → safe path (off the south-east rim, ramps down to the ground east of the plaza) or fast drop (off the east gate, 3 jumps down and an exit pad).
-- **Audits pass:** `audit(1)` (Loop, all Safe), `auditZones(1)` (all Spur and Summit jumps in their bands), `auditFastDrop(1)` (all Standard, 34+ studs from the safe path).
-- **Cloud sea:** catch clouds under the Daisy island, the stones and the far sea, dressed as white puffs. A fall returns you to your checkpoint (checked in a playtest: fell off the Hilltop island, back on its terrace).
+- **Loop (Daisy Loop):** start pad just north of the plot ring, past plot 1 (−60, −190). 7 Safe-band stones east along Daisy's south cliff, a smaller twist stone, then a step north onto its south terrace (8 jumps, up 24). Arch and zone board by the start pad.
+- **Spur (Windmill Spur):** leaves Daisy's east gate. 11 jumps east (Standard, with Safe rest pads 2nd and 8th), up 28, onto Windmill's west terrace.
+- **Summit (Hilltop Summit):** leaves Windmill's north gate. 11 Standard jumps north (rest pads 4th and 8th), up 28, onto Hilltop's south terrace.
+- **Ways down:** Hilltop → a long wooden bridge south, 60 studs east of the Summit's stones, ending in a 14-stud drop onto Windmill → a bridge west, 60 studs south of the Spur's stones, ending in a 14-stud drop onto Daisy → safe path (off the south-east rim, two ramps down to the ground between plots 2 and 3) or fast drop (off Daisy's south gate, 4 jumps down and an exit pad by the plot ring).
+- **Audits pass:** `audit(1)` (Loop, all Safe), `auditZones(1)` (all Spur and Summit jumps in their bands), `auditFastDrop(1)` (all Standard, 42+ studs from the safe path).
+- **Cloud sea:** one catch cloud under all three islands, reaching 200 studs past each island's main body, plus strips under the Loop's stones and the fast drop. Its floor is solid now, because past the hub's Baseplate there is nothing else to land on. Playtest: walked off Hilltop's east point and was carried back to its terrace.
+- `Config.SkySpring.HeightCeiling` went from 80 to 160: Hilltop's top is 80 and its hill and pavilion go well above that.
 
 ## Critter hiding
 
-- Each island has 6–8 **hiding spots** (`Islands.luau`, tag `HideSpot`). Its 2 spawn markers hop to a random free spot each time they roll a new critter, so critters aren't always in the same place. A dropped critter keeps its spot.
-- **Cloud shrubs** (white puff clusters) sit by most spots, so a disguised cloud blends in among them. They're solid, so hunt clouds never spawn inside one.
-- Playtest: all 6 spawns dressed on their islands with their decoys (a few decoys can't find room on the bumpier spots).
+- Each island has 14 **hiding spots** (`Islands.luau`, tag `HideSpot`) spread over the whole island, each on flat meadow. Its 3 spawn markers (was 2) hop to a random free spot each time they roll a new critter. A dropped critter keeps its spot.
+- **Cloud shrubs:** every hiding spot gets two or three white puff shrubs just past its open floor, and each island has one or more cloud-shrub meadows, so a disguised cloud blends in. They're solid, so hunt clouds never spawn inside one.
+- Playtest: all 9 spawns dressed on their islands with their decoys.
 
 ## Built to iterate
 
-- **Data:** `src/shared/Islands.luau` holds every island: outline (lobes), hills, ponds and waterfalls, paths, trees, buildings, crops, shrubs, flowers, hiding spots and **feature slots**. The course is in `Layouts.Layer1`.
-- **Feature slots** are empty anchors (tag `FeatureSlot`, with a note) where later mini-obbies and secrets go, for example the big tree climb, the windmill sails ride, the barn loft, the pavilion roof perch and stepping stones across the lake.
+- **Data:** `src/shared/Islands.luau`, in island-local coordinates (studs from the island's center): outline (lobes), hills, ponds and waterfalls, paths, steps, hand-placed trees, groves, orchards, buildings (with `scale`), crops, haystacks, cloud-shrub meadows, flowers, hiding spots and **feature slots**. `Islands.placed()` turns an island into world coordinates; the builders only use that. The course is in `Layouts.Layer1`.
+- **Scatter:** groves, orchards, lone trees (`scatterTrees`), shrubs and flower patches (`scatterFlowers`) are placed at random by `IslandBuilder`, seeded so a rebuild gives the same island, and kept off the paths, ponds, buildings, fields and the hiding spots' open floor.
+- **Feature slots** are empty anchors (tag `FeatureSlot`, with a note) where later mini-obbies and secrets go. Five per island, for example the giant tree climb, cloud-meadow puff hopping, the windmill sails ride, the barn loft, a hay-bale hop, an orchard maze, the pavilion roof perch, stepping stones across the lake and a log run through the pines.
 - **Rebuild** after editing either file (Edit-mode command bar), then save the place:
   `require(game.ServerScriptService.Server.Dev.IslandBuilder).buildAll()`
   It rebuilds the course (`GrayboxBuilder`) and then the islands (`Workspace.SkyIslands` plus terrain). The Studio require cache applies, as in zones-layer1.md.
-- Islands are Roblox **terrain** (grass top, sandstone cliffs, rock spires) plus simple parts. A terrain surface sits 2 studs above a full voxel, so `IslandBuilder` sets the top voxel layer half full; island tops must be multiples of 4.
-
-## Code changes
-
-- `GrayboxBuilder`: island gates, spawns from hiding spots, a route zone and a `CheckpointVolume` per island lobe, a fast drop that can start at a gate, per-zone way-down text. Layer 1 pads now float.
-- `HuntService`: spawns with a `HideGroup` hop between hiding spots.
-- `CheckpointService`: a `CheckpointVolume` sets its anchor (the island's terrace) as your checkpoint.
-- `client/Visuals/Spinners`: turns models tagged `Spin` (the windmill's sails).
+- Islands are Roblox **terrain** (grass top, sandstone cliffs, rock spires) plus simple parts. A terrain surface sits 2 studs above a full voxel, so `IslandBuilder` sets the top voxel layer half full, and island tops must be multiples of 4. The grass is two voxels deep: a half-full grass voxel over rock renders as rock.
+- About 5,500 parts for the three islands, plus about 1,000 for the cloud sea.
 
 ## Known gaps
 
 - The Studio test bots (`ZoneTests`, `LayerTests`, `GrayboxWalk`) still walk the old layout and need updating before they're useful again.
-- The timing targets (Spur ~1.5×, Summit ~2× the Loop) aren't measured yet, and the walk across each island now adds to every stage.
-- First-pass art: the landing terraces are plain stone slabs, waterfalls are flat sheets, and the stones are colored by role (green jump, teal rest, yellow twist, orange fast drop).
+- The timing targets (Spur ~1.5×, Summit ~2× the Loop) aren't measured yet, and the walk across each island now adds a lot to every stage.
+- The Loop's start pad is about 190 studs from the plaza now (a 12-second walk).
+- First-pass art: the landing terraces are plain stone slabs, waterfalls are flat sheets, the stones are colored by role, and the cloud sea ends in a straight edge.

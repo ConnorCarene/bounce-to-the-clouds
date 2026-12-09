@@ -72,6 +72,8 @@ local COLORS = {
 
 local rng = Random.new(20261209)
 
+local PATH_WIDTH = 6
+
 local function part(props: { [string]: any }): BasePart
 	local className = props.ClassName or "Part"
 	local p = Instance.new(className) :: BasePart
@@ -214,7 +216,7 @@ local function buildTerrain(island)
 			)
 		end
 		-- Hanging spires around the underside.
-		for _ = 1, math.clamp(math.floor(r / 8), 2, 5) do
+		for _ = 1, math.clamp(math.floor(r / 14), 2, 16) do
 			local angle = rng:NextNumber(0, math.pi * 2)
 			local dist = rng:NextNumber(0.3, 0.65) * r
 			local sx, sz = x + math.cos(angle) * dist, z + math.sin(angle) * dist
@@ -232,9 +234,11 @@ local function buildTerrain(island)
 			end
 		end
 	end
-	-- The grass top last, so it caps every lobe cleanly.
+	-- The grass top last, so it caps every lobe cleanly. Two voxels deep: flattenTop leaves the top
+	-- voxel half full, and a half-full grass voxel over rock renders as rock (seen in Studio,
+	-- 2026-12-09), so the one under it is grass too. On the rim it reads as a band of turf.
 	for _, lobe in island.lobes do
-		terrain:FillCylinder(CFrame.new(lobe[1], top - 2, lobe[2]), 4, lobe[3], GRASS)
+		terrain:FillCylinder(CFrame.new(lobe[1], top - 4, lobe[2]), 8, lobe[3], GRASS)
 	end
 	-- Hills: nested grass cylinders, each a stud taller and narrower (a dome that stays inside the
 	-- island's outline).
@@ -284,21 +288,28 @@ end
 -- Paths: flat stone pavers along each polyline, with round joints.
 local function buildPaths(island, parent: Instance)
 	local paths = folder("Paths", parent)
-	local width = 5
+	local width = PATH_WIDTH
 	for _, line in island.paths or {} do
 		for i = 1, #line - 1 do
 			local a, b = line[i], line[i + 1]
-			local pa = Vector3.new(a[1], groundY(island, a[1], a[2]) + 0.1, a[2])
-			local pb = Vector3.new(b[1], groundY(island, b[1], b[2]) + 0.1, b[2])
-			ghost({
-				Name = "Paver",
-				Size = Vector3.new(width, 0.6, (pb - pa).Magnitude),
-				CFrame = CFrame.lookAt((pa + pb) / 2, pb),
-				Color = COLORS.paver,
-				Material = Enum.Material.Cobblestone,
-				CanQuery = true, -- the floor raycasts (hunt clouds, checkpoints) may stand on it
-				Parent = paths,
-			})
+			-- In pieces of about 10 studs, each on the meadow (or hill) under its ends.
+			local flatA, flatB = Vector3.new(a[1], 0, a[2]), Vector3.new(b[1], 0, b[2])
+			local pieces = math.max(1, math.ceil((flatB - flatA).Magnitude / 10))
+			for k = 0, pieces - 1 do
+				local p0 = flatA:Lerp(flatB, k / pieces)
+				local p1 = flatA:Lerp(flatB, (k + 1) / pieces)
+				local pa = Vector3.new(p0.X, groundY(island, p0.X, p0.Z) + 0.1, p0.Z)
+				local pb = Vector3.new(p1.X, groundY(island, p1.X, p1.Z) + 0.1, p1.Z)
+				ghost({
+					Name = "Paver",
+					Size = Vector3.new(width, 0.6, (pb - pa).Magnitude + 0.4),
+					CFrame = CFrame.lookAt((pa + pb) / 2, pb),
+					Color = COLORS.paver,
+					Material = Enum.Material.Cobblestone,
+					CanQuery = true, -- the floor raycasts (hunt clouds, checkpoints) may stand on it
+					Parent = paths,
+				})
+			end
 		end
 		for _, point in line do
 			ghost({
@@ -325,7 +336,7 @@ local function buildPaths(island, parent: Instance)
 			local y = groundY(island, p.X, p.Z)
 			part({
 				Name = "Step",
-				Size = Vector3.new(4.5, 1, 2.2),
+				Size = Vector3.new(PATH_WIDTH, 1, 2.2),
 				CFrame = CFrame.lookAt(Vector3.new(p.X, y - 0.2, p.Z), Vector3.new(p.X, y - 0.2, p.Z) + dir),
 				Color = COLORS.paver,
 				Material = Enum.Material.Slate,
@@ -530,27 +541,38 @@ local function well(cf: CFrame, parent: Instance)
 	return m
 end
 
--- The windmill: a tapered tower, a cap, and four sails on a hub at the front (-Z in `cf`). The
--- sails are a Model tagged Spin, which every player's device turns (src/client/Visuals/Spinners).
-local function windmill(cf: CFrame, parent: Instance)
+-- The windmill: a tapered tower, a cap, and four sails on a hub at the front (-Z in `cf`), all
+-- `s` times the base size. The sails are a Model tagged Spin, which every player's device turns
+-- (src/client/Visuals/Spinners).
+local function windmill(cf: CFrame, s: number, parent: Instance)
 	local m = model("Windmill", parent)
-	column(cf.Position - Vector3.new(0, 1, 0), 13, 9, COLORS.wall, m)
-	column(cf.Position + Vector3.new(0, 12, 0), 7, 7.4, COLORS.wall, m)
-	ball(cf.Position + Vector3.new(0, 19, 0), 8, COLORS.roof, m, true)
+	column(cf.Position - Vector3.new(0, 1, 0), 13 * s, 9 * s, COLORS.wall, m)
+	column(cf.Position + Vector3.new(0, 12 * s, 0), 7 * s, 7.4 * s, COLORS.wall, m)
+	ball(cf.Position + Vector3.new(0, 19 * s, 0), 8 * s, COLORS.roof, m, true)
 	part({
 		Name = "Door",
 		Size = Vector3.new(2.6, 4.4, 0.4),
-		CFrame = cf * CFrame.new(0, 2.2, -4.4),
+		CFrame = cf * CFrame.new(0, 2.2, -4.4 * s),
 		Color = COLORS.door,
 		Material = Enum.Material.Wood,
 		Parent = m,
 	})
-	local hubCf = cf * CFrame.new(0, 17, -4.6)
+	for i = 1, 3 do
+		part({
+			Name = "Window",
+			Size = Vector3.new(1.8, 2.4, 0.4),
+			CFrame = cf * CFrame.new(0, (4 + i * 3.2) * s, -(4.4 - i * 0.25) * s),
+			Color = COLORS.window,
+			Material = Enum.Material.Glass,
+			Parent = m,
+		})
+	end
+	local hubCf = cf * CFrame.new(0, 17 * s, -4.6 * s)
 	local sails = model("Sails", m)
 	local hub = ghost({
 		Name = "Hub",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1.6, 2.2, 2.2),
+		Size = Vector3.new(1.6 * s, 2.2 * s, 2.2 * s),
 		CFrame = hubCf * CFrame.Angles(0, math.rad(90), 0),
 		Color = COLORS.timber,
 		Parent = sails,
@@ -559,16 +581,16 @@ local function windmill(cf: CFrame, parent: Instance)
 		local arm = hubCf * CFrame.Angles(0, 0, math.rad(i * 90 + 20))
 		ghost({
 			Name = "Arm",
-			Size = Vector3.new(0.6, 15, 0.4),
-			CFrame = arm * CFrame.new(0, 8, -0.4),
+			Size = Vector3.new(0.6 * s, 15 * s, 0.4 * s),
+			CFrame = arm * CFrame.new(0, 8 * s, -0.4 * s),
 			Color = COLORS.timber,
 			Material = Enum.Material.Wood,
 			Parent = sails,
 		})
 		ghost({
 			Name = "Sail",
-			Size = Vector3.new(3.4, 11, 0.2),
-			CFrame = arm * CFrame.new(1.9, 9, -0.5),
+			Size = Vector3.new(3.4 * s, 11 * s, 0.2 * s),
+			CFrame = arm * CFrame.new(1.9 * s, 9 * s, -0.5 * s),
 			Color = COLORS.sail,
 			Material = Enum.Material.Fabric,
 			Parent = sails,
@@ -582,26 +604,26 @@ local function windmill(cf: CFrame, parent: Instance)
 end
 
 -- The Hilltop pavilion (the second reference's gazebo): a stone floor, eight posts, a three-tier
--- round roof and a gold finial.
-local function gazebo(cf: CFrame, parent: Instance)
+-- round roof and a gold finial, all `s` times the base size.
+local function gazebo(cf: CFrame, s: number, parent: Instance)
 	local m = model("Pavilion", parent)
-	column(cf.Position - Vector3.new(0, 0.8, 0), 1.4, 16, COLORS.stone, m).Material = Enum.Material.Slate
+	column(cf.Position - Vector3.new(0, 0.8, 0), 1.4, 16 * s, COLORS.stone, m).Material = Enum.Material.Slate
 	for i = 0, 7 do
 		local angle = i * math.pi / 4
 		part({
 			Name = "Post",
-			Size = Vector3.new(0.8, 8, 0.8),
-			Position = cf.Position + Vector3.new(math.cos(angle) * 6.6, 4.4, math.sin(angle) * 6.6),
+			Size = Vector3.new(0.8 * s, 8 * s, 0.8 * s),
+			Position = cf.Position + Vector3.new(math.cos(angle) * 6.6 * s, 0.4 + 4 * s, math.sin(angle) * 6.6 * s),
 			Color = COLORS.wall,
 			Parent = m,
 		})
 	end
-	local y = 8.6
+	local y = 0.6 + 8 * s
 	for _, tier in { { 17, 1 }, { 12.5, 1.4 }, { 8, 1.6 } } do
-		column(cf.Position + Vector3.new(0, y, 0), tier[2], tier[1], COLORS.gazeboRoof, m)
-		y += tier[2]
+		column(cf.Position + Vector3.new(0, y, 0), tier[2] * s, tier[1] * s, COLORS.gazeboRoof, m)
+		y += tier[2] * s
 	end
-	ball(cf.Position + Vector3.new(0, y + 0.8, 0), 2, COLORS.gold, m, true)
+	ball(cf.Position + Vector3.new(0, y + 0.8 * s, 0), 2 * s, COLORS.gold, m, true)
 	return m
 end
 
@@ -684,7 +706,7 @@ local function waterfalls(island, parent: Instance)
 		local dir = (Vector3.new(pond.fall[1], 0, pond.fall[2]) - from).Unit
 		-- March out to the rim.
 		local rim = from
-		for step = 0, 200 do
+		for step = 0, 1600 do
 			local p = from + dir * step * 0.5
 			if not insideLobes(island, p.X, p.Z) then
 				rim = p
@@ -696,7 +718,7 @@ local function waterfalls(island, parent: Instance)
 		if length > 0.5 then
 			terrain:FillBlock(
 				CFrame.lookAt(streamStart, rim) * CFrame.new(0, island.top - 2, -length / 2),
-				Vector3.new(4, 2, length),
+				Vector3.new(6, 2, length),
 				WATER
 			)
 		end
@@ -707,7 +729,7 @@ local function waterfalls(island, parent: Instance)
 		local sheetCf = CFrame.new(face.Position.X, (top + bottom) / 2, face.Position.Z) * face.Rotation
 		ghost({
 			Name = "Waterfall",
-			Size = Vector3.new(8, height, 0.6),
+			Size = Vector3.new(12, height, 0.6),
 			CFrame = sheetCf,
 			Color = COLORS.water,
 			Transparency = 0.25,
@@ -717,14 +739,14 @@ local function waterfalls(island, parent: Instance)
 			ghost({
 				Name = "Streak",
 				Size = Vector3.new(0.5, height, 0.7),
-				CFrame = sheetCf * CFrame.new(i * 2.4 + jitter(0.3), 0, 0),
+				CFrame = sheetCf * CFrame.new(i * 3.6 + jitter(0.3), 0, 0),
 				Color = COLORS.foam,
 				Transparency = 0.45,
 				Parent = f,
 			})
 		end
 		for i = -1, 1 do
-			ball(face.Position + face.RightVector * i * 2.6 + Vector3.new(0, top, 0), 3.2, COLORS.foam, f)
+			ball(face.Position + face.RightVector * i * 3.8 + Vector3.new(0, top, 0), 4.4, COLORS.foam, f)
 		end
 		-- Spray where it meets the clouds.
 		local spray = ghost({
@@ -767,28 +789,208 @@ local function boulders(island, parent: Instance)
 	return f
 end
 
+-- Scatter -----------------------------------------------------------------------------------------
+-- Groves, orchards, lone trees, cloud-shrub meadows and flower patches are placed at random (seeded,
+-- so a rebuild gives the same island), each kept off the paths, ponds, buildings, fields, and the
+-- hiding spots' open floor.
+
+local function segmentDistance(x: number, z: number, a, b): number
+	local ax, az, bx, bz = a[1], a[2], b[1], b[2]
+	local dx, dz = bx - ax, bz - az
+	local len2 = dx * dx + dz * dz
+	local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
+	local px, pz = ax + dx * t, az + dz * t
+	return math.sqrt((x - px) ^ 2 + (z - pz) ^ 2)
+end
+
+-- A placement checker for one island. `taken` collects what's been placed so far.
+local function makeSpace(island)
+	local taken = {} -- { x, z, r }
+	local space = {}
+	function space.free(x: number, z: number, r: number, opts: { [string]: any }?): boolean
+		local o = opts or {}
+		if not insideLobes(island, x, z, o.rimMargin or 14) then
+			return false
+		end
+		for _, pond in island.ponds or {} do
+			if math.sqrt((x - pond[1]) ^ 2 + (z - pond[2]) ^ 2) < pond[3] + 6 + r then
+				return false
+			end
+			if pond.fall and segmentDistance(x, z, pond, pond.fall) < 6 + r then
+				return false
+			end
+		end
+		local spotClear = o.spotClear or 12
+		for _, spot in island.hideSpots or {} do
+			if math.sqrt((x - spot[1]) ^ 2 + (z - spot[2]) ^ 2) < spotClear + r then
+				return false
+			end
+		end
+		local pathClear = PATH_WIDTH / 2 + 2 + r
+		for _, line in island.paths or {} do
+			for i = 1, #line - 1 do
+				if segmentDistance(x, z, line[i], line[i + 1]) < pathClear then
+					return false
+				end
+			end
+		end
+		for _, steps in island.steps or {} do
+			if segmentDistance(x, z, steps.from, steps.to) < pathClear + 2 then
+				return false
+			end
+		end
+		for _, b in island.buildings or {} do
+			local reach = (if b.kind == "windmill" then 12 elseif b.kind == "gazebo" then 11 else 13) * (b.scale or 1)
+			if math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2) < reach + 4 + r then
+				return false
+			end
+		end
+		for _, c in island.crops or {} do
+			if math.abs(x - c.x) < c.w / 2 + 4 + r and math.abs(z - c.z) < c.d / 2 + 4 + r then
+				return false
+			end
+		end
+		for _, h in island.haystacks or {} do
+			if math.sqrt((x - h[1]) ^ 2 + (z - h[2]) ^ 2) < 4 + r then
+				return false
+			end
+		end
+		for _, t in taken do
+			if math.sqrt((x - t[1]) ^ 2 + (z - t[2]) ^ 2) < t[3] + r then
+				return false
+			end
+		end
+		return true
+	end
+	function space.take(x: number, z: number, r: number)
+		table.insert(taken, { x, z, r })
+	end
+	-- A free point within `r` of (x, z), or nil after `tries`.
+	function space.near(x: number, z: number, within: number, r: number, opts, tries: number?)
+		for _ = 1, tries or 30 do
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local dist = math.sqrt(rng:NextNumber()) * within
+			local px, pz = x + math.cos(angle) * dist, z + math.sin(angle) * dist
+			if space.free(px, pz, r, opts) then
+				return px, pz
+			end
+		end
+		return nil
+	end
+	return space
+end
+
+local function placeTree(island, kind: string, x: number, z: number, size: number, y: number?, parent: Instance)
+	local position = Vector3.new(x, y or groundY(island, x, z), z)
+	if kind == "hero" then
+		heroTree(position, size, parent)
+	elseif kind == "pine" then
+		pineTree(position, size, parent)
+	else
+		roundTree(position, size, parent)
+	end
+end
+
+local function scatterTrees(island, space, parent: Instance)
+	for _, t in island.trees or {} do
+		placeTree(island, t.kind or "round", t[1], t[2], t[3], t.y, parent)
+		space.take(t[1], t[2], (if t.kind == "hero" then 9 else 5) * t[3])
+	end
+	for _, o in island.orchards or {} do
+		for row = 1, o.rows do
+			for col = 1, o.cols do
+				local x = o.x + (col - (o.cols + 1) / 2) * o.spacing
+				local z = o.z + (row - (o.rows + 1) / 2) * o.spacing
+				if space.free(x, z, 3) then
+					placeTree(island, "round", x, z, rng:NextNumber(0.8, 0.95), nil, parent)
+					space.take(x, z, 4)
+				end
+			end
+		end
+	end
+	for _, g in island.groves or {} do
+		for _ = 1, g[4] do
+			local kind = g.kind or "round"
+			if kind == "mixed" then
+				kind = if rng:NextNumber() < 0.5 then "pine" else "round"
+			end
+			local size = if kind == "pine" then rng:NextNumber(1.1, 1.8) else rng:NextNumber(1, 1.6)
+			local x, z = space.near(g[1], g[2], g[3], 4 * size)
+			if x then
+				placeTree(island, kind, x, z, size, nil, parent)
+				space.take(x, z, 4 * size)
+			end
+		end
+	end
+	local minX, maxX, minZ, maxZ = bounds(island)
+	for _ = 1, island.scatterTrees or 0 do
+		for _ = 1, 40 do
+			local x, z = rng:NextNumber(minX, maxX), rng:NextNumber(minZ, maxZ)
+			local size = rng:NextNumber(0.9, 1.5)
+			if space.free(x, z, 10 * size) then
+				placeTree(island, if rng:NextNumber() < 0.25 then "pine" else "round", x, z, size, nil, parent)
+				space.take(x, z, 5 * size)
+				break
+			end
+		end
+	end
+end
+
+local function scatterShrubs(island, space, parent: Instance)
+	-- Every hiding spot gets two or three shrubs just past its open floor, so a disguised critter
+	-- there sits among look-alikes.
+	for _, spot in island.hideSpots or {} do
+		local count = rng:NextInteger(2, 3)
+		local start = rng:NextNumber(0, math.pi * 2)
+		for i = 1, count do
+			local angle = start + i * math.pi * 2 / count + jitter(0.5)
+			local dist = rng:NextNumber(9, 12)
+			local x, z = spot[1] + math.cos(angle) * dist, spot[2] + math.sin(angle) * dist
+			if space.free(x, z, 2, { spotClear = 8, rimMargin = 6 }) then
+				local size = rng:NextNumber(0.9, 1.3)
+				cloudShrub(Vector3.new(x, groundY(island, x, z) - 0.3, z), size, parent)
+				space.take(x, z, 3 * size)
+			end
+		end
+	end
+	for _, field in island.shrubFields or {} do
+		for _ = 1, field[4] do
+			local x, z = space.near(field[1], field[2], field[3], 3, { spotClear = 9, rimMargin = 6 })
+			if x then
+				local size = rng:NextNumber(0.8, 1.5)
+				cloudShrub(Vector3.new(x, groundY(island, x, z) - 0.3, z), size, parent)
+				space.take(x, z, 3 * size)
+			end
+		end
+	end
+end
+
+local function scatterFlowers(island, parent: Instance)
+	for _, patch in island.flowers or {} do
+		daisies(island, patch, parent)
+	end
+	local minX, maxX, minZ, maxZ = bounds(island)
+	for _ = 1, island.scatterFlowers or 0 do
+		for _ = 1, 20 do
+			local x, z = rng:NextNumber(minX, maxX), rng:NextNumber(minZ, maxZ)
+			if insideLobes(island, x, z, 12) then
+				daisies(island, { x, z, rng:NextNumber(6, 12), rng:NextInteger(6, 12) }, parent)
+				break
+			end
+		end
+	end
+end
+
 -- One island -----------------------------------------------------------------------------------------
 
-local function buildIsland(name: string, island, parent: Instance)
+local function buildIsland(name: string, parent: Instance)
+	local island = Islands.placed("Layer1", name)
 	clearTerrain(island)
 	buildTerrain(island)
 	local root = folder(name, parent)
 	root:SetAttribute("Zone", island.zone)
 	root:SetAttribute("Title", island.title)
 	buildPaths(island, root)
-
-	local trees = folder("Trees", root)
-	for _, t in island.trees or {} do
-		local y = t.y or groundY(island, t[1], t[2])
-		local position = Vector3.new(t[1], y, t[2])
-		if t.kind == "hero" then
-			heroTree(position, t[3], trees)
-		elseif t.kind == "pine" then
-			pineTree(position, t[3], trees)
-		else
-			roundTree(position, t[3], trees)
-		end
-	end
 
 	local buildings = folder("Buildings", root)
 	for _, b in island.buildings or {} do
@@ -799,9 +1001,9 @@ local function buildIsland(name: string, island, parent: Instance)
 		elseif b.kind == "barn" then
 			barn(cf, b.scale or 1, buildings)
 		elseif b.kind == "windmill" then
-			windmill(cf, buildings)
+			windmill(cf, b.scale or 1, buildings)
 		elseif b.kind == "gazebo" then
-			gazebo(cf, buildings)
+			gazebo(cf, b.scale or 1, buildings)
 		elseif b.kind == "well" then
 			well(cf, buildings)
 		end
@@ -813,14 +1015,10 @@ local function buildIsland(name: string, island, parent: Instance)
 		haystack(Vector3.new(h[1], groundY(island, h[1], h[2]), h[2]), buildings)
 	end
 
-	local shrubs = folder("CloudShrubs", root)
-	for _, s in island.shrubs or {} do
-		cloudShrub(Vector3.new(s[1], groundY(island, s[1], s[2]) - 0.3, s[2]), s[3] or 1, shrubs)
-	end
-	local flowers = folder("Flowers", root)
-	for _, patch in island.flowers or {} do
-		daisies(island, patch, flowers)
-	end
+	local space = makeSpace(island)
+	scatterShrubs(island, space, folder("CloudShrubs", root))
+	scatterTrees(island, space, folder("Trees", root))
+	scatterFlowers(island, folder("Flowers", root))
 	waterfalls(island, root)
 	flattenTop(island)
 	boulders(island, root)
@@ -889,21 +1087,34 @@ local function dressStones(layout, parent: Instance)
 	end
 end
 
--- The cloud sea: soft white puffs over the catch clouds, low inside the plot ring (tops ~5 studs)
--- and big out past it.
+-- The cloud sea: soft white puffs over the catch clouds, low near the plot ring and big out in the
+-- sea. Its floor is solid: past the hub's Baseplate there's nothing else to land on, and a fall
+-- has to come to rest inside the catch cloud for CheckpointService to see it.
 local function cloudSea(layout, parent: Instance)
 	local sea = folder("CloudSea", parent)
+	local placed = {}
+	for _, name in Islands.Order.Layer1 do
+		table.insert(placed, Islands.placed("Layer1", name))
+	end
+	local function underIsland(x: number, z: number): boolean
+		for _, island in placed do
+			if insideLobes(island, x, z, 30) then
+				return true
+			end
+		end
+		return false
+	end
 	for _, cloud in layout.catchClouds do
 		local big = cloud.name == "CatchCloud_Sea"
-		local spacing = if big then 13 else 9
+		local spacing = if big then 34 else 9
 		local minX, maxX = cloud.min.X, cloud.max.X
 		local minZ, maxZ = cloud.min.Z, cloud.max.Z
-		-- A soft white floor under the puffs, so no bare ground shows between them.
-		ghost({
+		part({
 			Name = "CloudFloor",
 			Size = Vector3.new(maxX - minX, 0.4, maxZ - minZ),
 			Position = Vector3.new((minX + maxX) / 2, 0.25, (minZ + maxZ) / 2),
 			Color = COLORS.cloudShade,
+			Material = Enum.Material.SmoothPlastic,
 			CastShadow = false,
 			Parent = sea,
 		})
@@ -911,15 +1122,17 @@ local function cloudSea(layout, parent: Instance)
 		while x < maxX do
 			local z = minZ + spacing / 2
 			while z < maxZ do
-				local d = if big then rng:NextNumber(18, 32) else rng:NextNumber(8, 13)
-				local y = if big then rng:NextNumber(-7, -2) else -d / 2 + rng:NextNumber(3.5, 5)
-				ball(
-					Vector3.new(x + jitter(spacing * 0.35), y, z + jitter(spacing * 0.35)),
-					d,
-					if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
-					sea
-				).CastShadow =
-					false
+				if not (big and underIsland(x, z)) then
+					local d = if big then rng:NextNumber(40, 70) else rng:NextNumber(8, 13)
+					local y = if big then -d / 2 + rng:NextNumber(4, 9) else -d / 2 + rng:NextNumber(3.5, 5)
+					ball(
+						Vector3.new(x + jitter(spacing * 0.35), y, z + jitter(spacing * 0.35)),
+						d,
+						if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
+						sea
+					).CastShadow =
+						false
+				end
 				z += spacing
 			end
 			x += spacing
@@ -948,7 +1161,7 @@ function IslandBuilder.build()
 	root.Name = "SkyIslands"
 	local layer1 = folder("Layer1_MeadowHills", root)
 	for _, name in Islands.Order.Layer1 do
-		buildIsland(name, Islands.Layer1[name], layer1)
+		buildIsland(name, layer1)
 	end
 	dressStones(Layouts.Layer1, layer1)
 	cloudSea(Layouts.Layer1, layer1)

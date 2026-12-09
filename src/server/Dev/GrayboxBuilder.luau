@@ -667,14 +667,14 @@ local function buildWayDown(spec, layout, parent, routeZones)
 	return path
 end
 
--- An island's gameplay pieces (Islands.Layer<n>[zone.island]; the terrain and props are
+-- An island's gameplay pieces (Islands.placed("Layer<n>", zone.island); the terrain and props are
 -- IslandBuilder's): its hiding spots (tag HideSpot) and spawn markers, which HuntService moves
 -- between the spots, and over each lobe of its outline a route zone and a checkpoint volume. A
 -- checkpoint volume (tag CheckpointVolume) has an Anchor pointing at the zone's ledge, so standing
 -- anywhere on the island sets the ledge as your checkpoint (CheckpointService).
 local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
 	local index = layout.index
-	local island = Islands["Layer" .. index][zone.island]
+	local island = Islands.placed("Layer" .. index, zone.island)
 	assert(island, "no island " .. tostring(zone.island))
 	local group = string.format("L%d_%s", index, zone.name)
 	local floorY = island.top

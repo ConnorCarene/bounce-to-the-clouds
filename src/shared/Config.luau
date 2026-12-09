@@ -34,8 +34,8 @@ Config.Abilities = {
 -- World layout. The plan stacks the layers in one shared column above the hub, ~1,024 studs apart,
 -- so a player never has two layers streamed in at once (design-plan.md §8).
 -- Layer 1 (Meadow Hills) is the exception: it starts at ground level next to the hub, so a new
--- player can walk to it in the first minute (§3). Its climb tops out 18 studs up. Layer 2 and up sit
--- at (n - 1) * LayerSpacing and are reached with the Sky Spring.
+-- player can walk to it in the first minute (§3). Its islands sit 24, 52 and 80 studs up. Layer 2
+-- and up sit at (n - 1) * LayerSpacing and are reached with the Sky Spring.
 Config.World = {
 	LayerSpacing = 1024,
 	Layers = {
@@ -85,9 +85,10 @@ Config.SkySpring = {
 	-- Where Home Cloud rides land: a ground point on the plaza.
 	HomeArrival = Vector3.new(0, 0, 14),
 	-- Anti-exploit: a player more than this far above their highest unlocked layer's base, outside a
-	-- flight or ride, is sent back to the plaza (design-plan.md §8 says ~30; layer 1 tops out at 18 and
-	-- the Springboard will bounce players, so this starts generous. Tune later).
-	HeightCeiling = 80,
+	-- flight or ride, is sent back to the plaza (design-plan.md §8 says ~30). Layer 1's Hilltop
+	-- island is 80 up with a 24-stud hill and a pavilion on it, and the Springboard will bounce
+	-- players, so this is generous. Tune later.
+	HeightCeiling = 160,
 	-- How often the server runs the pad, cloud and height checks, per second.
 	CheckRate = 8,
 }
@@ -302,7 +303,7 @@ Config.Pen = {
 	-- Gap between the plot's right-hand edge (facing the plaza) and the fence, studs.
 	Gap = 1,
 	-- How far the pen's centre sits behind the plot's centre (away from the plaza), studs. Keeps
-	-- plot 1's pen clear of layer 1's catch cloud (it ends at z -134) and inside the hub SafeZone.
+	-- plot 1's pen clear of layer 1's catch clouds (they start at z -171) and inside the hub SafeZone.
 	BackShift = 3,
 	-- Critters in the pen are shown at most this scale (a Giant is 8: it would flatten the fence).
 	-- Their nameplate still says Giant.

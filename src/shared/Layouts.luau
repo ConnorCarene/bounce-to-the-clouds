@@ -23,23 +23,29 @@ local function v(x, y, z)
 	return Vector3.new(x, y, z)
 end
 
--- Layer 1: Meadow Hills, three sky islands north of the plaza ---------------------------------------
+-- Layer 1: Meadow Hills, three big sky islands north of the plaza -----------------------------------
 --
--- Since 2026-12-09 layer 1 is three big floating islands, one per zone, joined by the obby stages
--- (docs/sky-islands-layer1.md). The islands themselves are terrain and props built by
+-- Layer 1 is three floating islands, one per zone, each about 500 studs across, joined by the obby
+-- stages (docs/sky-islands-layer1.md). The islands themselves (terrain and props) are built by
 -- IslandBuilder from Islands.Layer1; this table is the course: the stepping stones, the stone
--- terraces and gates where the course meets each island, the ways down, and the volumes.
+-- terraces and gates where the course meets each island, the ways down, and the volumes. Each
+-- island's center is worked out here from where its stage lands (`islandCenters`), so a change to
+-- a stage moves its island with it.
 --
---   Daisy Loop island     top 20, just north of the plaza. The Loop's stones climb its west side
---                         from a start pad by the plaza; you land on its west terrace.
---   Windmill Spur island  top 36, north beyond the plot ring. The Spur's stones leave the Daisy
---                         island's north gate and cross the ring between plot 1 and plot 2.
---   Hilltop Summit island top 52, north-west. The Summit's stones leave the Windmill island's west
---                         gate.
+--   Daisy island (Loop)     top 24, north of the plot ring. The Loop's stones run east along its
+--                           south cliff from a start pad just past plot 1, then step onto its
+--                           south terrace.
+--   Windmill island (Spur)  top 52, east of Daisy. The Spur's stones leave Daisy's east gate.
+--   Hilltop island (Summit) top 80, north of Windmill. The Summit's stones leave Windmill's north
+--                           gate.
 --
--- Pads float (style "float"): stepping stones in the air, with a rock underside added by the
--- IslandBuilder dressing. Each island is its zone's spawn ledge: the terrace where the course lands
--- is the checkpoint, and the critters hide anywhere on the island (hiding spots in Islands).
+-- Pads float (style "float"), with a rock underside added by IslandBuilder. Each island is its
+-- zone's spawn ledge: the terrace where the course lands is the checkpoint, and the critters hide
+-- anywhere on the island (hiding spots in Islands).
+
+local ISLAND_RADIUS = 250 -- each island's main lobe (Islands: lobes[1]); bumps take it past 500 across
+-- A terrace or gate sits this far into the island's rim, the rest sticks out over the edge.
+local RIM_OVERLAP = 3
 
 Layouts.Layer1 = {
 	index = 1,
@@ -47,114 +53,150 @@ Layouts.Layer1 = {
 	base = B1,
 	style = "float",
 	species = "Puff",
-	-- The Loop (Daisy Loop): start pad by the plaza, west, then north up the Daisy island's west
-	-- side, and a last step east onto its terrace. Safe band throughout (gaps 3-3.5, rises 3-3.5).
+	islandRadius = ISLAND_RADIUS,
+	-- The Loop (Daisy Loop): start pad just north of the plot ring, then east along the Daisy
+	-- island's south cliff, and a last step north onto its terrace. Safe band (gaps 3-3.5, rises 2-3).
 	climb = {
-		{ name = "Climb00_Start", x = -30, z = -36, sx = 12, sz = 12, top = B1 + 1, color = "start" },
-		{ name = "Climb01", x = -43.5, z = -36, sx = 8, sz = 8, top = B1 + 4, color = "climb" },
-		{ name = "Climb02", x = -55, z = -36, sx = 8, sz = 8, top = B1 + 7, color = "climb" },
-		{ name = "Climb03", x = -55, z = -47.5, sx = 8, sz = 8, top = B1 + 10, color = "climb" },
-		{ name = "Climb04", x = -55, z = -59, sx = 8, sz = 8, top = B1 + 13, color = "climb" },
-		-- The twist: a smaller pad and the route turns east.
-		{ name = "Climb05_Twist", x = -55, z = -69.5, sx = 6, sz = 6, top = B1 + 16.5, color = "twist" },
-		-- The Daisy island's west terrace: the Loop's spawn ledge (checkpoint).
-		{ name = "Climb06_CritterLedge", x = -43, z = -69.5, sx = 12, sz = 14, top = B1 + 20, color = "terrace" },
+		{ name = "Climb00_Start", x = -60, z = -190, sx = 12, sz = 12, top = B1 + 1, color = "start" },
+		{ name = "Climb01", x = -46.5, z = -190, sx = 8, sz = 8, top = B1 + 4, color = "climb" },
+		{ name = "Climb02", x = -35, z = -190, sx = 8, sz = 8, top = B1 + 7, color = "climb" },
+		{ name = "Climb03", x = -23.5, z = -190, sx = 8, sz = 8, top = B1 + 10, color = "climb" },
+		{ name = "Climb04", x = -12, z = -190, sx = 8, sz = 8, top = B1 + 13, color = "climb" },
+		{ name = "Climb05", x = -0.5, z = -190, sx = 8, sz = 8, top = B1 + 16, color = "climb" },
+		{ name = "Climb06", x = 11, z = -190, sx = 8, sz = 8, top = B1 + 19, color = "climb" },
+		-- The twist: a smaller pad, and the route turns north.
+		{ name = "Climb07_Twist", x = 21.5, z = -190, sx = 6, sz = 6, top = B1 + 22, color = "twist" },
+		-- The Daisy island's south terrace: the Loop's spawn ledge (checkpoint).
+		{ name = "Climb08_CritterLedge", x = 21.5, z = -202, sx = 12, sz = 12, top = B1 + 24, color = "terrace" },
 	},
-	-- Stone gates on the islands' rims where a stage or a way down leaves. Flush with the island.
-	gates = {
-		{ name = "DaisyNorthGate", x = 24, z = -124, sx = 10, sz = 8, top = B1 + 20, color = "terrace" },
-		{ name = "DaisyEastGate", x = 46, z = -82, sx = 8, sz = 8, top = B1 + 20, color = "terrace" },
-		{ name = "WindmillWestGate", x = 6, z = -246, sx = 8, sz = 10, top = B1 + 36, color = "terrace" },
-	},
-	-- The safe path home: off the Daisy island's south-east rim, east along its south face, then a
-	-- long ramp south down to the ground east of the plaza. Ramps 13° at most; about 110 studs.
-	safePath = {
-		width = 6,
-		lipHeight = 1,
-		points = {
-			v(14, B1 + 20, -52), -- on the island
-			v(14, B1 + 20, -42), -- off the rim
-			v(50, B1 + 12, -42),
-			v(60, B1 + 12, -42),
-			v(60, B1 + 0, 10), -- ground, east of the plaza
-		},
-	},
-	safeLane = { v(60, B1, 10), v(28.5, B1, 7) },
-	-- The fast drop: off the island's east gate, three jumps DOWN over 6-stud gaps onto 4x4 pads
-	-- (Standard band), then an 8x8 exit pad onto the ground.
-	fastStart = "DaisyEastGate",
-	fastDrop = {
-		{ name = "Fast01", x = 58, z = -82, sx = 4, sz = 4, top = B1 + 16 },
-		{ name = "Fast02", x = 68, z = -82, sx = 4, sz = 4, top = B1 + 11 },
-		{ name = "Fast03", x = 78, z = -82, sx = 4, sz = 4, top = B1 + 6 },
-		{ name = "Fast04_Exit", x = 90, z = -82, sx = 8, sz = 8, top = B1 + 2 },
-	},
-	fastLane = { v(90, B1, -77), v(24, B1, -18) },
-	safeArch = { v(10.5, B1 + 20, -48), v(17.5, B1 + 20, -48) },
-	fastArch = { v(50, B1 + 20, -85.5), v(50, B1 + 20, -78.5) },
-	-- Spawns hide on the island, not on the ledge: see Islands.Layer1 (hiding spots).
 	spawnOffsets = {},
-	-- Catch clouds (min, max corners), on the ground: under the Daisy island, the Loop's stones, the
-	-- fast drop and the Spur's stones (the gap between plot 1 and plot 2's pen, x 14..34), and the
-	-- cloud sea north of the plot ring under the other two islands and the Summit. They leave out
-	-- the plaza, the start pad and Climb01, the fast drop's exit pad, the safe path's last leg, the
-	-- plots and their pens, and the strip the Spur's way down crosses over plot 2's pen (a fall
-	-- there lands on hub ground, which is home anyway).
-	catchClouds = {
-		{ name = "CatchCloud_Daisy", min = v(-48, B1 - 6, -130), max = v(50, B1 + 3.8, -50) },
-		{ name = "CatchCloud_LoopStones", min = v(-64, B1 - 6, -78), max = v(-48, B1 + 3.8, -42) },
-		{ name = "CatchCloud_Fast", min = v(50, B1 - 6, -90), max = v(82, B1 + 3.8, -74) },
-		{ name = "CatchCloud_SpurStones", min = v(14, B1 - 6, -192), max = v(34, B1 + 3.8, -130) },
-		{ name = "CatchCloud_Sea", min = v(-200, B1 - 6, -330), max = v(140, B1 + 3.8, -192) },
-	},
 }
 
--- Layer 1's three zones (design-plan.md §4 "Zones: three per layer"). One linear course: the Loop
--- climbs onto the Daisy island; the Spur leaves its north gate for the Windmill island; the Summit
--- leaves the Windmill island's west gate for the Hilltop island. Built from ObbyKit pieces, so a
--- band swap is a one-word change here. Every island terrace and rest pad is a checkpoint.
---
--- Bands (layer 1): the Loop is Safe; the Spur mixes Safe and Standard (4 of its 7 jumps are
--- Standard); the Summit is Standard throughout, and no Tight jump.
---
--- Ways down: each upper island has a one-way walkway back toward the island below, ending in a
--- 13-stud drop onto it. The Daisy island has the safe path and the fast drop. A drop is higher than
--- any jump, so no walkway is a way up.
 do
 	local layout = Layouts.Layer1
 	local climb = layout.climb
 	local loopLedge = climb[#climb]
 	loopLedge.checkpoint = true
 	loopLedge.zone = "Loop"
-	local gates = {}
-	for _, gate in layout.gates do
-		gates[gate.name] = gate
+	local R = ISLAND_RADIUS
+
+	-- Daisy: its rim passes through the terrace's inner part.
+	local daisyZ = (loopLedge.z - loopLedge.sz / 2 + RIM_OVERLAP) - math.sqrt(R * R - loopLedge.x ^ 2)
+	local daisy = v(0, B1 + 24, daisyZ)
+	local function rimZ(center, x, side) -- z of the rim at x (side -1 north, +1 south)
+		return center.Z + side * math.sqrt(R * R - (x - center.X) ^ 2)
 	end
 
-	-- Spur (Windmill Spur): north off the Daisy island's north gate, rest pad after the first jump.
-	local spur = ObbyKit.course(gates.DaisyNorthGate, "Spur")
-	spur.jump("Spur01", "N", "Standard", 2)
-	spur.rest("Spur02_Rest", "N", "Safe", 2.5, { size = { 8, 8 } })
-	spur.jump("Spur03", "N", "Standard", 2.5)
-	spur.jump("Spur04", "N", "Standard", 2)
-	spur.jump("Spur05", "N", "Safe", 2.5, { size = { 6, 6 } })
-	spur.jump("Spur06", "N", "Standard", 2.5)
-	local spurLedge = spur.ledge("Spur07_SpawnLedge", "N", "Safe", 2, { size = { 12, 10 }, color = "terrace" })
+	local daisyEastGate = {
+		name = "DaisyEastGate",
+		x = daisy.X + R + 5 - RIM_OVERLAP,
+		z = daisy.Z,
+		sx = 10,
+		sz = 10,
+		top = daisy.Y,
+		color = "terrace",
+	}
+	local daisyFastGate = {
+		name = "DaisySouthGate",
+		x = 100,
+		z = rimZ(daisy, 100, 1) + 4 - RIM_OVERLAP,
+		sx = 8,
+		sz = 8,
+		top = daisy.Y,
+		color = "terrace",
+	}
 
-	-- Summit (Hilltop Summit): west off the Windmill island's west gate, Standard throughout, rest
-	-- pad in the middle.
-	local summit = ObbyKit.course(gates.WindmillWestGate, "Summit")
-	summit.jump("Summit01", "W", "Standard", 2.5)
-	summit.jump("Summit02", "W", "Standard", 2.5)
-	summit.jump("Summit03", "W", "Standard", 2)
-	summit.rest("Summit04_Rest", "W", "Standard", 2, { size = { 6, 6 } })
-	summit.jump("Summit05", "W", "Standard", 2.5)
-	summit.jump("Summit06", "W", "Standard", 2.5)
+	-- Spur (Windmill Spur): east off Daisy's east gate. 11 jumps up 28 studs; rest pads 2nd and 8th.
+	local spur = ObbyKit.course(daisyEastGate, "Spur")
+	spur.jump("Spur01", "E", "Standard", 2.5)
+	spur.rest("Spur02_Rest", "E", "Safe", 3, { size = { 8, 8 } })
+	spur.jump("Spur03", "E", "Standard", 2.5)
+	spur.jump("Spur04", "E", "Standard", 2.5)
+	spur.jump("Spur05", "E", "Safe", 3, { size = { 6, 6 } })
+	spur.jump("Spur06", "E", "Standard", 2.5)
+	spur.jump("Spur07", "E", "Standard", 2.5)
+	spur.rest("Spur08_Rest", "E", "Safe", 3, { size = { 8, 8 } })
+	spur.jump("Spur09", "E", "Standard", 2.5)
+	spur.jump("Spur10", "E", "Standard", 2.5)
+	local spurLedge = spur.ledge("Spur11_SpawnLedge", "E", "Safe", 1.5, { size = { 12, 12 }, color = "terrace" })
+	local windmill = v(spurLedge.x - spurLedge.sx / 2 + RIM_OVERLAP + R, spurLedge.top, spurLedge.z)
+
+	local windmillNorthGate = {
+		name = "WindmillNorthGate",
+		x = windmill.X,
+		z = windmill.Z - R - 5 + RIM_OVERLAP,
+		sx = 10,
+		sz = 10,
+		top = windmill.Y,
+		color = "terrace",
+	}
+
+	-- Summit (Hilltop Summit): north off Windmill's north gate. 11 Standard jumps up 28 studs, rest
+	-- pads 4th and 8th.
+	local summit = ObbyKit.course(windmillNorthGate, "Summit")
+	for i = 1, 11 do
+		local name = string.format("Summit%02d", i)
+		if i == 4 or i == 8 then
+			summit.rest(name .. "_Rest", "N", "Standard", 2.5, { size = { 6, 6 } })
+		else
+			summit.jump(name, "N", "Standard", 2.5)
+		end
+	end
 	local summitLedge =
-		summit.ledge("Summit07_SpawnLedge", "W", "Standard", 2, { size = { 10, 12 }, color = "terrace" })
+		summit.ledge("Summit12_SpawnLedge", "N", "Standard", 0.5, { size = { 12, 12 }, color = "terrace" })
+	local hilltop = v(summitLedge.x, summitLedge.top, summitLedge.z - summitLedge.sz / 2 + RIM_OVERLAP - R)
 
-	-- The Loop's stray nook: a wide Safe pad beside Climb03, west, no detour.
-	local loopNook = ObbyKit.nook("Loop_Nook", climb[4], "W", "Loop")
+	layout.islandCenters = { Daisy = daisy, Windmill = windmill, Hilltop = hilltop }
+	layout.gates = { daisyEastGate, daisyFastGate, windmillNorthGate }
+
+	-- The safe path home: off Daisy's south rim at x 160, two long ramps down to the ground inside
+	-- the plot ring (between plots 2 and 3). Ramps about 13°.
+	local safeStartZ = rimZ(daisy, 160, 1) - 6
+	layout.safePath = {
+		width = 6,
+		lipHeight = 1,
+		points = {
+			v(160, daisy.Y, safeStartZ),
+			v(160, daisy.Y, safeStartZ + 12),
+			v(160, B1 + 13, -203),
+			v(150, B1 + 13, -203),
+			v(150, B1 + 0, -146),
+		},
+	}
+	layout.safeLane = { v(150, B1, -146), v(24, B1, -18) }
+	-- The fast drop: off Daisy's south gate, four jumps DOWN over 6-stud gaps onto 4x4 pads
+	-- (Standard band), then an 8x8 exit pad by the plot ring.
+	layout.fastStart = "DaisySouthGate"
+	local f = daisyFastGate.z + daisyFastGate.sz / 2
+	layout.fastDrop = {
+		{ name = "Fast01", x = 100, z = f + 8, sx = 4, sz = 4, top = B1 + 20 },
+		{ name = "Fast02", x = 100, z = f + 18, sx = 4, sz = 4, top = B1 + 15 },
+		{ name = "Fast03", x = 100, z = f + 28, sx = 4, sz = 4, top = B1 + 10 },
+		{ name = "Fast04", x = 100, z = f + 38, sx = 4, sz = 4, top = B1 + 5 },
+		{ name = "Fast05_Exit", x = 100, z = f + 50, sx = 8, sz = 8, top = B1 + 2 },
+	}
+	layout.fastLane = { v(100, B1, f + 54), v(17, B1, -25) }
+	layout.safeArch = { v(156.5, daisy.Y, safeStartZ + 6), v(163.5, daisy.Y, safeStartZ + 6) }
+	layout.fastArch = { v(96.5, daisy.Y, f), v(103.5, daisy.Y, f) }
+
+	-- Catch clouds (min, max corners), low over the ground (the sea's top is 3.8): one sea under
+	-- all three islands and the Spur and Summit, plus strips under the Loop's stones (not the start
+	-- pad) and the fast drop's lower jumps (not its exit pad). The sea reaches 200 studs past each
+	-- island's main body (its rim bumps reach 90), so no jump off a rim clears it; past the hub's
+	-- Baseplate its floor is the only floor. The safe path's last leg and the ground inside the plot
+	-- ring stay clear.
+	layout.catchClouds = {
+		{
+			name = "CatchCloud_Sea",
+			min = v(daisy.X - R - 200, B1 - 6, hilltop.Z - R - 200),
+			max = v(windmill.X + R + 200, B1 + 3.8, -200),
+		},
+		{ name = "CatchCloud_LoopStones", min = v(-52, B1 - 6, -200), max = v(30, B1 + 3.8, -171) },
+		{ name = "CatchCloud_Fast", min = v(94, B1 - 6, -230), max = v(106, B1 + 3.8, f + 42) },
+	}
+
+	-- The Loop's stray nook: a wide Safe pad beside Climb03, south, no detour.
+	local loopNook = ObbyKit.nook("Loop_Nook", climb[4], "S", "Loop")
 
 	local function walkway(name, ledge, points, dropTo)
 		return {
@@ -168,6 +210,15 @@ do
 		}
 	end
 
+	-- Ways down: a long wooden bridge off each upper island, 60 studs clear of its stage, gently
+	-- down toward the island below, ending 14 studs over it: walk off and drop.
+	local spurBridgeZ = daisy.Z + 60
+	local spurFrom = windmill.X - math.sqrt(R * R - 60 ^ 2) + 10
+	local spurTo = daisy.X + math.sqrt(R * R - 60 ^ 2) - 10
+	local summitBridgeX = hilltop.X + 60
+	local summitFrom = hilltop.Z + math.sqrt(R * R - 60 ^ 2) - 8
+	local summitTo = windmill.Z - math.sqrt(R * R - 60 ^ 2) + 10
+
 	layout.zones = {
 		{
 			name = "Loop",
@@ -178,6 +229,7 @@ do
 			pads = {}, -- the Loop's pads are layout.climb
 			ledge = loopLedge,
 			nooks = { loopNook },
+			arch = { v(-66, climb[1].top, -193.5), v(-66, climb[1].top, -186.5) },
 		},
 		{
 			name = "Spur",
@@ -188,16 +240,15 @@ do
 			pads = spur.pads,
 			ledge = spurLedge,
 			nooks = { spur.pads[2] },
-			-- Starts under an arch on the Daisy north gate's outer edge.
-			arch = { v(20.5, B1 + 20, -128), v(27.5, B1 + 20, -128) },
-			-- Way down: south from the Windmill island over the plot ring (10+ studs east of the
-			-- Spur's stones), then west over the Daisy island; walk off its end and drop 13.
+			arch = {
+				v(daisyEastGate.x + 5, daisy.Y, daisy.Z - 3.5),
+				v(daisyEastGate.x + 5, daisy.Y, daisy.Z + 3.5),
+			},
 			wayDown = walkway("SpurWayDown", spurLedge, {
-				v(40, B1 + 36, -214),
-				v(40, B1 + 33, -118),
-				v(30, B1 + 33, -118),
-			}, v(26, B1 + 20, -118)),
-			wayDownArch = { v(36.5, B1 + 36, -214), v(43.5, B1 + 36, -214) },
+				v(spurFrom, windmill.Y, spurBridgeZ),
+				v(spurTo, daisy.Y + 14, spurBridgeZ),
+			}, v(spurTo - 4, daisy.Y, spurBridgeZ)),
+			wayDownArch = { v(spurFrom, windmill.Y, spurBridgeZ - 3.5), v(spurFrom, windmill.Y, spurBridgeZ + 3.5) },
 			wayDownText = "to Daisy island: safe path or fast drop",
 		},
 		{
@@ -209,20 +260,22 @@ do
 			pads = summit.pads,
 			ledge = summitLedge,
 			nooks = { summit.pads[4] },
-			arch = { v(2, B1 + 36, -249.5), v(2, B1 + 36, -242.5) },
-			-- Way down: east from the Hilltop island, 20+ studs south of the Summit's stones, over
-			-- the Windmill island; walk off its end and drop 13.
+			arch = {
+				v(windmill.X - 3.5, windmill.Y, windmillNorthGate.z - 5),
+				v(windmill.X + 3.5, windmill.Y, windmillNorthGate.z - 5),
+			},
 			wayDown = walkway("SummitWayDown", summitLedge, {
-				v(-100, B1 + 52, -272),
-				v(22, B1 + 49, -272),
-			}, v(28, B1 + 36, -272)),
-			wayDownArch = { v(-100, B1 + 52, -275.5), v(-100, B1 + 52, -268.5) },
+				v(summitBridgeX, hilltop.Y, summitFrom),
+				v(summitBridgeX, windmill.Y + 14, summitTo),
+			}, v(summitBridgeX, windmill.Y, summitTo + 4)),
+			wayDownArch = {
+				v(summitBridgeX - 3.5, hilltop.Y, summitFrom),
+				v(summitBridgeX + 3.5, hilltop.Y, summitFrom),
+			},
 			wayDownText = "to Windmill island, then Daisy island",
 		},
 	}
-	-- The Loop's entry arch over the start pad's west edge, and the zone board beside it.
-	layout.zones[1].arch = { v(-36, climb[1].top, -39.5), v(-36, climb[1].top, -32.5) }
-	layout.zoneBoard = { x = -14, z = -36, top = B1 }
+	layout.zoneBoard = { x = -40, z = -178, top = B1 }
 end
 
 -- Layer 2: Kite Cliffs, floating at Config.World.Layers[2].baseY above the plaza ---------------------
