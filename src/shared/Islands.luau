@@ -173,13 +173,13 @@ Islands.Layer1 = {
 	},
 
 	-- Windmill island (Spur): farmland, a big windmill on its hill, a barnyard, an orchard and a
-	-- patchwork of wheat fields. Course spots on the rim: the Spur's terrace (-247, 0) west; the
+	-- patchwork of wheat fields. Course spots on the rim: the Spur's terrace (-253, 0) west; the
 	-- bridge down to Daisy starts at (-233, 60); the Summit's gate (0, -252) north; the bridge down
 	-- from Hilltop lands at (60, -235).
 	Windmill = {
 		zone = "Spur",
 		title = "Windmill Spur",
-		depth = 40,
+		depth = 110,
 		lobes = {
 			{ 0, 0, 250 },
 			{ 250, 40, 90 },
@@ -290,7 +290,7 @@ Islands.Layer1 = {
 	Hilltop = {
 		zone = "Summit",
 		title = "Hilltop Summit",
-		depth = 64,
+		depth = 130,
 		lobes = {
 			{ 0, 0, 250 },
 			{ 0, -260, 90 },

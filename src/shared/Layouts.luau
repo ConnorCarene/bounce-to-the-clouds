@@ -25,27 +25,30 @@ end
 
 -- Layer 1: Meadow Hills, three big sky islands north of the plaza -----------------------------------
 --
--- Layer 1 is three floating islands, one per zone, each about 500 studs across, joined by the obby
--- stages (docs/sky-islands-layer1.md). The islands themselves (terrain and props) are built by
--- IslandBuilder from Islands.Layer1; this table is the course: the stepping stones, the stone
--- terraces and gates where the course meets each island, the ways down, and the volumes. Each
--- island's center is worked out here from where its stage lands (`islandCenters`), so a change to
--- a stage moves its island with it.
+-- Layer 1 is three floating islands, one per zone, each about 500 studs across, stacked 200 studs
+-- apart in height (docs/sky-islands-layer1.md). The islands themselves (terrain and props) are
+-- built by IslandBuilder from Islands.Layer1; this table is the course: the Loop's stepping
+-- stones, the stone terraces and gates on each island's rim, the ways down, and the volumes. The
+-- island centers are worked out here (`islandCenters`): Daisy's from where the Loop lands, the
+-- others from Daisy's.
 --
 --   Daisy island (Loop)     top 24, north of the plot ring. The Loop's stones run east along its
 --                           south cliff from a start pad just past plot 1, then step onto its
 --                           south terrace.
---   Windmill island (Spur)  top 52, east of Daisy. The Spur's stones leave Daisy's east gate.
---   Hilltop island (Summit) top 80, north of Windmill. The Summit's stones leave Windmill's north
---                           gate.
+--   Windmill island (Spur)  top 224, east of Daisy. Its stage will climb from Daisy's east gate
+--                           to its west terrace (not built yet: Connor is designing it).
+--   Hilltop island (Summit) top 424, north of Windmill. Its stage will climb from Windmill's north
+--                           gate to its south terrace (not built yet).
 --
 -- Pads float (style "float"), with a rock underside added by IslandBuilder. Each island is its
--- zone's spawn ledge: the terrace where the course lands is the checkpoint, and the critters hide
--- anywhere on the island (hiding spots in Islands).
+-- zone's spawn ledge: its landing terrace is the checkpoint, and the critters hide anywhere on the
+-- island (hiding spots in Islands).
 
 local ISLAND_RADIUS = 250 -- each island's main lobe (Islands: lobes[1]); bumps take it past 500 across
 -- A terrace or gate sits this far into the island's rim, the rest sticks out over the edge.
 local RIM_OVERLAP = 3
+-- How much higher each island is than the one below it.
+local ISLAND_RISE = 200
 
 Layouts.Layer1 = {
 	index = 1,
@@ -106,20 +109,12 @@ do
 		color = "terrace",
 	}
 
-	-- Spur (Windmill Spur): east off Daisy's east gate. 11 jumps up 28 studs; rest pads 2nd and 8th.
-	local spur = ObbyKit.course(daisyEastGate, "Spur")
-	spur.jump("Spur01", "E", "Standard", 2.5)
-	spur.rest("Spur02_Rest", "E", "Safe", 3, { size = { 8, 8 } })
-	spur.jump("Spur03", "E", "Standard", 2.5)
-	spur.jump("Spur04", "E", "Standard", 2.5)
-	spur.jump("Spur05", "E", "Safe", 3, { size = { 6, 6 } })
-	spur.jump("Spur06", "E", "Standard", 2.5)
-	spur.jump("Spur07", "E", "Standard", 2.5)
-	spur.rest("Spur08_Rest", "E", "Safe", 3, { size = { 8, 8 } })
-	spur.jump("Spur09", "E", "Standard", 2.5)
-	spur.jump("Spur10", "E", "Standard", 2.5)
-	local spurLedge = spur.ledge("Spur11_SpawnLedge", "E", "Safe", 1.5, { size = { 12, 12 }, color = "terrace" })
-	local windmill = v(spurLedge.x - spurLedge.sx / 2 + RIM_OVERLAP + R, spurLedge.top, spurLedge.z)
+	-- Windmill and Hilltop are much higher than the island below (200 studs each, Connor
+	-- 2026-12-09). The stages that will climb up to them aren't built yet (Connor is designing
+	-- them): for now each island has its landing terrace (the zone's spawn ledge and checkpoint)
+	-- facing the island below, and the lower island has a stone gate where the stage will start.
+	local windmill = v(daisy.X + 615, daisy.Y + ISLAND_RISE, daisy.Z)
+	local hilltop = v(windmill.X, windmill.Y + ISLAND_RISE, windmill.Z - 630)
 
 	local windmillNorthGate = {
 		name = "WindmillNorthGate",
@@ -130,21 +125,35 @@ do
 		top = windmill.Y,
 		color = "terrace",
 	}
-
-	-- Summit (Hilltop Summit): north off Windmill's north gate. 11 Standard jumps up 28 studs, rest
-	-- pads 4th and 8th.
-	local summit = ObbyKit.course(windmillNorthGate, "Summit")
-	for i = 1, 11 do
-		local name = string.format("Summit%02d", i)
-		if i == 4 or i == 8 then
-			summit.rest(name .. "_Rest", "N", "Standard", 2.5, { size = { 6, 6 } })
-		else
-			summit.jump(name, "N", "Standard", 2.5)
-		end
+	-- The landing terraces: on the rim facing the island below, like the Loop's.
+	local spurLedge = {
+		name = "SpurLedge",
+		x = windmill.X - R - 6 + RIM_OVERLAP,
+		z = windmill.Z,
+		sx = 12,
+		sz = 12,
+		top = windmill.Y,
+		color = "terrace",
+		checkpoint = true,
+		zone = "Spur",
+	}
+	local summitLedge = {
+		name = "SummitLedge",
+		x = hilltop.X,
+		z = hilltop.Z + R + 6 - RIM_OVERLAP,
+		sx = 12,
+		sz = 12,
+		top = hilltop.Y,
+		color = "terrace",
+		checkpoint = true,
+		zone = "Summit",
+	}
+	-- Until the stages exist, a stray waits on the meadow a little way in from each terrace.
+	local function islandNook(name, ledge, dx, dz)
+		return { name = name, x = ledge.x + dx, z = ledge.z + dz, sx = 6, sz = 6, top = ledge.top, onIsland = true }
 	end
-	local summitLedge =
-		summit.ledge("Summit12_SpawnLedge", "N", "Standard", 0.5, { size = { 12, 12 }, color = "terrace" })
-	local hilltop = v(summitLedge.x, summitLedge.top, summitLedge.z - summitLedge.sz / 2 + RIM_OVERLAP - R)
+	local spurNook = islandNook("Spur_Nook", spurLedge, 30, -24)
+	local summitNook = islandNook("Summit_Nook", summitLedge, 24, -30)
 
 	layout.islandCenters = { Daisy = daisy, Windmill = windmill, Hilltop = hilltop }
 	layout.gates = { daisyEastGate, daisyFastGate, windmillNorthGate }
@@ -180,7 +189,7 @@ do
 	layout.fastArch = { v(96.5, daisy.Y, f), v(103.5, daisy.Y, f) }
 
 	-- Catch clouds (min, max corners), low over the ground (the sea's top is 3.8): one sea under
-	-- all three islands and the Spur and Summit, plus strips under the Loop's stones (not the start
+	-- all three islands and the gaps between them, plus strips under the Loop's stones (not the start
 	-- pad) and the fast drop's lower jumps (not its exit pad). The sea reaches 200 studs past each
 	-- island's main body (its rim bumps reach 90), so no jump off a rim clears it; past the hub's
 	-- Baseplate its floor is the only floor. The safe path's last leg and the ground inside the plot
@@ -210,8 +219,9 @@ do
 		}
 	end
 
-	-- Ways down: a long wooden bridge off each upper island, 60 studs clear of its stage, gently
-	-- down toward the island below, ending 14 studs over it: walk off and drop.
+	-- Ways down: a long, nearly flat wooden bridge off each upper island, 60 studs clear of where
+	-- its stage will climb, out over the island below. Walk off its end and drop about 200 studs
+	-- onto it (the drop is a route zone, so a carried critter rides down with you).
 	local spurBridgeZ = daisy.Z + 60
 	local spurFrom = windmill.X - math.sqrt(R * R - 60 ^ 2) + 10
 	local spurTo = daisy.X + math.sqrt(R * R - 60 ^ 2) - 10
@@ -237,19 +247,19 @@ do
 			island = "Windmill",
 			pips = 2,
 			color = "spurArch",
-			pads = spur.pads,
+			pads = { spurLedge },
 			ledge = spurLedge,
-			nooks = { spur.pads[2] },
+			nooks = { spurNook },
 			arch = {
 				v(daisyEastGate.x + 5, daisy.Y, daisy.Z - 3.5),
 				v(daisyEastGate.x + 5, daisy.Y, daisy.Z + 3.5),
 			},
 			wayDown = walkway("SpurWayDown", spurLedge, {
 				v(spurFrom, windmill.Y, spurBridgeZ),
-				v(spurTo, daisy.Y + 14, spurBridgeZ),
+				v(spurTo, windmill.Y - 4, spurBridgeZ),
 			}, v(spurTo - 4, daisy.Y, spurBridgeZ)),
 			wayDownArch = { v(spurFrom, windmill.Y, spurBridgeZ - 3.5), v(spurFrom, windmill.Y, spurBridgeZ + 3.5) },
-			wayDownText = "to Daisy island: safe path or fast drop",
+			wayDownText = "walk off the end: a long drop to Daisy island",
 		},
 		{
 			name = "Summit",
@@ -257,22 +267,22 @@ do
 			island = "Hilltop",
 			pips = 3,
 			color = "summitArch",
-			pads = summit.pads,
+			pads = { summitLedge },
 			ledge = summitLedge,
-			nooks = { summit.pads[4] },
+			nooks = { summitNook },
 			arch = {
 				v(windmill.X - 3.5, windmill.Y, windmillNorthGate.z - 5),
 				v(windmill.X + 3.5, windmill.Y, windmillNorthGate.z - 5),
 			},
 			wayDown = walkway("SummitWayDown", summitLedge, {
 				v(summitBridgeX, hilltop.Y, summitFrom),
-				v(summitBridgeX, windmill.Y + 14, summitTo),
+				v(summitBridgeX, hilltop.Y - 4, summitTo),
 			}, v(summitBridgeX, windmill.Y, summitTo + 4)),
 			wayDownArch = {
 				v(summitBridgeX - 3.5, hilltop.Y, summitFrom),
 				v(summitBridgeX + 3.5, hilltop.Y, summitFrom),
 			},
-			wayDownText = "to Windmill island, then Daisy island",
+			wayDownText = "walk off the end: a long drop to Windmill island",
 		},
 	}
 	layout.zoneBoard = { x = -40, z = -178, top = B1 }

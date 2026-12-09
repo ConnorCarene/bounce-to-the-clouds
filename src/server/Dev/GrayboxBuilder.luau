@@ -763,8 +763,12 @@ local function buildZones(layout, layer, routeZones)
 			if pad.checkpoint then
 				tagCheckpoint(part, index, zone.name)
 			end
-			local from = byName[pad.from]
-			jumpZone(string.format("RouteZone_%s", pad.name), from, pad, routeZones, index)
+			-- A pad with no `from` stands alone (an island's landing terrace while its stage isn't
+			-- built): no jump into it.
+			if pad.from then
+				local from = byName[pad.from]
+				jumpZone(string.format("RouteZone_%s", pad.name), from, pad, routeZones, index)
+			end
 		end
 		-- Spawn ledge: checkpoint and spawns (the Loop's spawns are made by buildRoutes).
 		local ledgePart = zoneFolder:FindFirstChild(zone.ledge.name)
@@ -788,7 +792,8 @@ local function buildZones(layout, layer, routeZones)
 		end
 		-- Stray nooks: a rest pad is one already; the Loop's is its own pad beside the path.
 		for _, nookPad in zone.nooks do
-			if not byName[nookPad.name] then
+			-- An island nook (`onIsland`) is just a spot on the meadow: no pad.
+			if not byName[nookPad.name] and not nookPad.onIsland then
 				byName[nookPad.name] = nookPad
 				local part = buildPad(nookPad, layout, zoneFolder, COLORS.nook)
 				part:SetAttribute("Zone", zone.name)
@@ -1112,6 +1117,9 @@ function GrayboxBuilder.auditZones(layerIndex)
 			end
 		end
 		for _, pad in pads do
+			if not pad.from or pad.onIsland then
+				continue
+			end
 			local a = layer:FindFirstChild(pad.from, true)
 			local b = layer:FindFirstChild(pad.name, true)
 			local gap, rise, landing = measure(a, b)
