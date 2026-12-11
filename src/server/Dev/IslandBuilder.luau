@@ -25,6 +25,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local CanalHouses = require(script.Parent.CanalHouses)
+local NatureKit = require(script.Parent.NatureKit)
 
 local IslandBuilder = {}
 
@@ -285,6 +286,25 @@ local function flattenTop(island)
 		end
 	end
 	terrain:WriteVoxels(region, 4, materials, occupancies)
+end
+
+-- With Studio's shorelines terrain, water lives in its own channel: a water fill no longer
+-- replaces solid voxels, and WriteVoxels in flattenTop wipes it. That left the ponds and the
+-- canal as grass (found 2026-12-11). So the water goes back in after flattening; streams are filled later
+-- by waterfalls().
+local function refillWater(island)
+	-- Water only fills empty space now, so each basin is dug out (air) before it's filled.
+	for _, pond in island.ponds or {} do
+		local cf = CFrame.new(pond[1], island.top - 3.5, pond[2])
+		terrain:FillCylinder(cf + Vector3.new(0, 4, 0), 15, pond[3], Enum.Material.Air)
+		terrain:FillCylinder(cf, 7, pond[3], WATER)
+	end
+	for _, c in (island.village and island.village.canals) or {} do
+		local cf = CFrame.new((c.x0 + c.x1) / 2, island.top - 4, (c.z0 + c.z1) / 2)
+		local size = Vector3.new(c.x1 - c.x0, 8, c.z1 - c.z0)
+		terrain:FillBlock(cf + Vector3.new(0, 4, 0), size + Vector3.new(0, 8, 0), Enum.Material.Air)
+		terrain:FillBlock(cf, size, WATER)
+	end
 end
 
 -- Canal village ---------------------------------------------------------------------------------------
@@ -780,7 +800,30 @@ end
 
 -- Cloud shrubs: white puff clusters the disguised critters blend into. Solid, so the hunt's
 -- clouds never spawn inside one.
+local GROUND_CLOUD_WIDTH = { Nat_CloudGround_A = 4.6, Nat_CloudGround_B = 6, Nat_CloudGround_C = 7.5 }
+
 local function cloudShrub(position: Vector3, size: number, parent: Instance)
+	if NatureKit.available() then
+		-- The kit's ground cloud, about as wide as the old puff cluster (7 * size), made solid.
+		local piece = NatureKit.pick(NatureKit.GROUND_CLOUDS, rng)
+		local m = NatureKit.place(
+			piece,
+			NatureKit.yawed(position + Vector3.new(0, 0.3, 0), rng),
+			parent,
+			7 * size / GROUND_CLOUD_WIDTH[piece]
+		)
+		if m then
+			m.Name = "CloudShrub"
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") and not string.find(p.Name, "Outline") then
+					p.CanCollide = true
+					p.CanQuery = true
+					p.CollisionFidelity = Enum.CollisionFidelity.Hull
+				end
+			end
+			return m
+		end
+	end
 	local m = model("CloudShrub", parent)
 	local count = rng:NextInteger(3, 5)
 	for i = 1, count do
@@ -802,6 +845,22 @@ end
 
 local function daisies(island, patch, parent: Instance)
 	local m = model("Daisies", parent)
+	if NatureKit.available() then
+		-- The kit's clumps hold about three flowers each.
+		NatureKit.flowerPatch(
+			Vector3.new(patch[1], 0, patch[2]),
+			patch[3],
+			math.max(2, math.ceil(patch[4] / 3)),
+			m,
+			rng,
+			function(x, z)
+				return groundY(island, x, z)
+			end,
+			0.2,
+			1.3
+		)
+		return m
+	end
 	for _ = 1, patch[4] do
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local dist = math.sqrt(rng:NextNumber()) * patch[3]
@@ -835,11 +894,9 @@ local function waterfalls(island, parent: Instance)
 		local streamStart = from + dir * (pond[3] - 1)
 		local length = (rim - streamStart).Magnitude
 		if length > 0.5 then
-			terrain:FillBlock(
-				CFrame.lookAt(streamStart, rim) * CFrame.new(0, island.top - 2, -length / 2),
-				Vector3.new(6, 2, length),
-				WATER
-			)
+			local streamCf = CFrame.lookAt(streamStart, rim) * CFrame.new(0, island.top - 2, -length / 2)
+			terrain:FillBlock(streamCf * CFrame.new(0, 2, 0), Vector3.new(6, 6, length), Enum.Material.Air)
+			terrain:FillBlock(streamCf, Vector3.new(6, 2, length), WATER)
 		end
 		local top = island.top - 0.4
 		local bottom = 1
@@ -890,6 +947,27 @@ local function waterfalls(island, parent: Instance)
 	return f
 end
 
+-- Places a solid kit piece (rock, stump, log) unless it would touch a solid part of the course
+-- (Workspace.Graybox: stones, gates, ramps, ledges), so scenery never changes a jump.
+local function placeClear(piece: string, cf: CFrame, parent: Instance, scale: number?): Model?
+	local m = NatureKit.place(piece, cf, parent, scale)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	if not m or not graybox then
+		return m
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { graybox }
+	local box, size = m:GetBoundingBox()
+	for _, hit in Workspace:GetPartBoundsInBox(box, size + Vector3.new(3, 3, 3), params) do
+		if hit.CanCollide then
+			m:Destroy()
+			return nil
+		end
+	end
+	return m
+end
+
 -- Boulders along the rim, half sunk.
 local function boulders(island, parent: Instance)
 	local f = folder("Boulders", parent)
@@ -900,6 +978,16 @@ local function boulders(island, parent: Instance)
 			local z = lobe[2] + math.sin(angle) * (lobe[3] - 2.5)
 			-- only on the outer rim, not inside another lobe
 			if not insideLobes(island, x + math.cos(angle) * 4, z + math.sin(angle) * 4) then
+				if NatureKit.available() then
+					local list = if rng:NextNumber() < 0.3 then NatureKit.ROCKS else NatureKit.SMALL_ROCKS
+					placeClear(
+						NatureKit.pick(list, rng),
+						NatureKit.yawed(Vector3.new(x, island.top, z), rng),
+						f,
+						rng:NextNumber(0.9, 1.3)
+					)
+					continue
+				end
 				ball(Vector3.new(x, island.top - 0.3, z), rng:NextNumber(2, 4), COLORS.boulder, f, true).Material =
 					Enum.Material.Rock
 			end
@@ -1007,6 +1095,21 @@ end
 
 local function placeTree(island, kind: string, x: number, z: number, size: number, y: number?, parent: Instance)
 	local position = Vector3.new(x, y or groundY(island, x, z), z)
+	if NatureKit.available() then
+		-- Kit trees at about the old trees' heights (round ~18 * size, hero ~24 * size). Round trees
+		-- come as plain, blossom or fruit for variety; orchards ask for "fruit".
+		if kind == "hero" then
+			NatureKit.landmark(position, 24 * size, parent, rng)
+			return
+		end
+		local family = kind
+		if kind == "round" then
+			local roll = rng:NextNumber()
+			family = if roll < 0.2 then "blossom" elseif roll < 0.32 then "fruit" else "round"
+		end
+		NatureKit.tree(family, position, 18 * size, parent, rng)
+		return
+	end
 	if kind == "hero" then
 		heroTree(position, size, parent)
 	elseif kind == "pine" then
@@ -1027,7 +1130,7 @@ local function scatterTrees(island, space, parent: Instance)
 				local x = o.x + (col - (o.cols + 1) / 2) * o.spacing
 				local z = o.z + (row - (o.rows + 1) / 2) * o.spacing
 				if space.free(x, z, 3) then
-					placeTree(island, "round", x, z, rng:NextNumber(0.8, 0.95), nil, parent)
+					placeTree(island, "fruit", x, z, rng:NextNumber(0.8, 0.95), nil, parent)
 					space.take(x, z, 4)
 				end
 			end
@@ -1100,6 +1203,97 @@ local function scatterFlowers(island, parent: Instance)
 			local x, z = rng:NextNumber(minX, maxX), rng:NextNumber(minZ, maxZ)
 			if insideLobes(island, x, z, 12) then
 				daisies(island, { x, z, rng:NextNumber(6, 12), rng:NextInteger(6, 12) }, parent)
+				break
+			end
+		end
+	end
+end
+
+-- Nature-kit extras: reeds round the ponds and lily pads on them, stumps, logs and mushroom rings
+-- in the groves, and rock clusters over the open meadow. Placed through `space`, so they keep off
+-- paths, steps, hiding spots, buildings and the village like the trees do. Only reeds and lilies
+-- (no collision) go in the ponds' clear ring.
+local function natureExtras(island, space, parent: Instance)
+	if not NatureKit.available() then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { terrain }
+	params.IgnoreWater = false
+	for _, pond in island.ponds or {} do
+		local px, pz, pr = pond[1], pond[2], pond[3]
+		local hit = Workspace:Raycast(Vector3.new(px, island.top + 20, pz), Vector3.new(0, -40, 0), params)
+		local water = if hit and hit.Material == WATER then hit.Position.Y else island.top - 0.5
+		local fallDir = if pond.fall
+			then (Vector3.new(pond.fall[1], 0, pond.fall[2]) - Vector3.new(px, 0, pz)).Unit
+			else nil
+		for i = 1, math.floor(pr * 0.8) do
+			local a = i * 2 * math.pi / math.floor(pr * 0.8) + jitter(0.15)
+			local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+			if fallDir and dir:Dot(fallDir) > 0.85 then
+				continue -- leave the stream's mouth open
+			end
+			local r = pr + rng:NextNumber(0.3, 1.8)
+			local x, z = px + dir.X * r, pz + dir.Z * r
+			if rng:NextNumber() < 0.7 then
+				NatureKit.place(
+					NatureKit.pick(NatureKit.REEDS, rng),
+					NatureKit.yawed(Vector3.new(x, island.top, z), rng),
+					parent
+				)
+			end
+		end
+		for _ = 1, math.max(1, math.floor(pr / 3)) do
+			local a = rng:NextNumber(0, 2 * math.pi)
+			local r = math.sqrt(rng:NextNumber()) * pr * 0.65
+			NatureKit.place(
+				NatureKit.pick(NatureKit.LILIES, rng),
+				NatureKit.yawed(Vector3.new(px + math.cos(a) * r, water, pz + math.sin(a) * r), rng),
+				parent
+			)
+		end
+	end
+	for _, g in island.groves or {} do
+		for k = 1, 3 do
+			local x, z = space.near(g[1], g[2], g[3] + 6, 4)
+			if x then
+				local list = if k == 1 then NatureKit.MUSHROOMS elseif k == 2 then NatureKit.STUMPS else NatureKit.LOGS
+				placeClear(
+					NatureKit.pick(list, rng),
+					NatureKit.yawed(Vector3.new(x, groundY(island, x, z), z), rng),
+					parent
+				)
+				space.take(x, z, 4)
+			end
+		end
+	end
+	local minX, maxX, minZ, maxZ = bounds(island)
+	for _ = 1, math.floor((island.scatterTrees or 0) / 2) do
+		for _ = 1, 30 do
+			local x, z = rng:NextNumber(minX, maxX), rng:NextNumber(minZ, maxZ)
+			if space.free(x, z, 7) then
+				local cluster = model("Rocks", parent)
+				local y = groundY(island, x, z)
+				local big = if rng:NextNumber() < 0.4 then NatureKit.BOULDERS else NatureKit.ROCKS
+				placeClear(NatureKit.pick(big, rng), NatureKit.yawed(Vector3.new(x, y, z), rng), cluster)
+				for _ = 1, rng:NextInteger(1, 2) do
+					local a = rng:NextNumber(0, 2 * math.pi)
+					local sx, sz = x + math.cos(a) * 5, z + math.sin(a) * 5
+					placeClear(
+						NatureKit.pick(NatureKit.SMALL_ROCKS, rng),
+						NatureKit.yawed(Vector3.new(sx, groundY(island, sx, sz), sz), rng),
+						cluster
+					)
+				end
+				local a = rng:NextNumber(0, 2 * math.pi)
+				local qx, qz = x + math.cos(a) * 4, z + math.sin(a) * 4
+				placeClear(
+					NatureKit.pick(NatureKit.PEBBLES, rng),
+					NatureKit.yawed(Vector3.new(qx, groundY(island, qx, qz), qz), rng),
+					cluster
+				)
+				space.take(x, z, 8)
 				break
 			end
 		end
@@ -1186,9 +1380,11 @@ local function buildIsland(name: string, parent: Instance)
 	scatterShrubs(island, space, folder("CloudShrubs", root))
 	scatterTrees(island, space, folder("Trees", root))
 	scatterFlowers(island, folder("Flowers", root))
-	waterfalls(island, root)
 	flattenTop(island)
+	refillWater(island)
+	waterfalls(island, root)
 	boulders(island, root)
+	natureExtras(island, space, folder("Nature", root))
 	buildSubIslands(island, root)
 
 	-- Feature slots: empty anchors for later features (mini-obbies, secrets, NPCs).

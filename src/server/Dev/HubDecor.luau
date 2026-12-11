@@ -6,7 +6,9 @@
 	  with a short spur to each, spokes from the plaza east, south and west, a path to the Loop's
 	  start pad, and paving along the safe path's and fast drop's walk-home lanes.
 	- Props from the canal-house kit (street lamps, planters), plus simple wooden benches, round
-	  flower beds with a little tree, bushes and trees out by the cloud edge, and flower patches.
+	  flower beds with a little tree, trees, bushes and rock clusters out by the cloud edge, and
+	  flower patches, small rocks and mushroom rings over the grass. Trees, bushes, flowers and
+	  rocks come from the nature kit (NatureKit) when ServerStorage.NatureKit is in the place.
 
 	Directions are degrees clockwise from north (-Z, where Nest01 sits): 90 is east (+X).
 	Paths sit a few hundredths of a stud apart in height so overlapping ones never flicker, all
@@ -22,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local CanalHouses = require(script.Parent.CanalHouses)
+local NatureKit = require(script.Parent.NatureKit)
 
 local HubDecor = {}
 
@@ -296,6 +299,13 @@ local function bench(at: Vector3, facing: Vector3, parent: Instance)
 end
 
 local function tree(at: Vector3, size: number, parent: Instance)
+	if NatureKit.available() then
+		-- Kit trees, about 14 * size tall: mostly round, some blossom and fruit trees.
+		local roll = rng:NextNumber()
+		local family = if roll < 0.3 then "blossom" elseif roll < 0.45 then "fruit" else "round"
+		NatureKit.tree(family, at, 14 * size, parent, rng)
+		return
+	end
 	local m = Instance.new("Model")
 	m.Name = "Tree"
 	local height = 6 * size
@@ -326,6 +336,13 @@ local function tree(at: Vector3, size: number, parent: Instance)
 end
 
 local function bush(at: Vector3, size: number, parent: Instance)
+	if NatureKit.available() then
+		local m = NatureKit.place(NatureKit.pick(NatureKit.BUSHES, rng), NatureKit.yawed(at, rng), parent, size)
+		if m then
+			m.Name = "Bush"
+		end
+		return
+	end
 	for _ = 1, rng:NextInteger(2, 3) do
 		local d = rng:NextNumber(2.5, 4) * size
 		soft(part({
@@ -340,6 +357,15 @@ local function bush(at: Vector3, size: number, parent: Instance)
 end
 
 local function flowers(at: Vector3, radius: number, count: number, parent: Instance, baseTop: number)
+	if NatureKit.available() then
+		local m = Instance.new("Model")
+		m.Name = "Flowers"
+		NatureKit.flowerPatch(at, radius, math.max(2, math.ceil(count / 3)), m, rng, function()
+			return baseTop
+		end, 0.45, 1.5)
+		m.Parent = parent
+		return
+	end
 	local color = COLORS.flowers[rng:NextInteger(1, #COLORS.flowers)]
 	for _ = 1, count do
 		local a = rng:NextNumber(0, 2 * math.pi)
@@ -367,7 +393,28 @@ local function flowerBed(at: Vector3, parent: Instance)
 	disc("Edge", at, 8, 0.45, COLORS.bedEdge, Enum.Material.Cobblestone, m)
 	disc("Soil", at, 7, 0.55, COLORS.soil, Enum.Material.Ground, m)
 	tree(at, 0.8, m)
-	flowers(at, 6.2, 26, m, 0.55)
+	flowers(at, 6.2, 30, m, 0.55)
+	m.Parent = parent
+end
+
+-- A rock cluster: a mossy or medium rock, a small one or two and some pebbles. Kit only.
+local function rocks(at: Vector3, parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = "Rocks"
+	local big = if rng:NextNumber() < 0.35 then NatureKit.BOULDERS else NatureKit.ROCKS
+	NatureKit.place(NatureKit.pick(big, rng), NatureKit.yawed(at, rng), m)
+	for _ = 1, rng:NextInteger(1, 2) do
+		NatureKit.place(
+			NatureKit.pick(NatureKit.SMALL_ROCKS, rng),
+			NatureKit.yawed(at + polar(rng:NextNumber(0, 360), 4.5), rng),
+			m
+		)
+	end
+	NatureKit.place(
+		NatureKit.pick(NatureKit.PEBBLES, rng),
+		NatureKit.yawed(at + polar(rng:NextNumber(0, 360), 3.5), rng),
+		m
+	)
 	m.Parent = parent
 end
 
@@ -447,6 +494,8 @@ local function buildProps(parent: Instance, ignore: { Instance })
 			if free(p, 5, 2, ignore) then
 				if i % 2 == 0 then
 					tree(p, rng:NextNumber(1, 1.3), props)
+				elseif i % 4 == 3 and NatureKit.available() then
+					rocks(p, props)
 				else
 					bush(p, 1.3, props)
 				end
@@ -457,13 +506,47 @@ local function buildProps(parent: Instance, ignore: { Instance })
 		end
 	end
 
+	-- Little groves by the cloud edge between the plots (kit only): a few more trees, bushes, a
+	-- rock cluster or a stump, so the ring's rim reads as woodland rather than open lawn.
+	if NatureKit.available() then
+		for i = 0, 11 do
+			for _ = 1, 9 do
+				local p = polar(i * 30 + 15 + rng:NextNumber(-10, 10), rng:NextNumber(198, 248))
+				if free(p, 4.5, 2, ignore) then
+					local roll = rng:NextNumber()
+					if roll < 0.5 then
+						tree(p, rng:NextNumber(0.9, 1.4), props)
+					elseif roll < 0.8 then
+						bush(p, rng:NextNumber(0.9, 1.3), props)
+					elseif roll < 0.9 then
+						rocks(p, props)
+					else
+						NatureKit.place(NatureKit.pick(NatureKit.STUMPS, rng), NatureKit.yawed(p, rng), props)
+					end
+					table.insert(spots, { at = p, r = 4.5 })
+					placed += 1
+				end
+			end
+		end
+	end
+
 	-- Bush clumps and flower patches dotted over the grass.
 	for _ = 1, 36 do
 		local r = if rng:NextNumber() < 0.5 then rng:NextNumber(52, 106) else rng:NextNumber(176, 240)
 		local p = polar(rng:NextNumber(0, 360), r)
 		if free(p, 3, 2, ignore) then
-			if rng:NextNumber() < 0.35 then
+			local roll = rng:NextNumber()
+			if roll < 0.3 then
 				bush(p, rng:NextNumber(0.8, 1.1), props)
+			elseif roll < 0.4 and NatureKit.available() then
+				NatureKit.place(NatureKit.pick(NatureKit.SMALL_ROCKS, rng), NatureKit.yawed(p, rng), props)
+				NatureKit.place(
+					NatureKit.pick(NatureKit.PEBBLES, rng),
+					NatureKit.yawed(p + polar(rng:NextNumber(0, 360), 2.5), rng),
+					props
+				)
+			elseif roll < 0.47 and NatureKit.available() then
+				NatureKit.place(NatureKit.pick(NatureKit.MUSHROOMS, rng), NatureKit.yawed(p, rng), props)
 			else
 				flowers(p, 2.5, rng:NextInteger(6, 10), props, 0)
 			end
