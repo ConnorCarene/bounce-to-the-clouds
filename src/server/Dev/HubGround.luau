@@ -4,7 +4,8 @@
 
 	- The old Baseplate stays (other code expects a part called Baseplate) but becomes the cloud
 	  floor: white, smooth, its top just under the ground disc's.
-	- Workspace.HubGround: Ground (the disc, with the Baseplate's stud texture), CloudWall (invisible,
+	- Workspace.HubGround: Ground (the disc, a soft meadow green), Decor (paths and props, HubDecor),
+	  CloudWall (invisible,
 	  collides, no queries, so the camera and clicks pass through it), CloudEdge (small puffs along
 	  the rim), CloudField (bigger puffs out to the Baseplate's edge).
 	- Puffs don't collide (the floor under them does), cast no shadow and can't be queried or
@@ -19,11 +20,12 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
+local HubDecor = require(script.Parent.HubDecor)
 
 local HubGround = {}
 
 local COLORS = {
-	ground = Color3.fromRGB(91, 91, 91),
+	ground = Color3.fromRGB(126, 190, 100),
 	cloud = Color3.fromRGB(248, 250, 255),
 	cloudShade = Color3.fromRGB(232, 238, 250),
 }
@@ -113,25 +115,19 @@ function HubGround.build()
 		base.CastShadow = false
 	end
 
-	-- The ground disc: top at y = 0, the old Baseplate's look. Cylinders run along X, so it's
-	-- turned upright, and its top cap is then the Right face.
-	local ground = part({
+	-- The ground disc: a soft meadow, top at y = 0. Cylinders run along X, so it's turned upright.
+	part({
 		Name = "Ground",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(16, radius * 2, radius * 2),
 		CFrame = CFrame.new(0, -8, 0) * CFrame.Angles(0, 0, math.pi / 2),
-		Material = Enum.Material.Plastic,
+		Material = Enum.Material.Grass,
 		Color = COLORS.ground,
 		Parent = root,
 	})
-	local texture = Instance.new("Texture")
-	texture.Texture = "rbxassetid://6372755229"
-	texture.Face = Enum.NormalId.Right
-	texture.StudsPerTileU = 8
-	texture.StudsPerTileV = 8
-	texture.Transparency = 0.8
-	texture.Color3 = Color3.new(0, 0, 0)
-	texture.Parent = ground
+
+	-- Paths, the plaza's paved ring and the props on the ground.
+	HubDecor.build(root)
 
 	-- The invisible wall at the cloud edge.
 	local wall = folder("CloudWall", root)

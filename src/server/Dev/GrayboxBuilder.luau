@@ -65,7 +65,7 @@ local FLOAT_THICKNESS = 3
 local NEST_RING_RADIUS = 150
 
 local COLORS = {
-	plaza = Color3.fromRGB(200, 200, 205),
+	plaza = Color3.fromRGB(240, 232, 214),
 	nest = Color3.fromRGB(196, 160, 112),
 	nestBox = Color3.fromRGB(120, 84, 52),
 	springboard = Color3.fromRGB(245, 150, 60),

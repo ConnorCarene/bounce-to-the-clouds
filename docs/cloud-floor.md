@@ -43,3 +43,28 @@ separate from `IslandBuilder.buildAll()`.
 - Sky Spring tests `short0` (falls short, rides the Home Cloud home) and `land1000` pass. `homeRide`
   errors in the test bot itself (it can't find a layer-2 spawn marker), not in the game.
 - No console errors on server start.
+
+## Spawn-area floor and props (2026-12-11, later)
+
+Connor asked for a nicer floor round the spawn that fits the vibe, plus a few simple props. Built by
+`src/server/Dev/HubDecor.luau` into `Workspace.HubGround.Decor` (HubGround.build calls it).
+
+![spawn floor](screenshots/spawn-floor-overview.jpg)
+
+- Ground disc is now a soft meadow (Grass, 126/190/100), a shade off the pens' floors. The plaza
+  disc (GrayboxBuilder `COLORS.plaza`) is now light cream.
+- Paths (cream Cobblestone, each strip a hundredth of a stud apart in height so overlaps don't
+  flicker, all under the plaza's and plots' tops): a paved ring round the plaza (r 45) with a rose
+  brick border, a ring road in front of the plots (r 112-124) with a spur to each, spokes east,
+  south and west (north is the stalls' backs), a path to the Loop's start pad between Nest12 and
+  Nest01's pen, and paving over the safe path's and fast drop's walk-home lanes.
+- Props: canal-kit street lamps (26) and planters (6), 4 wooden benches on the plaza ring, 4
+  round flower beds with a little tree, trees and bush clumps by the cloud edge, flower patches.
+  Flowers, bushes and leaves don't collide. Props keep clear of pens (footprints worked out from
+  Config.Pen, biggest tier), plots, paths, lanes, the Loop start, the home drops and anything
+  already standing there. About 620 parts.
+
+Checked: in a playtest no prop overlaps any of the 12 pens; walks from the plaza to the south,
+east and west plots and to the Loop start get through. Seen in screenshots from above and at
+player height. Found in passing: the walk-home lanes end at (24, -18), behind Wendell's stall, so
+a walker following the lane all the way bumps into the stall (from the stall placement, not this).
