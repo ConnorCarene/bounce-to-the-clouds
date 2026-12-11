@@ -27,6 +27,10 @@
 	  scatterTrees  how many lone trees to scatter over the open meadow.
 	  buildings   { kind, x, z, rot (degrees: 0 faces north, 90 west, 180 south, 270 east), y?, scale? }:
 	              "cottage", "barn", "windmill", "gazebo", "well".
+	  village     a canal-house village (docs/canal-village.md): square { x0, z0, x1, z1 } paved;
+	              canals { x0, z0, x1, z1 } of water sunk into the meadow with stone quays;
+	              rows { x, z, rot, houses } of canal houses (CanalHouses.house's spec) centred on
+	              x, z; props { kind, x, z, rot? }: lamp, planter, bike, railing, footbridge.
 	  crops       { x, z, w, d, rows }: fields of wheat.
 	  haystacks   { x, z }.
 	  shrubFields { x, z, r, n }: meadows of cloud shrubs, the white puff clusters the disguised
@@ -119,13 +123,129 @@ Islands.Layer1 = {
 		scatterTrees = 30,
 		buildings = {
 			{ kind = "well", x = 40, z = 160 },
-			{ kind = "cottage", x = 8, z = 160, rot = 270 },
-			{ kind = "cottage", x = 72, z = 160, rot = 90 },
-			{ kind = "cottage", x = 40, z = 128, rot = 180, scale = 1.2 },
-			{ kind = "cottage", x = 14, z = 190, rot = 315, scale = 0.9 },
-			{ kind = "cottage", x = 68, z = 128, rot = 135, scale = 0.9 },
-			{ kind = "cottage", x = -40, z = 110, rot = 270, scale = 0.8 },
 			{ kind = "gazebo", x = -150, z = -80, scale = 0.8 },
+		},
+		-- The canal village round the green (canal-house kit, docs/canal-village.md): a paved square
+		-- with the well, five rows of houses facing it, and a little canal along its south side that
+		-- the Loop's path crosses on a footbridge at (40, 183). The path up the big hill leaves the
+		-- square's north side between the two north rows; the east road leaves past the north-east
+		-- row's corner. Hiding spots (-40, 200) and (90, 195) are kept 10+ studs clear.
+		village = {
+			square = { x0 = 12, z0 = 130, x1 = 68, z1 = 177 },
+			-- (canal edges sit on the 4-stud terrain grid: world z = local z - 451)
+			canals = { { x0 = 4, z0 = 179, x1 = 76, z1 = 187 } },
+			rows = {
+				{ -- north-west, facing the square
+					x = -2,
+					z = 118,
+					rot = 180,
+					houses = {
+						{ w = 16, storeys = 3, gable = "Step", color = "Rose", door = "Teal", flowers = true },
+						{
+							w = 12,
+							storeys = 4,
+							gable = "Neck",
+							color = "Powder",
+							door = "Coral",
+							shutters = "Coral",
+							setback = 0.6,
+						},
+						{ w = 16, storeys = 2, gable = "Bell", color = "Mint", door = "Leaf", shop = true },
+					},
+				},
+				{ -- north-east
+					x = 62,
+					z = 118,
+					rot = 180,
+					houses = {
+						{ w = 20, storeys = 3, gable = "Bell", color = "Lavender", door = "Teal", shop = true },
+						{
+							w = 16,
+							storeys = 4,
+							gable = "Step",
+							color = "Peach",
+							door = "Teal",
+							flowers = true,
+							setback = 0.8,
+						},
+						{ w = 12, storeys = 3, gable = "Spout", color = "Sage", door = "Coral", shutters = "Leaf" },
+					},
+				},
+				{ -- west, facing east
+					x = -6,
+					z = 154,
+					rot = 270,
+					houses = {
+						{ w = 16, storeys = 3, gable = "Neck", color = "Cream", door = "Coral", flowers = true },
+						{ w = 12, storeys = 2, gable = "Step", color = "Terracotta", door = "Teal", setback = 0.6 },
+						{ w = 16, storeys = 4, gable = "Bell", color = "Mint", door = "Coral", shutters = "Teal" },
+					},
+				},
+				{ -- east, facing west
+					x = 96,
+					z = 158,
+					rot = 90,
+					houses = {
+						{ w = 20, storeys = 4, gable = "Step", color = "Powder", door = "Coral", flowers = true },
+						{
+							w = 16,
+							storeys = 3,
+							gable = "Neck",
+							color = "Rose",
+							door = "Leaf",
+							shop = true,
+							setback = 0.6,
+						},
+					},
+				},
+				{ -- south of the canal, facing it
+					x = 62,
+					z = 205,
+					rot = 0,
+					houses = {
+						{ w = 16, storeys = 3, gable = "Bell", color = "Sage", door = "Coral", flowers = true },
+						{
+							w = 16,
+							storeys = 2,
+							gable = "Spout",
+							color = "Lavender",
+							door = "Teal",
+							shutters = "Teal",
+							setback = 0.6,
+						},
+					},
+				},
+			},
+			props = {
+				{ kind = "footbridge", x = 40, z = 183, rot = 90 },
+				{ kind = "lamp", x = 14, z = 132 },
+				{ kind = "lamp", x = 66, z = 132 },
+				{ kind = "lamp", x = 12, z = 177.4 },
+				{ kind = "lamp", x = 68, z = 177.4 },
+				{ kind = "lamp", x = 20, z = 189.6 },
+				{ kind = "lamp", x = 70, z = 189.6 },
+				{ kind = "planter", x = 19, z = 135 },
+				{ kind = "planter", x = 61, z = 135 },
+				{ kind = "planter", x = 19, z = 173 },
+				{ kind = "planter", x = 61, z = 173 },
+				{ kind = "bike", x = 28, z = 190 },
+				{ kind = "bike", x = 56, z = 175 },
+				-- canal-side railings, open where the square meets the bridge
+				{ kind = "railing", x = 10, z = 178.4 },
+				{ kind = "railing", x = 18, z = 178.4 },
+				{ kind = "railing", x = 26, z = 178.4 },
+				{ kind = "railing", x = 54, z = 178.4 },
+				{ kind = "railing", x = 62, z = 178.4 },
+				{ kind = "railing", x = 70, z = 178.4 },
+				{ kind = "railing", x = 10, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 18, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 26, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 54, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 62, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 70, z = 187.6, rot = 180 },
+				{ kind = "railing", x = 3.4, z = 183, rot = 90 },
+				{ kind = "railing", x = 76.6, z = 183, rot = 270 },
+			},
 		},
 		shrubFields = {
 			{ -60, -110, 30, 12 }, -- the cloud meadow north-west of the hill
@@ -133,7 +253,7 @@ Islands.Layer1 = {
 			{ -120, 150, 20, 6 },
 		},
 		flowers = {
-			{ 40, 160, 22, 30 },
+			{ -34, 150, 12, 16 }, -- west of the village (the green is paved now)
 			{ -100, 40, 20, 18 },
 			{ 100, -60, 20, 18 },
 		},
@@ -498,6 +618,33 @@ function Islands.placed(layerKey: string, name: string)
 	end
 	for _, key in { "buildings", "crops", "orchards", "featureSlots" } do
 		list(key, spec)
+	end
+	-- The canal village (Daisy): rectangles and specs moved like everything else.
+	if island.village then
+		local v = island.village
+		local function rect(r)
+			local copy = table.clone(r)
+			copy.x0 += cx
+			copy.x1 += cx
+			copy.z0 += cz
+			copy.z1 += cz
+			return copy
+		end
+		local placedVillage = {}
+		placedVillage.square = v.square and rect(v.square)
+		placedVillage.canals = {}
+		for i, c in v.canals or {} do
+			placedVillage.canals[i] = rect(c)
+		end
+		placedVillage.rows = {}
+		for i, r in v.rows or {} do
+			placedVillage.rows[i] = spec(r)
+		end
+		placedVillage.props = {}
+		for i, p in v.props or {} do
+			placedVillage.props[i] = spec(p)
+		end
+		out.village = placedVillage
 	end
 	list("paths", function(line)
 		local result = {}

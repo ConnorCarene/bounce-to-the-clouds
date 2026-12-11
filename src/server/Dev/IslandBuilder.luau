@@ -24,6 +24,8 @@ local Workspace = game:GetService("Workspace")
 local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
+local CanalHouses = require(script.Parent.CanalHouses)
+
 local IslandBuilder = {}
 
 local terrain = Workspace.Terrain
@@ -285,6 +287,118 @@ local function flattenTop(island)
 	terrain:WriteVoxels(region, 4, materials, occupancies)
 end
 
+-- Canal village ---------------------------------------------------------------------------------------
+
+local function inCanal(island, x: number, z: number, margin: number): boolean
+	for _, c in (island.village and island.village.canals) or {} do
+		if x > c.x0 - margin and x < c.x1 + margin and z > c.z0 - margin and z < c.z1 + margin then
+			return true
+		end
+	end
+	return false
+end
+
+-- Everything the village covers, as rectangles { cf, hw, hd } for makeSpace: the house rows, the
+-- square and the canals with their quays. Street pieces are small and sit inside these.
+local function villageRects(island)
+	local rects = {}
+	local v = island.village
+	if not v then
+		return rects
+	end
+	local function box(x0: number, z0: number, x1: number, z1: number)
+		table.insert(rects, {
+			cf = CFrame.new((x0 + x1) / 2, 0, (z0 + z1) / 2),
+			hw = (x1 - x0) / 2,
+			hd = (z1 - z0) / 2,
+		})
+	end
+	for _, row in v.rows or {} do
+		table.insert(rects, CanalHouses.rowFootprint(row))
+	end
+	if v.square then
+		box(v.square.x0, v.square.z0, v.square.x1, v.square.z1)
+	end
+	for _, c in v.canals or {} do
+		box(c.x0 - 3, c.z0 - 3, c.x1 + 3, c.z1 + 3)
+	end
+	return rects
+end
+
+-- Canals: the meadow dug out down to the grass's bottom and filled with water, like the ponds
+-- (flattenTop then leaves the top layer half full, so the water sits about 2 studs below the
+-- meadow). Edges must be on the 4-stud grid, or the water bleeds into the grass.
+local function carveCanals(island)
+	for _, c in (island.village and island.village.canals) or {} do
+		local cf = CFrame.new((c.x0 + c.x1) / 2, island.top - 4, (c.z0 + c.z1) / 2)
+		local size = Vector3.new(c.x1 - c.x0, 8, c.z1 - c.z0)
+		terrain:FillBlock(cf, size + Vector3.new(0, 8, 0), Enum.Material.Air)
+		terrain:FillBlock(cf, size, WATER)
+	end
+end
+
+-- The village's look: paved square, canal quays, the house rows and the street pieces.
+local function buildVillage(island, parent: Instance)
+	local v = island.village
+	if not v then
+		return
+	end
+	local root = folder("CanalVillage", parent)
+	local y = island.top
+	if v.square then
+		local sq = v.square
+		ghost({
+			Name = "Square",
+			Size = Vector3.new(sq.x1 - sq.x0, 0.6, sq.z1 - sq.z0),
+			CFrame = CFrame.new((sq.x0 + sq.x1) / 2, y + 0.15, (sq.z0 + sq.z1) / 2),
+			Color = COLORS.paver,
+			Material = Enum.Material.Cobblestone,
+			CanQuery = true, -- the floor raycasts (hunt clouds, checkpoints) may stand on it
+			Parent = root,
+		})
+	end
+	-- Quays: a stone wall down each side of the water and a coping strip along the top.
+	for _, c in v.canals or {} do
+		local quay = model("Quay", root)
+		local cx, cz = (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2
+		local length, width = c.x1 - c.x0, c.z1 - c.z0
+		local sides = {
+			{ CFrame.new(cx, 0, c.z0), length },
+			{ CFrame.new(cx, 0, c.z1), length },
+			{ CFrame.new(c.x0, 0, cz) * CFrame.Angles(0, math.rad(90), 0), width + 1.6 },
+			{ CFrame.new(c.x1, 0, cz) * CFrame.Angles(0, math.rad(90), 0), width + 1.6 },
+		}
+		for _, side in sides do
+			local base, long = side[1], side[2]
+			part({
+				Name = "QuayWall",
+				Size = Vector3.new(long, 6, 1),
+				CFrame = base + Vector3.new(0, y - 3, 0),
+				Color = COLORS.stone,
+				Material = Enum.Material.Cobblestone,
+				Parent = quay,
+			})
+			part({
+				Name = "Coping",
+				Size = Vector3.new(long + 1.6, 0.5, 1.6),
+				CFrame = base + Vector3.new(0, y + 0.25, 0),
+				Color = COLORS.paver,
+				Material = Enum.Material.Slate,
+				Parent = quay,
+			})
+		end
+	end
+	local rows = folder("Houses", root)
+	for _, row in v.rows or {} do
+		CanalHouses.row(row, y, rows)
+	end
+	local street = folder("Street", root)
+	for _, p in v.props or {} do
+		local py = y + (if p.kind == "footbridge" then 0 else 0.5)
+		CanalHouses.prop(p.kind, CFrame.new(p.x, py, p.z) * CFrame.Angles(0, math.rad(p.rot or 0), 0), street)
+	end
+end
+
 -- Paths: flat stone pavers along each polyline, with round joints.
 local function buildPaths(island, parent: Instance)
 	local paths = folder("Paths", parent)
@@ -298,6 +412,9 @@ local function buildPaths(island, parent: Instance)
 			for k = 0, pieces - 1 do
 				local p0 = flatA:Lerp(flatB, k / pieces)
 				local p1 = flatA:Lerp(flatB, (k + 1) / pieces)
+				if inCanal(island, p0.X, p0.Z, 1) or inCanal(island, p1.X, p1.Z, 1) then
+					continue -- a footbridge crosses here
+				end
 				local pa = Vector3.new(p0.X, groundY(island, p0.X, p0.Z) + 0.1, p0.Z)
 				local pb = Vector3.new(p1.X, groundY(island, p1.X, p1.Z) + 0.1, p1.Z)
 				ghost({
@@ -808,6 +925,7 @@ end
 -- A placement checker for one island. `taken` collects what's been placed so far.
 local function makeSpace(island)
 	local taken = {} -- { x, z, r }
+	local village = villageRects(island)
 	local space = {}
 	function space.free(x: number, z: number, r: number, opts: { [string]: any }?): boolean
 		local o = opts or {}
@@ -844,6 +962,11 @@ local function makeSpace(island)
 		for _, b in island.buildings or {} do
 			local reach = (if b.kind == "windmill" then 12 elseif b.kind == "gazebo" then 11 else 13) * (b.scale or 1)
 			if math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2) < reach + 4 + r then
+				return false
+			end
+		end
+		for _, rect in village do
+			if CanalHouses.inRect(rect, x, z, 4 + r) then
 				return false
 			end
 		end
@@ -1029,6 +1152,7 @@ local function buildIsland(name: string, parent: Instance)
 	local island = Islands.placed("Layer1", name)
 	clearTerrain(island)
 	buildTerrain(island)
+	carveCanals(island)
 	local root = folder(name, parent)
 	root:SetAttribute("Zone", island.zone)
 	root:SetAttribute("Title", island.title)
@@ -1053,6 +1177,7 @@ local function buildIsland(name: string, parent: Instance)
 	for _, spec in island.crops or {} do
 		crops(island, spec, buildings)
 	end
+	buildVillage(island, root)
 	for _, h in island.haystacks or {} do
 		haystack(Vector3.new(h[1], groundY(island, h[1], h[2]), h[2]), buildings)
 	end
