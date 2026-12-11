@@ -19,7 +19,7 @@
 	  ponds       { x, z, r }: water set into the meadow. `fall` sends a stream toward { x, z } out
 	              to the rim and a waterfall from there down into the cloud sea.
 	  paths       polylines of { x, z } (stone pavers), joining the landing, gates and landmarks.
-	  steps       { from, to, rise }: stone steps up a hill, `rise` studs over the meadow at the top.
+	  steps       { from, to }: stone steps up a hill, from its foot to near its top.
 	  trees       hand-placed trees { x, z, size, kind, y? } kind = "round" | "hero" | "pine"; y is
 	              studs over the meadow (for a tree on a hill top).
 	  groves      { x, z, r, n, kind? }: n trees scattered within r (kind "pine", "round" or "mixed").
@@ -36,6 +36,9 @@
 	              random free spot whenever it rolls a new critter. Each is on flat meadow (off every
 	              hill) with ~10 studs of open floor around it for the decoy clouds.
 	  spawns      how many critters hide on the island at once (the zone's spawn count).
+	  subIslands  { x, z, r, dy }: small floating islands round the main one, r studs across the
+	              middle and dy studs above (or below, negative) its meadow. Scenery for now: a
+	              tree or two and some cloud shrubs; later they can hold secrets or rare spawns.
 	  featureSlots { name, x, z, y?, note }: empty anchors where later features go (mini-obbies,
 	              secrets, an NPC). IslandBuilder puts an invisible part there; nothing uses it yet.
 
@@ -66,10 +69,11 @@ Islands.Layer1 = {
 			{ -150, 200, 60 },
 		},
 		hills = {
-			{ 0, -20, 80, 16 }, -- the big tree's hill
-			{ -150, -80, 40, 6 },
-			{ 120, -150, 45, 8 },
-			{ -60, -190, 35, 5 },
+			{ 0, -20, 110, 40 }, -- the big tree's hill
+			{ -150, -80, 60, 18 },
+			{ 120, -150, 60, 22 },
+			{ -60, -190, 36, 10 },
+			{ 200, 150, 40, 14 },
 		},
 		ponds = {
 			{ -180, 60, 28, fall = { -330, 60 } },
@@ -77,7 +81,7 @@ Islands.Layer1 = {
 		},
 		paths = {
 			-- the Loop's terrace up to the village green, then on to the big hill
-			{ { -46, 240 }, { -30, 212 }, { 10, 208 }, { 40, 192 }, { 40, 160 }, { 20, 90 }, { 0, 62 } },
+			{ { -46, 240 }, { -30, 212 }, { 10, 208 }, { 40, 192 }, { 40, 160 }, { 20, 90 }, { 0, 92 } },
 			-- the east road: green to the Spur's gate
 			{ { 40, 160 }, { 110, 120 }, { 180, 60 }, { 230, 10 }, { 247, 0 } },
 			-- off the east road to the fast drop and the safe path
@@ -100,10 +104,10 @@ Islands.Layer1 = {
 			{ { 224, 60 }, { 180, 60 } },
 		},
 		steps = {
-			{ from = { 0, 62 }, to = { 0, -8 }, rise = 16 },
+			{ from = { 0, 92 }, to = { 0, -8 } },
 		},
 		trees = {
-			{ 0, -20, 3, kind = "hero", y = 16 },
+			{ 0, -20, 3, kind = "hero" },
 		},
 		groves = {
 			{ -170, -150, 60, 16, kind = "mixed" },
@@ -121,7 +125,7 @@ Islands.Layer1 = {
 			{ kind = "cottage", x = 14, z = 190, rot = 315, scale = 0.9 },
 			{ kind = "cottage", x = 68, z = 128, rot = 135, scale = 0.9 },
 			{ kind = "cottage", x = -40, z = 110, rot = 270, scale = 0.8 },
-			{ kind = "gazebo", x = -150, z = -80, y = 6, scale = 0.8 },
+			{ kind = "gazebo", x = -150, z = -80, scale = 0.8 },
 		},
 		shrubFields = {
 			{ -60, -110, 30, 12 }, -- the cloud meadow north-west of the hill
@@ -148,7 +152,19 @@ Islands.Layer1 = {
 			{ 205, 95, note = "where the Windmill bridge lands" },
 			{ 150, 30, note = "east road" },
 			{ -120, 20, note = "west of the big hill" },
-			{ 105, 0, note = "east foot of the big hill" },
+			{ 130, 20, note = "east foot of the big hill" },
+		},
+		-- Small floating islands round Daisy (kept off the south side, where the Loop and the ways home
+		-- are, and the east side, where the Spur will climb to Windmill).
+		subIslands = {
+			{ -330, -120, 30, 40 },
+			{ -300, 150, 22, -30 },
+			{ -220, -330, 35, 60 },
+			{ 60, -360, 25, -20 },
+			{ 200, -300, 40, 30 },
+			{ 330, -200, 20, 70 },
+			{ -380, 30, 18, 10 },
+			{ -120, -380, 18, -40 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -156,7 +172,7 @@ Islands.Layer1 = {
 				name = "HeroTreeClimb",
 				x = 0,
 				z = -20,
-				y = 16,
+				y = 40,
 				note = "climb the giant tree's branches: a short mini-obby to a lookout",
 			},
 			{ name = "CloudMeadowHop", x = -60, z = -120, note = "puff-to-puff hopping over the cloud meadow" },
@@ -188,9 +204,9 @@ Islands.Layer1 = {
 			{ 200, -170, 60 },
 		},
 		hills = {
-			{ 40, -20, 70, 14 }, -- windmill hill
-			{ -140, 140, 40, 6 },
-			{ 180, -60, 35, 5 },
+			{ 40, -20, 100, 34 }, -- windmill hill
+			{ -140, 140, 50, 16 },
+			{ 215, -115, 45, 18 },
 		},
 		ponds = {
 			{ 200, -5, 22, fall = { 360, 30 } },
@@ -198,11 +214,11 @@ Islands.Layer1 = {
 		},
 		paths = {
 			-- the Spur's terrace to the barnyard and the windmill hill
-			{ { -240, 0 }, { -160, 10 }, { -90, 20 }, { -30, -20 } },
+			{ { -240, 0 }, { -160, 10 }, { -90, 20 }, { -62, -20 } },
 			-- north to the Summit's gate
 			{ { -90, 20 }, { -40, -110 }, { -10, -200 }, { 0, -246 } },
 			-- out to the fields
-			{ { -30, -20 }, { -20, 60 }, { 40, 82 }, { 112, 140 }, { 200, 140 } },
+			{ { -62, -20 }, { -20, 60 }, { 40, 82 }, { 112, 140 }, { 200, 140 } },
 			-- the bridge down to Daisy
 			{ { -160, 10 }, { -200, 55 }, { -226, 60 } },
 			-- the Hilltop bridge's landing
@@ -211,10 +227,10 @@ Islands.Layer1 = {
 			{ { 200, 140 }, { 240, 60 }, { 230, -60 }, { 130, -150 }, { 30, -180 } },
 		},
 		steps = {
-			{ from = { -30, -20 }, to = { 14, -20 }, rise = 14 },
+			{ from = { -62, -20 }, to = { 20, -20 } },
 		},
 		buildings = {
-			{ kind = "windmill", x = 40, z = -20, y = 14, rot = 90, scale = 2.5 },
+			{ kind = "windmill", x = 40, z = -20, rot = 90, scale = 2.5 },
 			{ kind = "barn", x = -90, z = -40, rot = 90, scale = 1.5 },
 			{ kind = "cottage", x = -60, z = -85, rot = 180, scale = 1.2 },
 			{ kind = "cottage", x = -135, z = -60, rot = 270 },
@@ -262,11 +278,22 @@ Islands.Layer1 = {
 			{ 240, -20, note = "past the pond" },
 			{ 150, -140, note = "north-east" },
 			{ 60, -160, note = "north of the windmill hill" },
-			{ 10, -110, note = "between the orchard and the windmill" },
+			{ 0, -140, note = "between the orchard and the windmill" },
 			{ -170, -130, note = "west of the orchard" },
-			{ -55, -50, note = "behind the barn" },
+			{ -40, -130, note = "orchard corner" },
 			{ -120, 40, note = "farmyard" },
-			{ 90, 60, note = "below the windmill hill" },
+			{ 110, 70, note = "below the windmill hill" },
+		},
+		-- Small floating islands round Windmill (kept off the west side, where the Spur will land, and
+		-- the north side, where the Summit will leave).
+		subIslands = {
+			{ -300, -200, 30, 50 },
+			{ -330, 200, 25, -40 },
+			{ 150, -340, 30, 40 },
+			{ 360, -120, 22, -30 },
+			{ 380, 180, 28, 60 },
+			{ 120, 360, 35, 20 },
+			{ -180, 360, 20, -20 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -274,7 +301,7 @@ Islands.Layer1 = {
 				name = "WindmillBladesRide",
 				x = 40,
 				z = -20,
-				y = 60,
+				y = 76,
 				note = "ride or hop the windmill's turning blades",
 			},
 			{ name = "BarnLoft", x = -90, z = -40, y = 14, note = "a loft parkour inside the barn" },
@@ -300,9 +327,9 @@ Islands.Layer1 = {
 			{ 250, 80, 70 },
 		},
 		hills = {
-			{ 0, -40, 100, 24 }, -- the summit hill, pavilion on top
-			{ -170, 120, 40, 8 },
-			{ 120, -60, 40, 6 },
+			{ 0, -40, 120, 60 }, -- the summit hill, pavilion on top
+			{ -170, 120, 50, 20 },
+			{ 150, -60, 40, 16 },
 		},
 		ponds = {
 			{ 110, 110, 40, fall = { 260, 230 } }, -- the lake
@@ -311,7 +338,7 @@ Islands.Layer1 = {
 		},
 		paths = {
 			-- the Summit's terrace to the summit steps
-			{ { 0, 245 }, { 0, 150 }, { 0, 64 } },
+			{ { 0, 245 }, { 0, 150 }, { 0, 82 } },
 			-- the ring road
 			{
 				{ 0, 150 },
@@ -330,7 +357,7 @@ Islands.Layer1 = {
 			{ { 0, 200 }, { 55, 228 } },
 		},
 		steps = {
-			{ from = { 0, 62 }, to = { 0, -22 }, rise = 24 },
+			{ from = { 0, 82 }, to = { 0, -22 } },
 		},
 		trees = {},
 		groves = {
@@ -342,7 +369,7 @@ Islands.Layer1 = {
 		},
 		scatterTrees = 24,
 		buildings = {
-			{ kind = "gazebo", x = 0, z = -40, y = 24, scale = 2 },
+			{ kind = "gazebo", x = 0, z = -40, scale = 2 },
 			{ kind = "cottage", x = -120, z = 175, rot = 135 },
 			{ kind = "cottage", x = 210, z = 30, rot = 90, scale = 0.9 },
 		},
@@ -367,10 +394,21 @@ Islands.Layer1 = {
 			{ -200, -60, note = "a clearing in the west pines" },
 			{ -130, 40, note = "west meadow" },
 			{ -95, 140, note = "by the old cottage" },
-			{ 120, 0, note = "between the hills" },
+			{ 50, 115, note = "west shore of the lake" },
 			{ -30, 110, note = "south foot of the summit" },
 			{ 235, 90, note = "east point" },
 			{ 165, -165, note = "north-east point" },
+		},
+		-- Small floating islands round Hilltop (kept off the south side, where the Summit will land).
+		subIslands = {
+			{ -330, -150, 30, 40 },
+			{ -200, -340, 25, -30 },
+			{ 200, -330, 30, 50 },
+			{ 360, -50, 25, 30 },
+			{ -360, 200, 22, -40 },
+			{ -200, 330, 30, 20 },
+			{ 230, 300, 25, -20 },
+			{ 380, 200, 18, 70 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -378,7 +416,7 @@ Islands.Layer1 = {
 				name = "PavilionRoof",
 				x = 0,
 				z = -40,
-				y = 50,
+				y = 85,
 				note = "a jump to the pavilion roof for a rare-spawn perch",
 			},
 			{ name = "CliffSteps", x = -320, z = 60, y = -8, note = "hidden stepping stones down the west cliff" },
@@ -410,7 +448,7 @@ local function movedSpec(spec, cx: number, cz: number, top: number)
 end
 
 -- An island in world coordinates: every x, z moved by its center from Layouts, `top` set, and the
--- `y` fields (studs over the meadow) made absolute. Steps get absolute `bottom` and `top`.
+-- `y` fields (studs over the meadow) made absolute. Sub-islands get an absolute `top`.
 function Islands.placed(layerKey: string, name: string)
 	local island = Islands[layerKey][name]
 	assert(island, "no island " .. tostring(name))
@@ -442,7 +480,20 @@ function Islands.placed(layerKey: string, name: string)
 	local function spec(item)
 		return movedSpec(item, cx, cz, top)
 	end
-	for _, key in { "lobes", "hills", "ponds", "trees", "groves", "shrubFields", "flowers", "hideSpots", "haystacks" } do
+	for _, key in
+		{
+			"lobes",
+			"hills",
+			"ponds",
+			"trees",
+			"groves",
+			"shrubFields",
+			"flowers",
+			"hideSpots",
+			"haystacks",
+			"subIslands",
+		}
+	do
 		list(key, point)
 	end
 	for _, key in { "buildings", "crops", "orchards", "featureSlots" } do
@@ -456,13 +507,12 @@ function Islands.placed(layerKey: string, name: string)
 		return result
 	end)
 	list("steps", function(s)
-		return {
-			from = moved(s.from, cx, cz),
-			to = moved(s.to, cx, cz),
-			bottom = top,
-			top = top + s.rise,
-		}
+		return { from = moved(s.from, cx, cz), to = moved(s.to, cx, cz) }
 	end)
+	-- A sub-island's meadow height, on the 4-stud grid like every island top.
+	for _, sub in out.subIslands or {} do
+		sub.top = math.floor((top + sub[4]) / 4 + 0.5) * 4
+	end
 	return out
 end
 

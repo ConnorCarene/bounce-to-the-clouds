@@ -6,7 +6,14 @@ Layer 1 (Meadow Hills) is three big floating islands, one per zone, joined by th
 
 **Second pass (same day):** Connor asked for islands at least 500 studs across. Each island's main body is now a 500-stud circle with bumps on its rim that take it to 550-600, and they sit outside the plot ring with longer stages between them. A lap round the ring road of one island takes about a minute and a half at walk speed.
 
-**Third pass (same day):** Connor asked for a lot more height between the islands and said to leave the obby between them to him. Windmill now sits 200 studs above Daisy and Hilltop 200 above Windmill, with deeper rock undersides. The Spur and Summit stages are removed: each upper island keeps its landing terrace (checkpoint) and the lower island keeps the stone gate where its stage will start. **Fourth pass:** Connor asked for more verticality in the obby. Daisy went up to 100 (Windmill 300, Hilltop 500), and the Loop is now a tall switchback: 4 rows of 8 stones up Daisy's south cliff, each stone 3 up, a rest pad and checkpoint at the end of each row. The ways home off Daisy end in long drops onto the hub ground. The screenshots below are from before these passes (the PC was locked, so Studio's captures came back blank).
+**Third pass (same day):** Connor asked for a lot more height between the islands and said to leave the obby between them to him. Windmill now sits 200 studs above Daisy and Hilltop 200 above Windmill, with deeper rock undersides. The Spur and Summit stages are removed: each upper island keeps its landing terrace (checkpoint) and the lower island keeps the stone gate where its stage will start. **Fourth pass:** Connor asked for more verticality in the obby. Daisy went up to 100 (Windmill 300, Hilltop 500), and the Loop is now a tall switchback: 4 rows of 8 stones up Daisy's south cliff, each stone 3 up, a rest pad and checkpoint at the end of each row. The ways home off Daisy end in long drops onto the hub ground. **Fifth pass (2026-12-10):** Connor asked for more verticality on the islands: bigger hills and small floating sub-islands. The main hills are now 40 (Daisy's giant-tree hill), 34 (Windmill's) and 60 (Hilltop's summit) studs tall, and the smaller hills 10 to 22. Each island has 7 or 8 sub-islands (`subIslands` in Islands.luau), 18 to 40 studs across and up to 70 studs above or 40 below its meadow, kept clear of where the stages will climb. They're scenery for now (a tree or two, cloud shrubs), ready for secrets or rare spawns. All 42 hiding spots were checked to still sit on flat meadow.
+
+![Daisy with its sub-islands, Windmill above](screenshots/islands-v-daisy.png)
+![Windmill](screenshots/islands-v-wind.png)
+![Hilltop](screenshots/islands-v-hill.png)
+![All three, stacked](screenshots/islands-v-over.png)
+
+The older screenshots below are from before the height passes.
 
 ![Overview](screenshots/islands-big-over.png)
 ![Daisy island's village and big tree](screenshots/islands-big-daisy.png)

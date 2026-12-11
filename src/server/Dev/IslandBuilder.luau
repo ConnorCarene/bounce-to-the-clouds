@@ -329,7 +329,9 @@ local function buildPaths(island, parent: Instance)
 	for _, steps in island.steps or {} do
 		local a = Vector3.new(steps.from[1], 0, steps.from[2])
 		local b = Vector3.new(steps.to[1], 0, steps.to[2])
-		local count = math.max(math.ceil(steps.top - steps.bottom), 2)
+		local rise = groundY(island, steps.to[1], steps.to[2]) - groundY(island, steps.from[1], steps.from[2])
+		local run = math.sqrt((steps.to[1] - steps.from[1]) ^ 2 + (steps.to[2] - steps.from[2]) ^ 2)
+		local count = math.max(math.ceil(rise), math.ceil(run / 2.5), 2)
 		local dir = (b - a).Unit
 		for i = 0, count do
 			local p = a + (b - a) * (i / count)
@@ -981,6 +983,46 @@ local function scatterFlowers(island, parent: Instance)
 	end
 end
 
+-- Sub-islands: small floating islands round a main island, each a little island of its own (grass
+-- top, cliff, spires, a small hill) with a tree or two, cloud shrubs and boulders.
+local function buildSubIslands(island, parent: Instance)
+	local subs = island.subIslands
+	if not subs or #subs == 0 then
+		return
+	end
+	local f = folder("SubIslands", parent)
+	for i, sub in subs do
+		local x, z, r = sub[1], sub[2], sub[3]
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local mini = {
+			top = sub.top,
+			depth = math.floor(r * 1.4),
+			lobes = {
+				{ x, z, r },
+				{ x + math.cos(angle) * r * 0.55, z + math.sin(angle) * r * 0.55, r * 0.6 },
+			},
+			hills = { { x + jitter(r * 0.2), z + jitter(r * 0.2), r * 0.55, math.max(2, math.floor(r / 7)) } },
+		}
+		clearTerrain(mini)
+		buildTerrain(mini)
+		flattenTop(mini)
+		local m = model(string.format("SubIsland%d", i), f)
+		local trees = if r >= 30 then 2 elseif r >= 22 then 1 else 0
+		for k = 1, trees do
+			local a = angle + math.pi + k * 1.3
+			local tx, tz = x + math.cos(a) * r * 0.35, z + math.sin(a) * r * 0.35
+			local kind = if rng:NextNumber() < 0.4 then "pine" else "round"
+			placeTree(mini, kind, tx, tz, rng:NextNumber(0.9, 1.3), nil, m)
+		end
+		for k = 1, rng:NextInteger(1, 3) do
+			local a = angle + k * 2.1
+			local sx, sz = x + math.cos(a) * r * 0.6, z + math.sin(a) * r * 0.6
+			cloudShrub(Vector3.new(sx, groundY(mini, sx, sz) - 0.3, sz), rng:NextNumber(0.9, 1.3), m)
+		end
+		boulders(mini, m)
+	end
+end
+
 -- One island -----------------------------------------------------------------------------------------
 
 local function buildIsland(name: string, parent: Instance)
@@ -1022,6 +1064,7 @@ local function buildIsland(name: string, parent: Instance)
 	waterfalls(island, root)
 	flattenTop(island)
 	boulders(island, root)
+	buildSubIslands(island, root)
 
 	-- Feature slots: empty anchors for later features (mini-obbies, secrets, NPCs).
 	local slots = folder("FeatureSlots", root)
