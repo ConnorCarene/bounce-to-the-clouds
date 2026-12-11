@@ -251,6 +251,27 @@ Config.SpawnTeleport = {
 	FloorMargin = 100,
 }
 
+-- The hub ground and the cloud floor round it (src/server/Dev/HubGround builds them,
+-- src/server/Services/CloudEdgeService). Solid ground is a round disc round the spawn; everything
+-- else at ground level is a puffy cloud floor. For now an invisible wall stops players walking out
+-- onto the clouds, and anyone who lands out there (a fall off an island) is sent back to the plaza.
+Config.HubGround = {
+	-- The solid ground disc round the spawn, studs. Holds the plaza, the plot ring and pens (to ~195),
+	-- the Loop's start (~200) and the safe path's landing (~232).
+	Radius = 260,
+	-- The invisible wall: a ring this far out, this tall, made of this many segments.
+	WallRadius = 257,
+	WallHeight = 40,
+	WallSegments = 96,
+	-- Top of the cloud floor (the old Baseplate) outside the disc, studs. Just under the ground.
+	CloudFloorTop = -0.5,
+	-- Someone standing on the clouds outside the wall, below this height, for this long, is sent
+	-- back to the plaza. (A fall into a catch cloud with a course checkpoint is handled first.)
+	RescueBelowY = 20,
+	RescueDelay = 1.5,
+	CheckRate = 4,
+}
+
 -- The showcase pen beside each nest plot (src/server/Services/PenService, src/client/Ui/CritterMenu):
 -- a fenced yard where a player shows off a few of the critters they've delivered. The critters
 -- wander, nap and can be petted (CritterMotion). The owner picks which ones in the Critters menu
