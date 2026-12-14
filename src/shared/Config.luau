@@ -346,6 +346,31 @@ function Config.penTier(tier: number?): typeof(Config.Pen.Tiers[1])
 	return tiers[n]
 end
 
+-- Coins income (src/shared/Income, src/server/Services/EconomyService). design-plan.md §4.
+-- A critter earns  FloorBase[its home floor] x Rarity x Size x Mutation  Coins per second, while
+-- its owner is in the game. Only critters in the owner's pen earn (EarnFrom = "Pen"); "All"
+-- makes every owned critter earn. All numbers are first guesses, to tune in playtests.
+Config.Economy = {
+	-- Seconds between payouts. Income is added as whole Coins; the fraction carries over.
+	TickSeconds = 1,
+	-- "Pen": only the critters in the pen earn. "All": every critter the player owns.
+	EarnFrom = "Pen",
+	-- Coins/sec of a Tiny, unmutated Common from each floor (Species.FLOORS layer). x4 a floor,
+	-- so a higher floor's critters keep up with the springboard price curve. Past the list,
+	-- the last value x FloorGrowth per extra floor.
+	FloorBase = { 1, 4, 16, 64, 256, 1024, 4096, 16384 },
+	FloorGrowth = 4,
+	-- Not in the plan: x2 a step up to Epic, then bigger jumps for the layer 6-8 rarities.
+	Rarity = { Common = 1, Uncommon = 2, Rare = 4, Epic = 8, Legendary = 20, Secret = 50 },
+	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant). design-plan.md §4; Giant
+	-- raised from 4 to 8 (Connor, 2026-12-14) so a pen slot holding a Giant pays well over a Huge.
+	Size = { 1, 1.5, 2, 3, 8 },
+	-- By mutation name; no mutation is x1. design-plan.md §4.
+	Mutation = { Sunny = 2, Stormy = 3, Rainbow = 20, Galaxy = 50 },
+	-- Multiplies every player's income (a 2x Coins pass or event will set its own on top).
+	GlobalMultiplier = 1,
+}
+
 -- Saving player data (PlayerData): one DataStore entry per player (design-plan.md §8 "Saving").
 Config.Save = {
 	-- The DataStore name. Studio playtests use their own store, so test saves never touch real

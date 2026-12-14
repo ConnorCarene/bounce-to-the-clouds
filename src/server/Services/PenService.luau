@@ -43,6 +43,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Income = require(ReplicatedStorage.Shared.Income)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local Species = require(ReplicatedStorage.Shared.Species)
 local CritterInventory = require(script.Parent.CritterInventory)
@@ -473,6 +474,7 @@ local function stateFor(player: Player, message: string?)
 			mutation = record.mutation,
 			zone = record.zone,
 			stray = record.stray,
+			income = Income.perSecond(record),
 		})
 	end
 	return {

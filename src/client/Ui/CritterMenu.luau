@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local Income = require(ReplicatedStorage.Shared.Income)
 local Toast = require(script.Parent.Toast)
 
 local CritterMenu = {}
@@ -54,6 +55,14 @@ local function whereFrom(critter): string
 		return if critter.stray then "Stray" else ""
 	end
 	return if critter.stray then "Stray from the " .. zone else "Caught in the " .. zone
+end
+
+-- "+12/s · ": the Coins it earns per second while in the pen, or "" if the server sent none.
+local function incomeText(critter): string
+	if type(critter.income) ~= "number" then
+		return ""
+	end
+	return "+" .. Income.format(critter.income) .. "/s · "
 end
 
 function CritterMenu.start()
@@ -211,7 +220,8 @@ function CritterMenu.start()
 		end
 		local full = used >= state.slots
 		title.Text = string.format("Critters  %d/%d", state.owned, state.max)
-		subtitle.Text = string.format("Showcase pen %d/%d. Tap Show to put a critter in it.", used, state.slots)
+		subtitle.Text =
+			string.format("Pen %d/%d. Only critters in the pen earn Coins. Tap Show to add one.", used, state.slots)
 
 		if #state.critters == 0 then
 			note("Catch a critter and bring it home to your nest. It'll show up here.")
@@ -250,7 +260,7 @@ function CritterMenu.start()
 				TextSize = 14,
 				TextColor3 = SOFT_INK,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = whereFrom(critter),
+				Text = incomeText(critter) .. whereFrom(critter),
 				Parent = row,
 			})
 

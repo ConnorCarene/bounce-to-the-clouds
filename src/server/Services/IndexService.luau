@@ -5,7 +5,7 @@
 	Saves from before the index fill it in from the critters already owned (PlayerData.migrate).
 
 	A floor whose species are all found has a reward to claim once (Species.FLOORS[i].reward, saved
-	in data.indexClaimed). For now the reward is Coins only, and Coins can't be spent yet.
+	in data.indexClaimed). For now the reward is Coins only (EconomyService).
 
 	Remotes.CritterIndex (RemoteFunction), from the player's device (the Index menu):
 	  ("get")           -> state
@@ -31,6 +31,7 @@ local RunService = game:GetService("RunService")
 
 local Species = require(ReplicatedStorage.Shared.Species)
 local CritterInventory = require(script.Parent.CritterInventory)
+local EconomyService = require(script.Parent.EconomyService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local IndexService = {}
@@ -132,7 +133,7 @@ local function claim(player: Player, layer: any): string
 		return string.format("Find every %s critter first (%d/%d)", floor.name, state.found, state.total)
 	end
 	data.indexClaimed[key] = true
-	data.coins += floor.reward.coins
+	EconomyService.add(player, floor.reward.coins)
 	print(
 		string.format(
 			"[Index] %s claimed %s: +%d Coins (now %d)",

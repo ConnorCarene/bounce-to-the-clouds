@@ -8,7 +8,7 @@
 	Only Puff and Flitwing have spawns so far; the others are marked comingSoon (shown as
 	"Not in the sky yet" until found). Drop the flag once a spawn has the species' Species attribute.
 
-	reward: what claiming a complete floor in the index gives (IndexService). Coins have no use yet.
+	reward: what claiming a complete floor in the index gives (IndexService).
 ]]
 
 local Species = {}
