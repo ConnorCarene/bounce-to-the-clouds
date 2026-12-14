@@ -1,180 +1,696 @@
 --[[
-	CritterMenu: the "Critters" button and menu. It lists every critter you own (your save, via
-	PenService), best first, with its size, mutation and the zone it came from, and lets you pick
-	which ones live in your showcase pen. It works from anywhere: no need to walk to the pen.
+	CritterMenu: the "Critters" button and the critter inventory (design: art/ui, Claude Design
+	canvas "Bounce To The Clouds – Critters inventory", 2026-12-14).
 
-	The server decides everything: the menu only shows what Remotes.CritterPen sends back, and
-	refreshes when Remotes.CritterPenChanged says something changed (a delivery, the save loading).
+	A sortable grid of everything you own, a pen strip in the header showing the critters that
+	earn, and a detail panel with a rotatable 3D model, a size view next to a 5-stud player, and
+	the Put in pen / Take out of pen button. When the pen is full, Put in pen opens a swap picker
+	that shows how each swap changes your income.
 
-	Mobile first: the button is 120x52 px on the left edge, above the thumbstick area and away from
-	the jump button; rows are 60 px tall (over the 44 px minimum) and the close button is 48 px.
-	The menu takes most of a phone screen but stays a card on desktop. Placeholder look until the
-	HUD pass (week 7).
+	- Sort: Income (default, highest first), Rarity, Size, Newest, Name; a toggle flips direction.
+	  Ties sort by income, then pen critters first.
+	- Filters: All, In pen, each family, each mutation (one at a time).
+	- Stacks: identical species + size + mutation show as one card with xN and merge pips. A pen
+	  critter always gets its own card.
+	- Phone (screen under 600 px tall): the detail slides over the grid with a back arrow.
+	  Desktop and tablet: the detail is docked on the right and always shows a critter.
+
+	Everything is laid out in the design's own pixels on a canvas (844x390 phone, 1920x1080
+	desktop) that a UIScale fits to the screen, so the spec board's numbers are used as they are.
+
+	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap") answers with
+	the whole state, and Remotes.CritterPenChanged asks an open menu to refresh.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local Income = require(ReplicatedStorage.Shared.Income)
+local Species = require(ReplicatedStorage.Shared.Species)
+local CritterView = require(script.Parent.CritterView)
 local Toast = require(script.Parent.Toast)
+local UiIcons = require(script.Parent.UiIcons)
 
 local CritterMenu = {}
 
-local PANEL_COLOR = Color3.fromRGB(255, 250, 238)
-local INK = Color3.fromRGB(70, 45, 10)
-local SOFT_INK = Color3.fromRGB(140, 115, 80)
-local ADD_COLOR = Color3.fromRGB(255, 200, 70)
-local IN_PEN_COLOR = Color3.fromRGB(150, 205, 120)
-local FULL_COLOR = Color3.fromRGB(200, 200, 205)
-local ZONE_NAMES = { Loop = "Loop", Spur = "Spur", Summit = "Summit" }
+-- Colours (spec board, "Colours").
+local function hex(h: string): Color3
+	return Color3.fromHex(h)
+end
+local CREAM = hex("FFFAEE")
+local INK = hex("462D0A")
+local SOFT = hex("8C7350")
+local WHITE = hex("FFFFFF")
+local WIN_STROKE = hex("EBDDBE")
+local LINE = hex("EADCC0")
+local WIN_SHADOW = hex("D9C49A")
+local BTN_SHADOW = hex("E0CDA6")
+local PILL = hex("F3E6CB")
+local BRK_TEXT = hex("6B5230")
+local EMPTY_RING = hex("C2AA7E")
+local LOCK_FILL = hex("EFE6D3")
+local LOCK_LINE = hex("E3D6BA")
+local THUMB_TOP, THUMB_BOTTOM = hex("E6F4FF"), hex("CFE9FB")
+local VIEW_TOP, VIEW_BOTTOM = hex("D7EEFF"), hex("F4FAFF")
+local VIEW_LINE = hex("CFE6F7")
+local GROUND = hex("C2DDF1")
+local HINT_FILL, HINT_LINE, HINT_TEXT = hex("DFF1FF"), hex("A9D6F5"), hex("24577D")
+local GREEN = hex("1F9D57")
+local GREEN_DARK = hex("157443")
+local PLUS_FILL, MINUS_FILL, MINUS_TEXT = hex("DDF5E6"), hex("FCE3DC"), hex("A8361C")
+local SKELETON = hex("EFE3C8")
+local PLAYER_SHAPE = hex("B9A27A")
+
+-- Mutation badge colours (the name colour comes from CritterRoll.MUTATIONS[..].callout).
+local MUTATION_BADGE = {
+	Sunny = { bg = hex("FFD23F"), icon = INK },
+	Stormy = { bg = hex("8FA3C9"), icon = INK },
+	Rainbow = { bg = hex("FF7AC8"), icon = INK },
+	Galaxy = { bg = hex("2B2160"), icon = hex("E6D8FF") },
+}
+local MUTATION_NAME = { Galaxy = hex("B98CFF") }
+
+local FREDOKA = Font.fromEnum(Enum.Font.FredokaOne)
+local function builder(weight: Enum.FontWeight): Font
+	return Font.new("rbxasset://fonts/families/BuilderSans.json", weight)
+end
+local SEMI = builder(Enum.FontWeight.SemiBold)
+local BOLD = builder(Enum.FontWeight.Bold)
+local EXTRA = builder(Enum.FontWeight.ExtraBold)
+
+-- Studs tall for a "Big" critter; sizes scale from it (CritterRoll.SIZES): 1.8 .. 24.
+local BASE_STUDS = 3
+local PLAYER_STUDS = 5
+
+-- Every size in the spec board, phone and desktop.
+local METRICS = {
+	phone = {
+		W = 844,
+		H = 390,
+		win = { x = 164, y = 44, w = 668, h = 340, r = 18, padV = 8, padH = 10, gap = 6 },
+		hd = 48,
+		hdGap = 10,
+		title = 24,
+		cnt = 15,
+		cntPadV = 5,
+		cntPadH = 10,
+		penH = 48,
+		penPad = { 2, 12, 2, 10 },
+		penGap = 6,
+		fence = 20,
+		slot = 44,
+		ptot = 17,
+		ptotCoin = 20,
+		close = 48,
+		bar = 44,
+		barGap = 6,
+		sortW = 130,
+		sortPad = { 12, 10 },
+		sortIcon = 18,
+		dirIcon = 20,
+		chipPad = 14,
+		chipGap = 6,
+		chipIcon = 18,
+		chipDot = 22,
+		font = 15,
+		menuW = 170,
+		menuY = 0,
+		menuRow = 44,
+		menuPad = 2,
+		leftGap = 8,
+		cell = Vector2.new(116, 154),
+		gridGap = Vector2.new(7, 10),
+		gridPad = 8,
+		cardTop = 6,
+		cardR = 14,
+		thumbH = 82,
+		thumbM = 4,
+		thumbR = 10,
+		badge = 26,
+		cntFont = 14,
+		pre = 14,
+		preH = 16,
+		spn = 14,
+		spnH = 17,
+		txtM = 7,
+		inc = 15,
+		incH = 19,
+		coin = 16,
+		det = {
+			slide = true,
+			cols = { 196, 250, 172 },
+			gap = 12,
+			viewH = 264,
+			model = 168,
+			modelUp = 28,
+			gndW = 130,
+			gndH = 20,
+			gndB = 52,
+			name = 20,
+			nameH = 22,
+			infoGap = 5,
+			tagH = 26,
+			tag = 14,
+			tagPad = 9,
+			dot = 10,
+			tagIcon = 16,
+			fact = 14,
+			factH = 17,
+			factLabel = 70,
+			earn = 24,
+			earnCoin = 22,
+			earnLabel = 14,
+			brk = 14,
+			brkH = 18,
+			brkPad = { 2, 7 },
+			brkGap = 4,
+			sizeW = 172,
+			sizeH = 140,
+			sizeLabel = 14,
+			sizeGround = 14,
+			sizeTop = 30,
+			main = 52,
+			mainFont = 19,
+			lockH = 44,
+			lockFont = 14,
+			sellW = 62,
+			lockIcon = 15,
+			actGap = 8,
+			hint = 14,
+			hintIcon = 20,
+			hintB = 10,
+			back = 44,
+		},
+		swap = {
+			insetX = 16,
+			insetY = 14,
+			r = 18,
+			padV = 10,
+			padH = 12,
+			gap = 8,
+			title = 20,
+			sub = 14,
+			por = 64,
+			porR = 12,
+			optGap = 10,
+			optR = 14,
+			pre = 14,
+			spn = 15,
+			diff = 15,
+			best = 14,
+			keepH = 44,
+			keep = 15,
+		},
+		hint1 = { x = 140, y = 44, font = 14 },
+		empty = { art = 110, p = 18, small = 14, w = 340 },
+	},
+	desktop = {
+		W = 1920,
+		H = 1080,
+		win = { x = 200, y = 124, w = 1520, h = 900, r = 28, padV = 20, padH = 24, gap = 16 },
+		hd = 72,
+		hdGap = 18,
+		title = 40,
+		cnt = 22,
+		cntPadV = 8,
+		cntPadH = 16,
+		penH = 72,
+		penPad = { 4, 20, 4, 16 },
+		penGap = 10,
+		fence = 28,
+		slot = 64,
+		ptot = 28,
+		ptotCoin = 32,
+		close = 64,
+		bar = 52,
+		barGap = 10,
+		sortW = 184,
+		sortPad = { 18, 16 },
+		sortIcon = 22,
+		dirIcon = 24,
+		chipPad = 20,
+		chipGap = 8,
+		chipIcon = 22,
+		chipDot = 28,
+		font = 18,
+		menuW = 220,
+		menuY = 58,
+		menuRow = 52,
+		menuPad = 4,
+		leftGap = 14,
+		cell = Vector2.new(136, 208),
+		gridGap = Vector2.new(12, 16),
+		gridPad = 10,
+		cardTop = 7,
+		cardR = 16,
+		thumbH = 118,
+		thumbM = 5,
+		thumbR = 12,
+		badge = 32,
+		cntFont = 16,
+		pre = 15,
+		preH = 18,
+		spn = 16,
+		spnH = 20,
+		txtM = 9,
+		inc = 17,
+		incH = 22,
+		coin = 19,
+		det = {
+			slide = false,
+			width = 520,
+			dock = 24,
+			pad = 20,
+			gap = 14,
+			r = 22,
+			viewH = 220,
+			model = 200,
+			modelUp = 0,
+			gndW = 180,
+			gndH = 24,
+			gndB = 22,
+			name = 30,
+			nameH = 34,
+			infoGap = 9,
+			tagH = 34,
+			tag = 17,
+			tagPad = 13,
+			dot = 12,
+			tagIcon = 20,
+			fact = 17,
+			factH = 22,
+			factLabel = 92,
+			earn = 34,
+			earnCoin = 30,
+			earnLabel = 17,
+			brk = 16,
+			brkH = 22,
+			brkPad = { 3, 10 },
+			brkGap = 6,
+			sizeW = 250,
+			sizeH = 160,
+			sizeLabel = 16,
+			sizeGround = 16,
+			sizeTop = 34,
+			main = 60,
+			mainFont = 24,
+			lockH = 48,
+			lockFont = 17,
+			lockIcon = 18,
+			actGap = 10,
+			hint = 16,
+			hintIcon = 24,
+			hintB = 14,
+			back = 0,
+		},
+		swap = {
+			insetX = 220,
+			insetY = 190,
+			r = 26,
+			padV = 24,
+			padH = 28,
+			gap = 20,
+			title = 34,
+			sub = 18,
+			por = 140,
+			porR = 18,
+			optGap = 20,
+			optR = 20,
+			pre = 17,
+			spn = 20,
+			diff = 22,
+			best = 16,
+			keepH = 56,
+			keep = 20,
+		},
+		hint1 = { x = 180, y = 60, font = 18 },
+		empty = { art = 220, p = 30, small = 18, w = 620 },
+	},
+}
+
+local SORTS = {
+	{ key = "income", label = "Income" },
+	{ key = "rarity", label = "Rarity" },
+	{ key = "size", label = "Size" },
+	{ key = "newest", label = "Newest" },
+	{ key = "name", label = "Name" },
+}
+local FILTERS = {
+	{ key = "all", label = "All" },
+	{ key = "pen", label = "In pen" },
+	{ key = "fam:Cloud", label = "Cloud", family = "Cloud" },
+	{ key = "fam:Kite", label = "Kite", family = "Kite" },
+	{ key = "mut:Sunny", label = "Sunny", mutation = "Sunny" },
+	{ key = "mut:Stormy", label = "Stormy", mutation = "Stormy" },
+	{ key = "mut:Rainbow", label = "Rainbow", mutation = "Rainbow" },
+	{ key = "mut:Galaxy", label = "Galaxy", mutation = "Galaxy" },
+}
 
 local player = Players.LocalPlayer
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
+---------------------------------------------------------------------------------------------
+-- Small builders
+---------------------------------------------------------------------------------------------
+
+local function make(class: string, props: { [string]: any }?, children: { Instance }?): any
+	local inst = Instance.new(class)
+	if inst:IsA("GuiObject") then
+		inst.BorderSizePixel = 0
+		if inst:IsA("Frame") or inst:IsA("ScrollingFrame") or inst:IsA("TextLabel") then
+			inst.BackgroundTransparency = 1
+		end
+	end
+	local parent = nil
+	for key, value in props or {} do
+		if key == "Parent" then
+			parent = value
+		else
+			(inst :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = inst
+	end
+	inst.Parent = parent
+	return inst
 end
 
-local function label(props: { [string]: any }): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextColor3 = INK
-	for key, value in props do
+local function corner(parent: Instance, px: number?)
+	return make("UICorner", { CornerRadius = if px then UDim.new(0, px) else UDim.new(0.5, 0), Parent = parent })
+end
+
+local function stroke(parent: Instance, thickness: number, color: Color3): UIStroke
+	return make("UIStroke", {
+		Thickness = thickness,
+		Color = color,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = parent,
+	})
+end
+
+local function gradient(parent: Instance, top: Color3, bottom: Color3)
+	make("UIGradient", { Color = ColorSequence.new(top, bottom), Rotation = 90, Parent = parent })
+end
+
+local function padding(parent: Instance, top: number, right: number, bottom: number, left: number)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, top),
+		PaddingRight = UDim.new(0, right),
+		PaddingBottom = UDim.new(0, bottom),
+		PaddingLeft = UDim.new(0, left),
+		Parent = parent,
+	})
+end
+
+local function list(parent: Instance, horizontal: boolean, gap: number, props: { [string]: any }?): UIListLayout
+	local l = make("UIListLayout", {
+		FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, gap),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = if horizontal then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
+		Parent = parent,
+	})
+	for key, value in props or {} do
 		(l :: any)[key] = value
 	end
 	return l
 end
 
--- "Caught in the Summit", "Stray from the Spur", or "" when the zone isn't known.
-local function whereFrom(critter): string
-	local zone = critter.zone and ZONE_NAMES[critter.zone]
-	if not zone then
-		return if critter.stray then "Stray" else ""
+local function text(props: { [string]: any }): TextLabel
+	local l = make("TextLabel", {
+		FontFace = BOLD,
+		TextColor3 = INK,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	})
+	for key, value in props do
+		if key ~= "Parent" then
+			(l :: any)[key] = value
+		end
 	end
-	return if critter.stray then "Stray from the " .. zone else "Caught in the " .. zone
+	l.Parent = props.Parent
+	return l
 end
 
--- "+12/s · Caught in the Summit": the Coins it earns per second while in the pen, then where it
--- came from. Either part is left out when unknown (dev-given critters have no zone).
-local function detailText(critter): string
-	local income = if type(critter.income) == "number" then "+" .. Income.format(critter.income) .. "/s" else ""
-	local from = whereFrom(critter)
-	if income ~= "" and from ~= "" then
-		return income .. " · " .. from
+local function icon(name: string, color: Color3?, size: number, props: { [string]: any }?): Frame
+	local f = UiIcons.make(name, color)
+	f.Size = UDim2.fromOffset(size, size)
+	for key, value in props or {} do
+		(f :: any)[key] = value
 	end
-	return income .. from
+	return f
 end
+
+-- A rounded pill whose width follows its content (icon and/or text).
+local function pill(props: { [string]: any }, padH: number, gap: number): Frame
+	local f = make("Frame", { AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0 })
+	for key, value in props do
+		(f :: any)[key] = value
+	end
+	corner(f)
+	padding(f, 0, padH, 0, padH)
+	list(f, true, gap)
+	return f
+end
+
+local function button(props: { [string]: any }): TextButton
+	local b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1 })
+	for key, value in props do
+		(b :: any)[key] = value
+	end
+	return b
+end
+
+local function tween(
+	inst: Instance,
+	seconds: number,
+	style: Enum.EasingStyle,
+	dir: Enum.EasingDirection,
+	goal: { [string]: any }
+): Tween
+	local t = TweenService:Create(inst, TweenInfo.new(seconds, style, dir), goal)
+	t:Play()
+	return t
+end
+
+-- Press feedback: scale to 0.95 while held, spring back on release (spec "Motion").
+local function pressable(target: GuiButton, scaled: GuiObject)
+	local scale = scaled:FindFirstChildOfClass("UIScale") or make("UIScale", { Parent = scaled })
+	target.MouseButton1Down:Connect(function()
+		tween(scale, 0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = 0.95 })
+	end)
+	local function release()
+		tween(scale, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+	end
+	target.MouseButton1Up:Connect(release)
+	target.MouseLeave:Connect(release)
+end
+
+-- The drawn coin next to a number ("+640/s"), in Fredoka.
+local function coinAmount(
+	parent: Instance,
+	amount: string,
+	size: number,
+	coin: number,
+	color: Color3?,
+	order: number?
+): Frame
+	local f = make("Frame", {
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = order or 0,
+		Parent = parent,
+	})
+	list(f, true, math.max(4, math.floor(coin / 4)))
+	icon("coin", nil, coin, { LayoutOrder = 1, Parent = f })
+	text({
+		Name = "Amount",
+		Text = amount,
+		FontFace = FREDOKA,
+		TextSize = size,
+		TextColor3 = color or INK,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 2,
+		Parent = f,
+	})
+	return f
+end
+
+---------------------------------------------------------------------------------------------
+-- Data helpers
+---------------------------------------------------------------------------------------------
+
+type Critter = {
+	id: number,
+	species: string?,
+	name: string?,
+	size: number,
+	mutation: string?,
+	zone: string?,
+	stray: boolean?,
+	income: number?,
+}
+
+type Stack = { key: string, ids: { number }, rep: Critter, pen: boolean }
+
+local function sizeName(c: Critter): string
+	local s = CritterRoll.SIZES[c.size]
+	return if s then s.name else "?"
+end
+
+local function sizeStuds(c: Critter): number
+	local s = CritterRoll.SIZES[c.size]
+	return BASE_STUDS * (if s then s.scale else 1)
+end
+
+local function speciesOf(c: Critter): string
+	return c.species or "Puff"
+end
+
+-- "Giant Rainbow" (card line 1) and "Giant Rainbow Diamondback" (full name).
+local function prefix(c: Critter): string
+	return sizeName(c) .. (if c.mutation then " " .. c.mutation else "")
+end
+local function fullName(c: Critter): string
+	return prefix(c) .. " " .. speciesOf(c)
+end
+
+local function incomeOf(c: Critter): number
+	if type(c.income) == "number" then
+		return c.income
+	end
+	return Income.perSecond({ species = speciesOf(c), size = c.size, mutation = c.mutation })
+end
+
+local function rarityOf(c: Critter): string
+	local info = Species.get(speciesOf(c))
+	return if info then info.rarity else "Common"
+end
+
+local function rarityRank(c: Critter): number
+	local r = rarityOf(c)
+	for i, entry in Species.RARITIES do
+		if entry.name == r then
+			return i
+		end
+	end
+	return 1
+end
+
+local function familyOf(c: Critter): string
+	local info = Species.get(speciesOf(c))
+	return if info then info.family else "Cloud"
+end
+
+local function floorOf(c: Critter)
+	local _, floor = Species.get(speciesOf(c))
+	return floor
+end
+
+local function rate(n: number): string
+	return "+" .. Income.format(n) .. "/s"
+end
+
+local function times(n: number): string
+	return "×" .. Income.format(n)
+end
+
+local function origin(c: Critter): string
+	if c.zone then
+		return (if c.stray then "Stray from the " else "Caught in the ") .. c.zone
+	end
+	return if c.stray then "Stray" else "Unknown"
+end
+
+---------------------------------------------------------------------------------------------
+-- The menu
+---------------------------------------------------------------------------------------------
 
 function CritterMenu.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("CritterPen") :: RemoteFunction
 	local changed = remotes:WaitForChild("CritterPenChanged") :: RemoteEvent
-
-	-- The button that opens the menu.
-	local hud = Instance.new("ScreenGui")
-	hud.Name = "CritterHud"
-	hud.ResetOnSpawn = false
-	local open = Instance.new("TextButton")
-	open.Name = "Critters"
-	open.AnchorPoint = Vector2.new(0, 0.5)
-	open.Position = UDim2.new(0, 10, 0.42, 0)
-	open.Size = UDim2.fromOffset(120, 52)
-	open.BackgroundColor3 = ADD_COLOR
-	open.BorderSizePixel = 0
-	open.Font = Enum.Font.GothamBlack
-	open.Text = "🐾 Critters"
-	open.TextSize = 20
-	open.TextColor3 = INK
-	open.Parent = hud
-	corner(open, 26)
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 3
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = open
-
-	-- The menu.
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CritterMenu"
-	gui.ResetOnSpawn = false
-	gui.Enabled = false
-	gui.DisplayOrder = 5
-
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.9, 0.8)
-	panel.BackgroundColor3 = PANEL_COLOR
-	panel.BorderSizePixel = 0
-	panel.Parent = gui
-	corner(panel, 18)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(420, 520)
-	limit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		(pad :: any)[side] = UDim.new(0, 12)
-	end
-	pad.Parent = panel
-
-	local title = label({
-		Name = "Title",
-		Size = UDim2.new(1, -56, 0, 30),
-		Font = Enum.Font.GothamBlack,
-		TextSize = 24,
-		Text = "Critters",
-		Parent = panel,
-	})
-	local subtitle = label({
-		Name = "Subtitle",
-		Position = UDim2.fromOffset(0, 30),
-		Size = UDim2.new(1, -56, 0, 20),
-		Font = Enum.Font.GothamMedium,
-		TextSize = 15,
-		TextColor3 = SOFT_INK,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = "",
-		Parent = panel,
-	})
-
-	local close = Instance.new("TextButton")
-	close.Name = "Close"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.fromOffset(48, 48)
-	close.BackgroundColor3 = FULL_COLOR
-	close.Font = Enum.Font.GothamBlack
-	close.Text = "X"
-	close.TextSize = 22
-	close.TextColor3 = INK
-	close.Parent = panel
-	corner(close, 24)
-
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "List"
-	list.Position = UDim2.fromOffset(0, 58)
-	list.Size = UDim2.new(1, 0, 1, -58)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
 	local playerGui = player:WaitForChild("PlayerGui")
+
+	-- The HUD button that opens the menu (left edge, above the thumbstick, away from jump).
+	local hud = make("ScreenGui", { Name = "CritterHud", ResetOnSpawn = false })
+	local open = make("TextButton", {
+		Name = "Critters",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.42, 0),
+		Size = UDim2.fromOffset(120, 52),
+		BackgroundColor3 = WHITE,
+		AutoButtonColor = true,
+		Text = "",
+		Parent = hud,
+	})
+	corner(open)
+	stroke(open, 3, LINE)
+	local openRow = make("Frame", { Size = UDim2.fromScale(1, 1), Parent = open })
+	list(openRow, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	icon("fence", GREEN, 22, { LayoutOrder = 1, Parent = openRow })
+	text({
+		Text = "Critters",
+		FontFace = FREDOKA,
+		TextSize = 20,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 2,
+		Parent = openRow,
+	})
 	hud.Parent = playerGui
+
+	local gui = make("ScreenGui", {
+		Name = "CritterMenu",
+		ResetOnSpawn = false,
+		Enabled = false,
+		DisplayOrder = 5,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
 	gui.Parent = playerGui
 
+	-- Client state. data is the server's last answer.
+	local st = {
+		data = { loading = true } :: any,
+		sort = "income",
+		dir = "desc",
+		filter = "all",
+		sel = nil :: number?, -- selected critter id
+		detailOpen = false, -- phone: detail slid over the grid
+		sortOpen = false,
+		swapFor = nil :: number?, -- critter id waiting for a pen slot
+		hintSeen = false, -- "Drag to spin" until the first drag
+		lastPen = {} :: { [number]: boolean },
+	}
+
+	local ui: any = nil -- the built screen (rebuilt when phone/desktop changes)
+	local M: any = nil
+	local device: string? = nil
 	local busy = false
-	local render
+	local render: () -> ()
+
+	-- Thumbnails are cached by stack key so a re-render doesn't rebuild every ViewportFrame.
+	local thumbCache: { [string]: ViewportFrame } = {}
+	local slotCache: { [string]: ViewportFrame } = {}
+
+	local function cachedPicture(cache: { [string]: ViewportFrame }, key: string, c: Critter, opts: any?): ViewportFrame
+		local view = cache[key]
+		if not view then
+			view = CritterView.picture(speciesOf(c), c.mutation, opts)
+			cache[key] = view
+		end
+		return view
+	end
+
+	local function releaseCached(cache: { [string]: ViewportFrame })
+		for _, view in cache do
+			view.Parent = nil
+		end
+	end
 
 	local function send(...)
 		if busy then
@@ -187,133 +703,1990 @@ function CritterMenu.start()
 			if state.message then
 				Toast.show(state.message)
 			end
-			render(state)
+			st.data = state
+			render()
 		end
 	end
 
-	local function note(text: string)
-		label({
-			Size = UDim2.new(1, 0, 0, 80),
-			Font = Enum.Font.GothamMedium,
-			TextSize = 18,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = text,
-			Parent = list,
-		})
+	-------------------------------------------------------------------------------------
+	-- Derived data
+	-------------------------------------------------------------------------------------
+
+	local function derive()
+		local data = st.data
+		local byId: { [number]: Critter } = {}
+		local pen: { number } = {}
+		local inPen: { [number]: boolean } = {}
+		if data.loading then
+			return {
+				byId = byId,
+				pen = pen,
+				inPen = inPen,
+				stacks = {},
+				visible = {},
+				cap = 4,
+				total = 0,
+				loading = true,
+			}
+		end
+		for _, c in data.critters do
+			byId[c.id] = c
+		end
+		for _, id in data.pen do
+			if id ~= 0 and byId[id] then
+				table.insert(pen, id)
+				inPen[id] = true
+			end
+		end
+		local stacks: { Stack } = {}
+		local byKey: { [string]: Stack } = {}
+		for _, c in data.critters do
+			if inPen[c.id] then
+				table.insert(stacks, { key = "p" .. c.id, ids = { c.id }, rep = c, pen = true })
+			else
+				local key = speciesOf(c) .. "|" .. c.size .. "|" .. (c.mutation or "None")
+				local s = byKey[key]
+				if not s then
+					s = { key = key, ids = {}, rep = c, pen = false }
+					byKey[key] = s
+					table.insert(stacks, s)
+				end
+				table.insert(s.ids, c.id)
+			end
+		end
+		local f = st.filter
+		local visible = {}
+		for _, s in stacks do
+			local c = s.rep
+			local keep = true
+			if f == "pen" then
+				keep = s.pen
+			elseif string.sub(f, 1, 4) == "fam:" then
+				keep = familyOf(c) == string.sub(f, 5)
+			elseif string.sub(f, 1, 4) == "mut:" then
+				keep = c.mutation == string.sub(f, 5)
+			end
+			if keep then
+				table.insert(visible, s)
+			end
+		end
+		local function newest(s: Stack): number
+			local n = 0
+			for _, id in s.ids do
+				n = math.max(n, id)
+			end
+			return n
+		end
+		local keyOf = {
+			income = function(_s: Stack)
+				return 0
+			end,
+			rarity = function(s: Stack)
+				return rarityRank(s.rep)
+			end,
+			size = function(s: Stack)
+				return s.rep.size
+			end,
+			newest = newest,
+		}
+		local sign = if st.dir == "asc" then 1 else -1
+		table.sort(visible, function(a, b)
+			local r
+			if st.sort == "name" then
+				local na, nb = speciesOf(a.rep), speciesOf(b.rep)
+				r = if na < nb then -1 elseif na > nb then 1 else a.rep.size - b.rep.size
+			else
+				r = keyOf[st.sort](a) - keyOf[st.sort](b)
+				if r == 0 then
+					r = incomeOf(a.rep) - incomeOf(b.rep)
+				end
+				if r == 0 then
+					r = (if a.pen then 1 else 0) - (if b.pen then 1 else 0)
+				end
+			end
+			if r == 0 then
+				return newest(a) > newest(b)
+			end
+			return r * sign < 0
+		end)
+		local total = 0
+		for _, id in pen do
+			total += incomeOf(byId[id])
+		end
+		return {
+			byId = byId,
+			pen = pen,
+			inPen = inPen,
+			stacks = stacks,
+			visible = visible,
+			cap = data.slots or 4,
+			total = total * Config.Economy.GlobalMultiplier,
+			loading = false,
+		}
 	end
 
-	function render(state)
-		for _, child in list:GetChildren() do
-			if child:IsA("GuiObject") then
+	local function stackOf(d: any, id: number?): Stack?
+		if not id then
+			return nil
+		end
+		for _, s in d.stacks do
+			if table.find(s.ids, id) then
+				return s
+			end
+		end
+		return nil
+	end
+
+	-------------------------------------------------------------------------------------
+	-- Building the static frame
+	-------------------------------------------------------------------------------------
+
+	local function build(which: string)
+		if ui then
+			releaseCached(thumbCache)
+			releaseCached(slotCache)
+			ui.canvas:Destroy()
+		end
+		device = which
+		M = METRICS[which]
+		local m = M
+		ui = {}
+
+		local canvas = make("Frame", {
+			Name = "Canvas",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(m.W, m.H),
+			Parent = gui,
+		})
+		ui.canvas = canvas
+		ui.fit = make("UIScale", { Parent = canvas })
+
+		-- The window: a holder (for the open/close scale) with a hard shadow and the panel.
+		local holder = make("Frame", {
+			Name = "Window",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(m.win.x + m.win.w / 2, m.win.y + m.win.h / 2),
+			Size = UDim2.fromOffset(m.win.w, m.win.h),
+			Parent = canvas,
+		})
+		ui.winScale = make("UIScale", { Parent = holder })
+		local shadow = make("Frame", {
+			Name = "Shadow",
+			Position = UDim2.fromOffset(0, 5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WIN_SHADOW,
+			Parent = holder,
+		})
+		corner(shadow, m.win.r)
+		local win = make("Frame", {
+			Name = "Panel",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = CREAM,
+			ZIndex = 2,
+			Parent = holder,
+		})
+		corner(win, m.win.r)
+		stroke(win, 3, WIN_STROKE)
+		ui.win = win
+		-- Inner area after the 3 px stroke and padding.
+		local innerW = m.win.w - 6 - m.win.padH * 2
+		local innerH = m.win.h - 6 - m.win.padV * 2
+		local inner = make("Frame", {
+			Name = "Inner",
+			Position = UDim2.fromOffset(3 + m.win.padH, 3 + m.win.padV),
+			Size = UDim2.fromOffset(innerW, innerH),
+			Parent = win,
+		})
+
+		-- Header: title + count on the left; pen strip + close on the right.
+		local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, m.hd), Parent = inner })
+		local leftHd = make("Frame", { Size = UDim2.fromScale(0.5, 1), Parent = header })
+		list(leftHd, true, m.hdGap)
+		text({
+			Name = "Title",
+			Text = "Critters",
+			FontFace = FREDOKA,
+			TextSize = m.title,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = 1,
+			Parent = leftHd,
+		})
+		local cnt = pill({
+			Name = "Count",
+			BackgroundColor3 = PILL,
+			Size = UDim2.fromOffset(0, m.cnt + m.cntPadV * 2),
+			LayoutOrder = 2,
+			Parent = leftHd,
+		}, m.cntPadH, 0)
+		ui.count = text({
+			Text = "",
+			FontFace = FREDOKA,
+			TextSize = m.cnt,
+			TextColor3 = SOFT,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			Parent = cnt,
+		})
+
+		local rightHd = make("Frame", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromScale(0.75, 1),
+			Parent = header,
+		})
+		list(rightHd, true, m.hdGap, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+		local penPill = make("Frame", {
+			Name = "Pen",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, m.penH),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = PILL,
+			LayoutOrder = 1,
+			Parent = rightHd,
+		})
+		corner(penPill)
+		padding(penPill, m.penPad[1], m.penPad[2], m.penPad[3], m.penPad[4])
+		list(penPill, true, m.penGap)
+		icon("fence", SOFT, m.fence, { LayoutOrder = 0, Parent = penPill })
+		ui.slots = make("Frame", {
+			Name = "Slots",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, m.slot),
+			LayoutOrder = 1,
+			Parent = penPill,
+		})
+		list(ui.slots, true, m.penGap)
+		ui.penTotalHolder = make(
+			"Frame",
+			{ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), LayoutOrder = 2, Parent = penPill }
+		)
+		padding(ui.penTotalHolder, 0, 0, 0, if which == "phone" then 4 else 8)
+		list(ui.penTotalHolder, true, 0)
+		ui.penTotal = coinAmount(ui.penTotalHolder, "", m.ptot, m.ptotCoin)
+		ui.penTotalScale = make("UIScale", { Parent = ui.penTotal })
+
+		local close = button({
+			Name = "Close",
+			Size = UDim2.fromOffset(m.close, m.close),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			LayoutOrder = 2,
+			Parent = rightHd,
+		})
+		corner(close)
+		stroke(close, 3, LINE)
+		icon(
+			"close",
+			INK,
+			m.close * 0.5,
+			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = close }
+		)
+		ui.close = close
+
+		-- Body: everything under the header.
+		local bodyY = m.hd + m.win.gap
+		local body = make("Frame", {
+			Name = "Body",
+			Position = UDim2.fromOffset(0, bodyY),
+			Size = UDim2.fromOffset(innerW, innerH - bodyY),
+			Parent = inner,
+		})
+		ui.body = body
+		local bodyW, bodyH = innerW, innerH - bodyY
+		local leftW = if m.det.slide then bodyW else bodyW - m.det.width - m.det.dock
+		local left = make("Frame", { Name = "Left", Size = UDim2.fromOffset(leftW, bodyH), Parent = body })
+		ui.left = left
+
+		-- Sort and filter bar.
+		local bar = make("Frame", { Name = "Bar", Size = UDim2.new(1, 0, 0, m.bar), ZIndex = 5, Parent = left })
+		local sortBtn = button({
+			Name = "Sort",
+			Size = UDim2.fromOffset(m.sortW, m.bar),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			Parent = bar,
+		})
+		corner(sortBtn)
+		stroke(sortBtn, 2, LINE)
+		padding(sortBtn, 0, m.sortPad[2], 0, m.sortPad[1])
+		list(sortBtn, true, if which == "phone" then 6 else 8)
+		icon("sort", INK, m.sortIcon, { LayoutOrder = 1, Parent = sortBtn })
+		ui.sortLabel = text({
+			Text = "Income",
+			FontFace = BOLD,
+			TextSize = m.font,
+			Size = UDim2.new(1, -(m.sortIcon * 2 + (if which == "phone" then 12 else 16)), 1, 0),
+			LayoutOrder = 2,
+			Parent = sortBtn,
+		})
+		icon("chevronDown", INK, m.sortIcon, { LayoutOrder = 3, Parent = sortBtn })
+		ui.sortBtn = sortBtn
+
+		local dir = button({
+			Name = "Direction",
+			Position = UDim2.fromOffset(m.sortW + m.barGap, 0),
+			Size = UDim2.fromOffset(m.bar, m.bar),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			Parent = bar,
+		})
+		corner(dir)
+		stroke(dir, 2, LINE)
+		ui.dirArrow = icon(
+			"arrowDown",
+			INK,
+			m.dirIcon,
+			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = dir }
+		)
+		ui.dir = dir
+
+		local chipsX = m.sortW + m.barGap * 2 + m.bar
+		local chips = make("ScrollingFrame", {
+			Name = "Chips",
+			Position = UDim2.fromOffset(chipsX, -2),
+			Size = UDim2.new(1, -chipsX, 0, m.bar + 4),
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			ScrollBarThickness = 0,
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			CanvasSize = UDim2.new(),
+			ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+			Parent = bar,
+		})
+		padding(chips, 2, 2, 2, 2)
+		list(chips, true, m.chipGap)
+		ui.chips = chips
+
+		-- Sort menu (opens over its button on phone, under it on desktop).
+		local menu = make("Frame", {
+			Name = "SortMenu",
+			Position = UDim2.fromOffset(0, m.menuY),
+			Size = UDim2.fromOffset(m.menuW, m.menuRow * #SORTS + m.menuPad * 2),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			Visible = false,
+			ZIndex = 20,
+			Parent = left,
+		})
+		corner(menu, 16)
+		stroke(menu, 2, LINE)
+		padding(menu, m.menuPad, m.menuPad, m.menuPad, m.menuPad)
+		list(menu, false, 0)
+		ui.menu = menu
+		ui.menuOpts = {}
+		for i, s in SORTS do
+			local opt = button({
+				Name = s.key,
+				Size = UDim2.new(1, 0, 0, m.menuRow),
+				BackgroundColor3 = PILL,
+				LayoutOrder = i,
+				ZIndex = 21,
+				Parent = menu,
+			})
+			corner(opt, 12)
+			text({
+				Text = s.label,
+				FontFace = BOLD,
+				TextSize = m.font,
+				Position = UDim2.fromOffset(if which == "phone" then 14 else 18, 0),
+				Size = UDim2.new(1, -20, 1, 0),
+				ZIndex = 22,
+				Parent = opt,
+			})
+			opt.Activated:Connect(function()
+				st.sort = s.key
+				st.dir = if s.key == "name" then "asc" else "desc"
+				st.sortOpen = false
+				render()
+			end)
+			ui.menuOpts[s.key] = opt
+		end
+		-- A full-size catcher under the menu closes it when you tap elsewhere.
+		ui.menuCatcher =
+			button({ Name = "MenuCatcher", Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 19, Parent = left })
+		ui.menuCatcher.Activated:Connect(function()
+			st.sortOpen = false
+			render()
+		end)
+
+		-- Grid.
+		local gridY = m.bar + m.leftGap
+		local grid = make("ScrollingFrame", {
+			Name = "Grid",
+			Position = UDim2.fromOffset(0, gridY),
+			Size = UDim2.new(1, 0, 1, -gridY),
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = if which == "phone" then 6 else 8,
+			ScrollBarImageColor3 = WIN_SHADOW,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			CanvasSize = UDim2.new(),
+			Parent = left,
+		})
+		padding(grid, m.gridPad, m.gridPad, m.gridPad, m.gridPad)
+		make("UIGridLayout", {
+			CellSize = UDim2.fromOffset(m.cell.X, m.cell.Y),
+			CellPadding = UDim2.fromOffset(m.gridGap.X, m.gridGap.Y),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = grid,
+		})
+		ui.grid = grid
+		ui.gridNote =
+			make("Frame", { Name = "Note", Position = grid.Position, Size = grid.Size, Visible = false, Parent = left })
+
+		-- Detail panel.
+		local det
+		if m.det.slide then
+			det = make("Frame", {
+				Name = "Detail",
+				Position = UDim2.fromScale(1.04, 0),
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = CREAM,
+				ZIndex = 30,
+				Visible = false,
+				Parent = body,
+			})
+		else
+			det = make("Frame", {
+				Name = "Detail",
+				Position = UDim2.fromOffset(leftW + m.det.dock, 0),
+				Size = UDim2.fromOffset(m.det.width, bodyH),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = WHITE,
+				Parent = body,
+			})
+			corner(det, m.det.r)
+			stroke(det, 2, LINE)
+		end
+		ui.det = det
+		ui.detW = if m.det.slide then bodyW else m.det.width
+		ui.detH = bodyH
+
+		-- Swap picker layer (filled in when used).
+		ui.swapLayer =
+			make("Frame", { Name = "Swap", Size = UDim2.fromScale(1, 1), ZIndex = 50, Visible = false, Parent = win })
+
+		-- Wiring.
+		close.Activated:Connect(function()
+			CritterMenu.setOpen(false)
+		end)
+		sortBtn.Activated:Connect(function()
+			st.sortOpen = not st.sortOpen
+			render()
+		end)
+		dir.Activated:Connect(function()
+			st.dir = if st.dir == "desc" then "asc" else "desc"
+			st.sortOpen = false
+			render()
+		end)
+		grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			if ui and ui.fillThumbs then
+				ui.fillThumbs()
+			end
+		end)
+		ui.detailKey = nil
+	end
+
+	local function fitCanvas()
+		if not ui then
+			return
+		end
+		local camera = workspace.CurrentCamera
+		local size = camera and camera.ViewportSize or Vector2.new(M.W, M.H)
+		ui.fit.Scale = math.min(size.X / M.W, size.Y / M.H)
+	end
+
+	local function deviceFor(): string
+		local camera = workspace.CurrentCamera
+		local size = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+		return if size.Y < 600 then "phone" else "desktop"
+	end
+
+	-------------------------------------------------------------------------------------
+	-- Rendering the parts
+	-------------------------------------------------------------------------------------
+
+	local function clearChildren(parent: Instance, keep: { [string]: boolean }?)
+		for _, child in parent:GetChildren() do
+			if child:IsA("GuiObject") and not (keep and keep[child.Name]) then
 				child:Destroy()
 			end
 		end
-		if state.loading then
-			title.Text = "Critters"
-			subtitle.Text = ""
-			note("Loading your critters...")
-			return
-		end
-		local used = 0
-		for _, id in state.pen do
-			if id ~= 0 then
-				used += 1
-			end
-		end
-		local full = used >= state.slots
-		title.Text = string.format("Critters  %d/%d", state.owned, state.max)
-		subtitle.Text = string.format("Pen %d/%d. Only pen critters earn Coins.", used, state.slots)
+	end
 
-		if #state.critters == 0 then
-			note("Catch a critter and bring it home to your nest. It'll show up here.")
-			return
-		end
+	local function select(id: number)
+		st.sel = id
+		st.detailOpen = true
+		st.sortOpen = false
+		render()
+	end
 
-		for i, critter in state.critters do
-			local inPen = table.find(state.pen, critter.id) ~= nil
-			local row = Instance.new("Frame")
-			row.Name = "Critter" .. critter.id
-			row.LayoutOrder = i
-			row.Size = UDim2.new(1, -8, 0, 60)
-			row.BackgroundColor3 = Color3.new(1, 1, 1)
-			row.BorderSizePixel = 0
-			row.Parent = list
-			corner(row, 12)
-
-			local look = critter.mutation and CritterRoll.MUTATIONS[critter.mutation]
-			label({
-				Name = "CritterName",
-				Position = UDim2.fromOffset(12, 6),
-				Size = UDim2.new(1, -132, 0, 26),
-				Font = Enum.Font.GothamBold,
-				TextSize = 18,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = critter.name,
-				TextColor3 = if look then Color3.fromHex(look.callout) else INK,
-				TextStrokeTransparency = if look then 0.6 else 1,
-				Parent = row,
-			})
-			label({
-				Name = "From",
-				Position = UDim2.fromOffset(12, 32),
-				Size = UDim2.new(1, -132, 0, 20),
-				Font = Enum.Font.GothamMedium,
-				TextSize = 14,
-				TextColor3 = SOFT_INK,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = detailText(critter),
-				Parent = row,
-			})
-
-			local button = Instance.new("TextButton")
-			button.Name = "PenButton"
-			button.AnchorPoint = Vector2.new(1, 0.5)
-			button.Position = UDim2.new(1, -6, 0.5, 0)
-			button.Size = UDim2.fromOffset(110, 44)
-			button.Font = Enum.Font.GothamBlack
-			button.TextSize = 17
-			button.TextColor3 = INK
-			button.AutoButtonColor = true
-			if inPen then
-				button.Text = "In pen ✓"
-				button.BackgroundColor3 = IN_PEN_COLOR
-			elseif full then
-				button.Text = "Pen full"
-				button.BackgroundColor3 = FULL_COLOR
-			else
-				button.Text = "Show"
-				button.BackgroundColor3 = ADD_COLOR
-			end
-			button.Parent = row
-			corner(button, 22)
-			button.Activated:Connect(function()
-				if full and not inPen then
-					Toast.show("Take one out of the pen first")
-					return
+	local function renderHeader(d: any)
+		local m = M
+		ui.count.Text = if d.loading
+			then "…/" .. tostring(Config.Save.MaxCritters)
+			else string.format("%d/%d", st.data.owned or 0, st.data.max or Config.Save.MaxCritters)
+		releaseCached(slotCache)
+		clearChildren(ui.slots)
+		local selStack = stackOf(d, st.sel)
+		for i = 1, d.cap do
+			local id = d.pen[i]
+			local c = id and d.byId[id]
+			local slot
+			if d.loading then
+				slot = make("Frame", {
+					Size = UDim2.fromOffset(m.slot, m.slot),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = hex("E9DCC0"),
+					LayoutOrder = i,
+					Parent = ui.slots,
+				})
+				corner(slot)
+			elseif c then
+				slot = button({
+					Name = "Slot" .. i,
+					Size = UDim2.fromOffset(m.slot, m.slot),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = WHITE,
+					LayoutOrder = i,
+					Parent = ui.slots,
+				})
+				corner(slot)
+				gradient(slot, THUMB_TOP, THUMB_BOTTOM)
+				local on = selStack ~= nil and selStack.key == "p" .. id
+				stroke(slot, 3, if on then INK else GREEN)
+				local view = cachedPicture(slotCache, "slot" .. id, c, { fill = 0.8 })
+				view.Parent = slot
+				slot.Activated:Connect(function()
+					select(id)
+				end)
+				if not st.lastPen[id] then
+					local pop = make("UIScale", { Scale = 0.4, Parent = slot })
+					tween(pop, 0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
 				end
-				send("toggle", critter.id)
+			else
+				slot = make("Frame", {
+					Name = "Empty" .. i,
+					Size = UDim2.fromOffset(m.slot, m.slot),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = CREAM,
+					LayoutOrder = i,
+					Parent = ui.slots,
+				})
+				corner(slot)
+				stroke(slot, 2.5, EMPTY_RING)
+				icon(
+					"plus",
+					hex("B49C72"),
+					m.slot * 0.5,
+					{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = slot }
+				)
+			end
+		end
+		local amount = ui.penTotal:FindFirstChild("Amount") :: TextLabel
+		local newText = if d.loading then "…" else rate(d.total)
+		if amount.Text ~= newText and amount.Text ~= "" and not d.loading then
+			ui.penTotalScale.Scale = 1.1
+			tween(ui.penTotalScale, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = 1 })
+		end
+		amount.Text = newText
+		if not d.loading then
+			local now = {}
+			for _, id in d.pen do
+				now[id] = true
+			end
+			st.lastPen = now
+		end
+	end
+
+	local function renderBar()
+		local m = M
+		for _, s in SORTS do
+			if s.key == st.sort then
+				ui.sortLabel.Text = s.label
+			end
+			ui.menuOpts[s.key].BackgroundTransparency = if s.key == st.sort then 0 else 1
+		end
+		if st.sortOpen and not ui.menu.Visible then
+			ui.menu.Position = UDim2.fromOffset(0, m.menuY - 6)
+			tween(
+				ui.menu,
+				0.16,
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out,
+				{ Position = UDim2.fromOffset(0, m.menuY) }
+			)
+		end
+		ui.menu.Visible = st.sortOpen
+		ui.menuCatcher.Visible = st.sortOpen
+		local target = if st.dir == "asc" then 180 else 0
+		if ui.dirArrow.Rotation ~= target then
+			tween(ui.dirArrow, 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Rotation = target })
+		end
+
+		clearChildren(ui.chips)
+		for i, f in FILTERS do
+			local on = st.filter == f.key
+			local chip = button({
+				Name = f.key,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, m.bar),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = if on then INK else WHITE,
+				LayoutOrder = i,
+				Parent = ui.chips,
+			})
+			corner(chip)
+			stroke(chip, 2, if on then INK else LINE)
+			padding(chip, 0, m.chipPad, 0, m.chipPad)
+			list(chip, true, if device == "phone" then 6 else 8)
+			if f.family then
+				icon(
+					UiIcons.forName(f.family) or "cloud",
+					if on then CREAM else INK,
+					m.chipIcon,
+					{ LayoutOrder = 1, Parent = chip }
+				)
+			elseif f.mutation then
+				local look = MUTATION_BADGE[f.mutation]
+				local mb = make("Frame", {
+					Size = UDim2.fromOffset(m.chipDot, m.chipDot),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = look.bg,
+					LayoutOrder = 1,
+					Parent = chip,
+				})
+				corner(mb)
+				stroke(mb, 2, WHITE)
+				icon(
+					UiIcons.forName(f.mutation) or "sparkle",
+					look.icon,
+					m.chipDot * 0.7,
+					{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = mb }
+				)
+			end
+			text({
+				Text = f.label,
+				FontFace = BOLD,
+				TextSize = m.font,
+				TextColor3 = if on then CREAM else INK,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				Parent = chip,
+			})
+			chip.Activated:Connect(function()
+				st.filter = f.key
+				st.sortOpen = false
+				render()
 			end)
 		end
 	end
 
-	local function setOpen(value: boolean)
-		gui.Enabled = value
-		if value then
-			send("list")
+	local function badge(parent: Instance, size: number, bg: Color3, props: { [string]: any }): Frame
+		local b = make(
+			"Frame",
+			{ Size = UDim2.fromOffset(size, size), BackgroundTransparency = 0, BackgroundColor3 = bg, ZIndex = 6 }
+		)
+		for key, value in props do
+			(b :: any)[key] = value
+		end
+		corner(b)
+		stroke(b, 2, WHITE)
+		b.Parent = parent
+		return b
+	end
+
+	local function makeCard(s: Stack, order: number, selected: boolean): Frame
+		local m = M
+		local c = s.rep
+		local n = #s.ids
+		local cell = make("Frame", { Name = "Card_" .. s.key, LayoutOrder = order })
+		cell:SetAttribute("Key", s.key)
+
+		-- Rings outside the card: pen = 3 cream gap + 4 green; selected = 3 ink (+ hard shadow).
+		local function ringFrame(grow: number, color: Color3, z: number, dy: number?)
+			local f = make("Frame", {
+				Position = UDim2.fromOffset(-grow, -grow + (dy or 0)),
+				Size = UDim2.new(1, grow * 2, 1, grow * 2),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = color,
+				ZIndex = z,
+				Parent = cell,
+			})
+			corner(f, m.cardR + grow)
+			return f
+		end
+		local lift = if selected then -3 else 0
+		local holder = make("Frame", {
+			Name = "Lift",
+			Position = UDim2.fromOffset(0, lift),
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 4,
+			Parent = cell,
+		})
+		if selected then
+			local outer = if s.pen then 10 else 3
+			ringFrame(outer, INK, 1, lift + 6)
+			ringFrame(outer, INK, 1, lift)
+		end
+		if s.pen then
+			local green = ringFrame(7, GREEN, 2, lift)
+			green.Name = "PenRing"
+			ringFrame(3, CREAM, 3, lift)
+		end
+
+		local card = make("Frame", {
+			Name = "Card",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Species.rarityColor(rarityOf(c)),
+			ZIndex = 4,
+			Parent = holder,
+		})
+		corner(card, m.cardR)
+		local inner = make("Frame", {
+			Name = "Inner",
+			Position = UDim2.fromOffset(2, m.cardTop),
+			Size = UDim2.new(1, -4, 1, -m.cardTop - 2),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ZIndex = 5,
+			Parent = card,
+		})
+		corner(inner, 11)
+
+		local thumb = make("Frame", {
+			Name = "Thumb",
+			Position = UDim2.fromOffset(m.thumbM, m.thumbM),
+			Size = UDim2.new(1, -m.thumbM * 2, 0, m.thumbH),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ZIndex = 5,
+			Parent = inner,
+		})
+		corner(thumb, m.thumbR)
+		gradient(thumb, THUMB_TOP, THUMB_BOTTOM)
+		make("Frame", {
+			Name = "Art",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.fromOffset(m.thumbH, m.thumbH),
+			ZIndex = 5,
+			Parent = thumb,
+		})
+
+		if s.pen then
+			local b = badge(thumb, m.badge, GREEN, { Position = UDim2.fromOffset(3, 3) })
+			icon(
+				"fence",
+				WHITE,
+				m.badge * 0.66,
+				{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7, Parent = b }
+			)
+		end
+		local look = c.mutation and MUTATION_BADGE[c.mutation]
+		if look then
+			local b =
+				badge(thumb, m.badge, look.bg, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3) })
+			icon(
+				UiIcons.forName(c.mutation) or "sparkle",
+				look.icon,
+				m.badge * 0.66,
+				{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7, Parent = b }
+			)
+		end
+		if n > 1 then
+			local cnt = pill({
+				Name = "Stack",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -3, 1, -3),
+				Size = UDim2.fromOffset(0, m.cntFont + 6),
+				BackgroundColor3 = INK,
+				ZIndex = 6,
+				Parent = thumb,
+			}, if device == "phone" then 7 else 9, 0)
+			text({
+				Text = "×" .. n,
+				FontFace = FREDOKA,
+				TextSize = m.cntFont,
+				TextColor3 = CREAM,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				ZIndex = 7,
+				Parent = cnt,
+			})
+			local pips = make("Frame", {
+				Name = "Merge",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 6, 1, -6),
+				Size = UDim2.fromOffset(5 * 7 + 4 * 3, 7),
+				ZIndex = 6,
+				Parent = thumb,
+			})
+			list(pips, true, 3)
+			for i = 1, 5 do
+				local pip = make("Frame", {
+					Size = UDim2.fromOffset(7, 7),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = if i <= n then SOFT else WHITE,
+					LayoutOrder = i,
+					ZIndex = 6,
+					Parent = pips,
+				})
+				corner(pip)
+				stroke(pip, 1.5, SOFT)
+			end
+		end
+
+		local y = m.thumbM + m.thumbH + (if device == "phone" then 4 else 5)
+		text({
+			Name = "Pre",
+			Text = prefix(c),
+			FontFace = SEMI,
+			TextSize = m.pre,
+			TextColor3 = SOFT,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(m.txtM, y),
+			Size = UDim2.new(1, -m.txtM * 2, 0, m.preH),
+			ZIndex = 5,
+			Parent = inner,
+		})
+		text({
+			Name = "Species",
+			Text = speciesOf(c),
+			FontFace = EXTRA,
+			TextSize = m.spn,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(m.txtM, y + m.preH),
+			Size = UDim2.new(1, -m.txtM * 2, 0, m.spnH),
+			ZIndex = 5,
+			Parent = inner,
+		})
+		local inc = coinAmount(inner, rate(incomeOf(c)), m.inc, m.coin)
+		inc.Position = UDim2.fromOffset(m.txtM, y + m.preH + m.spnH + (if device == "phone" then 1 else 2))
+		inc.ZIndex = 5
+		for _, d in inc:GetDescendants() do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 5
+			end
+		end
+
+		local hit = button({ Name = "Hit", Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = cell })
+		pressable(hit, holder)
+		hit.Activated:Connect(function()
+			select(c.id)
+		end)
+		return cell
+	end
+
+	-- Puts 3D pictures in the cards that are on screen (and a row either side).
+	local function fillThumbs()
+		if not ui then
+			return
+		end
+		local grid = ui.grid
+		local top = grid.AbsolutePosition.Y - grid.AbsoluteSize.Y
+		local bottom = grid.AbsolutePosition.Y + grid.AbsoluteSize.Y * 2
+		for _, cell in grid:GetChildren() do
+			if not cell:IsA("Frame") then
+				continue
+			end
+			local art = cell:FindFirstChild("Art", true)
+			if not art or art:FindFirstChildOfClass("ViewportFrame") then
+				continue
+			end
+			local y = cell.AbsolutePosition.Y
+			if y + cell.AbsoluteSize.Y >= top and y <= bottom then
+				local key = cell:GetAttribute("Key")
+				local d = ui.derived
+				local stack
+				for _, s in d.visible do
+					if s.key == key then
+						stack = s
+					end
+				end
+				if stack then
+					local view = cachedPicture(thumbCache, key, stack.rep, { fill = 0.92 })
+					view.ZIndex = 5
+					view.Parent = art
+				end
+			end
 		end
 	end
-	open.Activated:Connect(function()
-		setOpen(not gui.Enabled)
+
+	local function renderGrid(d: any)
+		local m = M
+		releaseCached(thumbCache)
+		clearChildren(ui.grid)
+		clearChildren(ui.gridNote)
+		ui.gridNote.Visible = false
+		ui.grid.Visible = true
+		if d.loading then
+			for i = 1, 10 do
+				local sk = make(
+					"Frame",
+					{ LayoutOrder = i, BackgroundTransparency = 0, BackgroundColor3 = SKELETON, Parent = ui.grid }
+				)
+				corner(sk, m.cardR)
+			end
+			ui.gridNote.Visible = true
+			local ld = pill({
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(0, m.font + 18),
+				BackgroundColor3 = WHITE,
+				ZIndex = 3,
+				Parent = ui.gridNote,
+			}, 16, 8)
+			stroke(ld, 2, LINE)
+			text({
+				Text = "Loading critters…",
+				FontFace = BOLD,
+				TextSize = m.font,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				ZIndex = 3,
+				Parent = ld,
+			})
+			return
+		end
+		if #d.stacks == 0 or #d.visible == 0 then
+			ui.grid.Visible = false
+			ui.gridNote.Visible = true
+			local box = make("Frame", { Size = UDim2.fromScale(1, 1), Parent = ui.gridNote })
+			list(box, false, if device == "phone" then 6 else 14, {
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+			})
+			local empty = #d.stacks == 0
+			if empty then
+				local art = make("Frame", {
+					Size = UDim2.fromOffset(m.empty.art, m.empty.art),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = WHITE,
+					LayoutOrder = 1,
+					Parent = box,
+				})
+				corner(art)
+				gradient(art, THUMB_TOP, THUMB_BOTTOM)
+				local view = CritterView.picture("Puff", nil, { fill = 0.84 })
+				view.Parent = art
+			end
+			text({
+				Text = if empty
+					then "Catch a critter and bring it home to your nest"
+					else "No critters match this filter",
+				FontFace = FREDOKA,
+				TextSize = m.empty.p,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Size = UDim2.fromOffset(m.empty.w, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = 2,
+				Parent = box,
+			})
+			text({
+				Text = if empty
+					then "Critters you catch on the sky islands show up here."
+					else "Tap All to see everyone.",
+				FontFace = SEMI,
+				TextSize = m.empty.small,
+				TextColor3 = SOFT,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				LayoutOrder = 3,
+				Parent = box,
+			})
+			return
+		end
+		local selStack = stackOf(d, st.sel)
+		for i, s in d.visible do
+			local cell = makeCard(s, i, selStack ~= nil and selStack.key == s.key)
+			cell.Parent = ui.grid
+		end
+		-- First-time hint: one critter, nothing in the pen yet.
+		if #st.data.critters == 1 and #d.pen == 0 and not (st.detailOpen and M.det.slide) then
+			local h = M.hint1
+			local hint = make("Frame", {
+				Position = UDim2.fromOffset(h.x, h.y),
+				AutomaticSize = Enum.AutomaticSize.XY,
+				BackgroundTransparency = 0,
+				BackgroundColor3 = HINT_FILL,
+				ZIndex = 8,
+				Parent = ui.gridNote,
+			})
+			ui.gridNote.Visible = true
+			corner(hint, 14)
+			stroke(hint, 2, HINT_LINE)
+			padding(hint, 8, 12, 8, 12)
+			list(hint, true, 6)
+			icon("chevronLeft", HINT_TEXT, 20, { LayoutOrder = 1, ZIndex = 9, Parent = hint })
+			text({
+				Text = "Tap your " .. speciesOf(st.data.critters[1]) .. ", then Put in pen",
+				FontFace = BOLD,
+				TextSize = h.font,
+				TextColor3 = HINT_TEXT,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				LayoutOrder = 2,
+				ZIndex = 9,
+				Parent = hint,
+			})
+		end
+		task.defer(fillThumbs)
+	end
+
+	-------------------------------------------------------------------------------------
+	-- Detail panel
+	-------------------------------------------------------------------------------------
+
+	local spin = {
+		yaw = -20,
+		dragging = false,
+		lastRelease = 0,
+		dragX = 0,
+		dragYaw = 0,
+		input = nil :: InputObject?,
+		view = nil :: ViewportFrame?,
+	}
+
+	local function sizeView(parent: Instance, c: Critter, w: number, h: number, order: number)
+		local dm = M.det
+		local box = make("Frame", {
+			Name = "SizeView",
+			Size = UDim2.fromOffset(w, h),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ClipsDescendants = true,
+			LayoutOrder = order,
+			Parent = parent,
+		})
+		corner(box, if device == "phone" then 14 else 16)
+		stroke(box, 2, VIEW_LINE)
+		gradient(box, hex("EAF6FF"), WHITE)
+		local studs = sizeStuds(c)
+		text({
+			Text = sizeName(c) .. " · " .. (string.format("%.1f", studs):gsub("%.0$", "")) .. " studs",
+			FontFace = EXTRA,
+			TextSize = dm.sizeLabel,
+			Position = UDim2.fromOffset(if device == "phone" then 8 else 10, if device == "phone" then 6 else 8),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			Parent = box,
+		})
+		make("Frame", {
+			Name = "Ground",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, -dm.sizeGround),
+			Size = UDim2.new(1, 0, 0, 3),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = SOFT,
+			Parent = box,
+		})
+		-- studs to px: the taller of the player and the critter fills the usable height.
+		local usable = h - dm.sizeGround - dm.sizeTop
+		local pps = usable / math.max(PLAYER_STUDS, studs)
+		local ph = PLAYER_STUDS * pps
+		local pw = ph * 24 / 50
+		local groundY = h - dm.sizeGround - 3
+		local p = make("Frame", {
+			Name = "Player",
+			Position = UDim2.fromOffset(14, groundY - ph),
+			Size = UDim2.fromOffset(pw, ph),
+			Parent = box,
+		})
+		-- Blocky avatar in a 24x50 box (design's silhouette).
+		for _, r in
+			{
+				{ 7, 0, 10, 10 },
+				{ 5, 11, 14, 17 },
+				{ 0, 11, 4.2, 17 },
+				{ 19.8, 11, 4.2, 17 },
+				{ 5, 29, 6.6, 21 },
+				{ 12.4, 29, 6.6, 21 },
+			}
+		do
+			local part = make("Frame", {
+				Position = UDim2.fromScale(r[1] / 24, r[2] / 50),
+				Size = UDim2.fromScale(r[3] / 24, r[4] / 50),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = PLAYER_SHAPE,
+				Parent = p,
+			})
+			corner(part, 2)
+		end
+		-- The critter: its model fills about 85% of a square box, so the box is studs x 1.18.
+		local cw = studs * pps * 1.18
+		local holder = make("Frame", {
+			Name = "Critter",
+			Position = UDim2.fromOffset(14 + pw + 8, groundY - cw + cw * 0.09),
+			Size = UDim2.fromOffset(cw, cw),
+			Parent = box,
+		})
+		local view = CritterView.picture(speciesOf(c), c.mutation, { fill = 0.85, yaw = -30 })
+		view.Parent = holder
+	end
+
+	local function tag(parent: Instance, label: string, order: number, dotColor: Color3?, iconName: string?): Frame
+		local dm = M.det
+		local t = pill(
+			{ Size = UDim2.fromOffset(0, dm.tagH), BackgroundColor3 = WHITE, LayoutOrder = order, Parent = parent },
+			dm.tagPad,
+			if device == "phone" then 5 else 7
+		)
+		stroke(t, 2, dotColor or LINE)
+		if dotColor then
+			local dot = make("Frame", {
+				Size = UDim2.fromOffset(dm.dot, dm.dot),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = dotColor,
+				LayoutOrder = 1,
+				Parent = t,
+			})
+			corner(dot)
+		elseif iconName then
+			icon(iconName, INK, dm.tagIcon, { LayoutOrder = 1, Parent = t })
+		end
+		text({
+			Text = label,
+			FontFace = BOLD,
+			TextSize = dm.tag,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = 2,
+			Parent = t,
+		})
+		return t
+	end
+
+	local function mainAction(d: any, s: Stack)
+		local c = s.rep
+		if s.pen then
+			send("toggle", c.id)
+		elseif #d.pen < d.cap then
+			-- the first copy in the stack that isn't in the pen (stacks hold only un-penned ones)
+			st.sel = c.id
+			send("toggle", c.id)
+		else
+			st.swapFor = c.id
+			render()
+		end
+	end
+
+	local function renderDetail(d: any)
+		local dm = M.det
+		local det = ui.det
+		local s = if not d.loading then stackOf(d, st.sel) else nil
+		if not s and not dm.slide and not d.loading and #d.visible > 0 then
+			s = d.visible[1]
+			st.sel = s.rep.id
+		end
+		local key = if s
+			then s.key .. "|" .. #s.ids .. "|" .. (if s.pen then "p" else "") .. "|" .. tostring(#d.pen) .. "/" .. tostring(
+				d.cap
+			)
+			else nil
+
+		-- Phone: slide in or out.
+		if dm.slide then
+			local want = st.detailOpen and s ~= nil
+			if want and not det.Visible then
+				det.Visible = true
+				det.Position = UDim2.fromScale(1.04, 0)
+				tween(det, 0.24, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, { Position = UDim2.fromScale(0, 0) })
+			elseif not want and det.Visible then
+				local t = tween(
+					det,
+					0.2,
+					Enum.EasingStyle.Quad,
+					Enum.EasingDirection.In,
+					{ Position = UDim2.fromScale(1.04, 0) }
+				)
+				t.Completed:Connect(function()
+					if not (st.detailOpen and stackOf(derive(), st.sel)) then
+						det.Visible = false
+					end
+				end)
+			end
+		end
+		if key == ui.detailKey then
+			return
+		end
+		ui.detailKey = key
+		clearChildren(det)
+		spin.view = nil
+		if not s then
+			return
+		end
+		local c = s.rep
+		local n = #s.ids
+		local inc = incomeOf(c)
+
+		-- Model view.
+		local view = button({
+			Name = "View",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ClipsDescendants = true,
+			Active = true,
+			Parent = nil,
+		})
+		corner(view, if device == "phone" then 16 else 18)
+		stroke(view, 2, VIEW_LINE)
+		gradient(view, VIEW_TOP, VIEW_BOTTOM)
+		make("Frame", {
+			Name = "Ground",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -dm.gndB),
+			Size = UDim2.fromOffset(dm.gndW, dm.gndH),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = GROUND,
+			Parent = view,
+		})
+		corner(view:FindFirstChild("Ground") :: Instance)
+		local modelBox = make("Frame", {
+			Name = "ModelBox",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, -dm.modelUp),
+			Size = UDim2.fromOffset(dm.model, dm.model),
+			Parent = view,
+		})
+		local big = CritterView.picture(speciesOf(c), c.mutation, { yaw = spin.yaw, fill = 0.9 })
+		big.Parent = modelBox
+		spin.view = big
+		if not st.hintSeen then
+			local hint = pill({
+				Name = "Hint",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -dm.hintB),
+				Size = UDim2.fromOffset(0, dm.hint + 14),
+				BackgroundColor3 = WHITE,
+				ZIndex = 3,
+				Parent = view,
+			}, 12, 6)
+			stroke(hint, 2, VIEW_LINE)
+			icon("spin", HINT_TEXT, dm.hintIcon, { LayoutOrder = 1, ZIndex = 4, Parent = hint })
+			text({
+				Text = "Drag to spin",
+				FontFace = BOLD,
+				TextSize = dm.hint,
+				TextColor3 = HINT_TEXT,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				ZIndex = 4,
+				Parent = hint,
+			})
+			TweenService:Create(
+				hint,
+				TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+				{ Position = UDim2.new(0.5, 6, 1, -dm.hintB) }
+			):Play()
+		end
+		view.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				spin.dragging = true
+				spin.dragX = input.Position.X
+				spin.dragYaw = spin.yaw
+				spin.input = input
+				if not st.hintSeen then
+					st.hintSeen = true
+					local h = view:FindFirstChild("Hint")
+					if h then
+						h:Destroy()
+					end
+				end
+			end
+		end)
+
+		-- Info column.
+		local info = make("Frame", { Name = "Info", AutomaticSize = Enum.AutomaticSize.Y })
+		list(info, false, dm.infoGap)
+		local look = c.mutation and CritterRoll.MUTATIONS[c.mutation]
+		local nameColor = if c.mutation
+			then (MUTATION_NAME[c.mutation] or (look and Color3.fromHex(look.callout)) or INK)
+			else INK
+		local name = text({
+			Name = "Name",
+			Text = fullName(c),
+			FontFace = FREDOKA,
+			TextSize = dm.name,
+			LineHeight = dm.nameH / dm.name,
+			TextColor3 = nameColor,
+			TextWrapped = true,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 1,
+			Parent = info,
+		})
+		if c.mutation then
+			make("UIStroke", { Thickness = 2, Color = INK, Parent = name })
+		end
+		local tags = make("Frame", {
+			Name = "Tags",
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 2,
+			Parent = info,
+		})
+		list(tags, true, if device == "phone" then 5 else 8, { Wraps = true })
+		tag(tags, rarityOf(c), 1, Species.rarityColor(rarityOf(c)))
+		tag(tags, familyOf(c), 2, nil, UiIcons.forName(familyOf(c)))
+		if n > 1 then
+			tag(tags, "Owned ×" .. n, 3)
+		end
+		local facts = make("Frame", {
+			Name = "Facts",
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 3,
+			Parent = info,
+		})
+		list(facts, false, if device == "phone" then 1 else 4)
+		local floor = floorOf(c)
+		for i, row in
+			{
+				{ "Size", sizeName(c) .. " · " .. (string.format("%.1f", sizeStuds(c)):gsub("%.0$", "")) .. " studs" },
+				{ "Mutation", c.mutation or "None" },
+				{ "Home", if floor then floor.name else "?" },
+				{ "From", origin(c) },
+			}
+		do
+			local r = make("Frame", { Size = UDim2.new(1, 0, 0, dm.factH), LayoutOrder = i, Parent = facts })
+			text({
+				Text = row[1],
+				FontFace = SEMI,
+				TextSize = dm.fact,
+				TextColor3 = SOFT,
+				Size = UDim2.new(0, dm.factLabel, 1, 0),
+				Parent = r,
+			})
+			text({
+				Text = row[2],
+				FontFace = BOLD,
+				TextSize = dm.fact,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Position = UDim2.fromOffset(dm.factLabel, 0),
+				Size = UDim2.new(1, -dm.factLabel, 1, 0),
+				Parent = r,
+			})
+		end
+		local earn = make("Frame", {
+			Name = "Earn",
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 4,
+			Parent = info,
+		})
+		list(earn, true, if device == "phone" then 5 else 8, { Wraps = true })
+		coinAmount(earn, rate(inc), dm.earn, dm.earnCoin, if s.pen then INK else SOFT, 1)
+		text({
+			Text = if s.pen then "in your pen" else "in the pen",
+			FontFace = BOLD,
+			TextSize = dm.earnLabel,
+			TextColor3 = SOFT,
+			AutomaticSize = Enum.AutomaticSize.XY,
+			LayoutOrder = 2,
+			Parent = earn,
+		})
+		if not s.pen then
+			text({
+				Text = "Earns nothing outside the pen",
+				FontFace = SEMI,
+				TextSize = dm.earnLabel,
+				TextColor3 = SOFT,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				LayoutOrder = 5,
+				Parent = info,
+			})
+		end
+		local brk = make("Frame", {
+			Name = "Breakdown",
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 6,
+			Parent = info,
+		})
+		list(brk, true, dm.brkGap, { Wraps = true })
+		local econ = Config.Economy
+		local chipsText = {
+			(if floor then floor.name else "Floor 1") .. " " .. times(
+				Income.floorBase(if floor then floor.layer else 1)
+			),
+			rarityOf(c) .. " " .. times(econ.Rarity[rarityOf(c)] or 1),
+			sizeName(c) .. " " .. times(econ.Size[c.size] or 1),
+		}
+		if c.mutation then
+			table.insert(chipsText, c.mutation .. " " .. times(econ.Mutation[c.mutation] or 1))
+		end
+		for i, t in chipsText do
+			local chip = make("Frame", {
+				AutomaticSize = Enum.AutomaticSize.XY,
+				BackgroundTransparency = 0,
+				BackgroundColor3 = PILL,
+				LayoutOrder = i,
+				Parent = brk,
+			})
+			corner(chip, 8)
+			padding(chip, dm.brkPad[1], dm.brkPad[2], dm.brkPad[1], dm.brkPad[2])
+			text({
+				Text = t,
+				FontFace = BOLD,
+				TextSize = dm.brk,
+				TextColor3 = BRK_TEXT,
+				Size = UDim2.fromOffset(0, dm.brkH),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Parent = chip,
+			})
+		end
+
+		-- Actions: size view, main button, locked Sell / Merge.
+		local function buttons(parent: Instance, w: number, order: number)
+			local btns = make("Frame", {
+				Name = "Buttons",
+				Size = UDim2.fromOffset(w, dm.main + dm.actGap + dm.lockH + 4),
+				LayoutOrder = order,
+				Parent = parent,
+			})
+			local main = button({
+				Name = "Main",
+				Size = UDim2.new(1, 0, 0, dm.main),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = if s.pen then WHITE else GREEN,
+				Parent = btns,
+			})
+			corner(main, 14)
+			local shadowColor = if s.pen then BTN_SHADOW else GREEN_DARK
+			make("Frame", {
+				Name = "Shadow",
+				Position = UDim2.fromOffset(0, 4),
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = shadowColor,
+				ZIndex = 0,
+				Parent = btns,
+			})
+			corner(btns:FindFirstChild("Shadow") :: Instance, 14)
+			main.ZIndex = 2
+			if s.pen then
+				stroke(main, 3, LINE)
+			end
+			text({
+				Text = if s.pen then "Take out of pen" else "Put in pen",
+				FontFace = FREDOKA,
+				TextSize = dm.mainFont,
+				TextColor3 = if s.pen then INK else WHITE,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 3,
+				Parent = main,
+			})
+			main.MouseButton1Down:Connect(function()
+				main.Position = UDim2.fromOffset(0, 3)
+			end)
+			main.MouseButton1Up:Connect(function()
+				main.Position = UDim2.fromOffset(0, 0)
+			end)
+			main.MouseLeave:Connect(function()
+				main.Position = UDim2.fromOffset(0, 0)
+			end)
+			main.Activated:Connect(function()
+				mainAction(d, s)
+			end)
+			local row = make("Frame", {
+				Position = UDim2.fromOffset(0, dm.main + dm.actGap + 4),
+				Size = UDim2.new(1, 0, 0, dm.lockH),
+				Parent = btns,
+			})
+			list(row, true, if device == "phone" then 8 else 10)
+			local function locked(label: string, width: UDim, order2: number)
+				local b = make("Frame", {
+					Size = UDim2.new(width, UDim.new(0, dm.lockH)),
+					BackgroundTransparency = 0,
+					BackgroundColor3 = LOCK_FILL,
+					LayoutOrder = order2,
+					Parent = row,
+				})
+				corner(b, 12)
+				stroke(b, 2, LOCK_LINE)
+				local inner = make("Frame", { Size = UDim2.fromScale(1, 1), Parent = b })
+				list(
+					inner,
+					true,
+					if device == "phone" then 4 else 6,
+					{ HorizontalAlignment = Enum.HorizontalAlignment.Center }
+				)
+				icon("lock", SOFT, dm.lockIcon, { LayoutOrder = 1, Parent = inner })
+				text({
+					Text = label,
+					FontFace = EXTRA,
+					TextSize = dm.lockFont,
+					TextColor3 = SOFT,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+					Parent = inner,
+				})
+			end
+			local mergeText = "Merge " .. math.min(n, 5) .. "/5"
+			if device == "phone" then
+				locked("Sell", UDim.new(0, dm.sellW), 1)
+				locked(mergeText, UDim.new(1, -(dm.sellW + 8)), 2)
+			else
+				locked("Sell", UDim.new(0.5, -5), 1)
+				locked(mergeText, UDim.new(0.5, -5), 2)
+			end
+		end
+
+		if dm.slide then
+			-- Three columns: model 196, info 250, size view + actions 172.
+			local cols = dm.cols
+			view.Size = UDim2.fromOffset(cols[1], dm.viewH)
+			view.Parent = det
+			local back = button({
+				Name = "Back",
+				Position = UDim2.fromOffset(8, 8),
+				Size = UDim2.fromOffset(dm.back, dm.back),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = WHITE,
+				ZIndex = 5,
+				Parent = view,
+			})
+			corner(back)
+			stroke(back, 3, LINE)
+			icon(
+				"chevronLeft",
+				INK,
+				22,
+				{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 6, Parent = back }
+			)
+			back.Activated:Connect(function()
+				st.detailOpen = false
+				render()
+			end)
+			info.Position = UDim2.fromOffset(cols[1] + dm.gap, 0)
+			info.Size = UDim2.fromOffset(cols[2], 0)
+			info.Parent = det
+			local act = make("Frame", {
+				Name = "Actions",
+				Position = UDim2.fromOffset(cols[1] + cols[2] + dm.gap * 2, 0),
+				Size = UDim2.fromOffset(cols[3], dm.viewH),
+				Parent = det,
+			})
+			list(act, false, dm.actGap)
+			sizeView(act, c, dm.sizeW, dm.sizeH, 1)
+			buttons(act, cols[3], 2)
+		else
+			local inner = make("Frame", {
+				Name = "Inner",
+				Position = UDim2.fromOffset(dm.pad, dm.pad),
+				Size = UDim2.new(1, -dm.pad * 2, 1, -dm.pad * 2),
+				Parent = det,
+			})
+			list(inner, false, dm.gap)
+			view.Size = UDim2.new(1, 0, 0, dm.viewH)
+			view.LayoutOrder = 1
+			view.Parent = inner
+			info.Size = UDim2.fromScale(1, 0)
+			info.LayoutOrder = 2
+			info.Parent = inner
+			local act = make(
+				"Frame",
+				{ Name = "Actions", Size = UDim2.new(1, 0, 0, dm.sizeH), LayoutOrder = 3, Parent = inner }
+			)
+			list(act, true, 16, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
+			sizeView(act, c, dm.sizeW, dm.sizeH, 1)
+			local w = ui.detW - dm.pad * 2 - dm.sizeW - 16
+			buttons(act, w, 2)
+			-- content fade on change (spec: 0.18 s)
+			det.BackgroundTransparency = 0
+		end
+	end
+
+	-------------------------------------------------------------------------------------
+	-- Swap picker
+	-------------------------------------------------------------------------------------
+
+	local function renderSwap(d: any)
+		local layer = ui.swapLayer
+		local incoming = st.swapFor and d.byId[st.swapFor]
+		if not incoming or #d.pen < d.cap then
+			st.swapFor = nil
+			if layer.Visible then
+				clearChildren(layer)
+				layer.Visible = false
+			end
+			return
+		end
+		if layer.Visible and layer:GetAttribute("For") == incoming.id then
+			return
+		end
+		clearChildren(layer)
+		layer.Visible = true
+		layer:SetAttribute("For", incoming.id)
+		local sm = M.swap
+		local scrim = button({
+			Name = "Scrim",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BackgroundColor3 = INK,
+			ZIndex = 50,
+			Parent = layer,
+		})
+		corner(scrim, M.win.r)
+		tween(scrim, 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.6 })
+		scrim.Activated:Connect(function()
+			st.swapFor = nil
+			render()
+		end)
+		local panel = make("Frame", {
+			Name = "Panel",
+			Position = UDim2.fromOffset(sm.insetX, sm.insetY),
+			Size = UDim2.new(1, -sm.insetX * 2, 1, -sm.insetY * 2),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = CREAM,
+			Active = true,
+			ZIndex = 51,
+			Parent = layer,
+		})
+		corner(panel, sm.r)
+		stroke(panel, 3, WIN_STROKE)
+		local pop = make("UIScale", { Scale = 0.9, Parent = panel })
+		tween(pop, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+		local inner = make("Frame", {
+			Position = UDim2.fromOffset(sm.padH + 3, sm.padV + 3),
+			Size = UDim2.new(1, -(sm.padH + 3) * 2, 1, -(sm.padV + 3) * 2),
+			ZIndex = 51,
+			Parent = panel,
+		})
+
+		local headH = sm.title + sm.sub * 2 + 12
+		local hd = make("Frame", { Size = UDim2.new(1, 0, 0, headH), ZIndex = 51, Parent = inner })
+		local incomingIncome = incomeOf(incoming)
+		local closeSize = if device == "phone" then 44 else 64
+		text({
+			Text = "Your pen is full",
+			FontFace = FREDOKA,
+			TextSize = sm.title,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, -closeSize - 10, 0, 0),
+			ZIndex = 52,
+			Parent = hd,
+		})
+		text({
+			Text = "Swap one out for your "
+				.. fullName(incoming)
+				.. " ("
+				.. rate(incomingIncome)
+				.. "). Chips show how your pen income changes.",
+			FontFace = SEMI,
+			TextSize = sm.sub,
+			TextColor3 = SOFT,
+			TextWrapped = true,
+			Position = UDim2.fromOffset(0, sm.title + 4),
+			Size = UDim2.new(1, -closeSize - 10, 0, sm.sub * 2 + 6),
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 52,
+			Parent = hd,
+		})
+		local x = button({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(closeSize, closeSize),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ZIndex = 52,
+			Parent = hd,
+		})
+		corner(x)
+		stroke(x, 3, LINE)
+		icon(
+			"close",
+			INK,
+			closeSize * 0.5,
+			{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 53, Parent = x }
+		)
+		x.Activated:Connect(function()
+			st.swapFor = nil
+			render()
+		end)
+
+		local keepY = sm.keepH
+		local opts = make("Frame", {
+			Position = UDim2.fromOffset(0, headH + sm.gap),
+			Size = UDim2.new(1, 0, 1, -(headH + sm.gap * 2 + keepY)),
+			ZIndex = 51,
+			Parent = inner,
+		})
+		local count = #d.pen
+		local best, bestDiff = 0, -math.huge
+		for i, id in d.pen do
+			local diff = incomingIncome - incomeOf(d.byId[id])
+			if diff > bestDiff then
+				best, bestDiff = i, diff
+			end
+		end
+		for i, id in d.pen do
+			local pc = d.byId[id]
+			local diff = incomingIncome - incomeOf(pc)
+			local isBest = i == best
+			local w = 1 / count
+			local opt = button({
+				Name = "Option" .. i,
+				Position = UDim2.new(w * (i - 1), (i - 1) * sm.optGap / count, 0, if isBest then 8 else 0),
+				Size = UDim2.new(w, -sm.optGap * (count - 1) / count, 1, if isBest then -8 else 0),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = WHITE,
+				ZIndex = 52,
+				Parent = opts,
+			})
+			corner(opt, sm.optR)
+			stroke(opt, if isBest then 4 else 2, if isBest then GREEN else LINE)
+			pressable(opt, opt)
+			local col = make("Frame", { Size = UDim2.fromScale(1, 1), ZIndex = 52, Parent = opt })
+			padding(col, if device == "phone" then 8 else 20, 6, 6, 6)
+			list(
+				col,
+				false,
+				if device == "phone" then 2 else 6,
+				{ HorizontalAlignment = Enum.HorizontalAlignment.Center }
+			)
+			local por = make("Frame", {
+				Size = UDim2.fromOffset(sm.por, sm.por),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = WHITE,
+				LayoutOrder = 1,
+				ZIndex = 52,
+				Parent = col,
+			})
+			corner(por, sm.porR)
+			gradient(por, THUMB_TOP, THUMB_BOTTOM)
+			local v = CritterView.picture(speciesOf(pc), pc.mutation, { fill = 0.88 })
+			v.ZIndex = 53
+			v.Parent = por
+			text({
+				Text = prefix(pc),
+				FontFace = SEMI,
+				TextSize = sm.pre,
+				TextColor3 = SOFT,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Size = UDim2.new(1, 0, 0, sm.pre + 2),
+				LayoutOrder = 2,
+				ZIndex = 53,
+				Parent = col,
+			})
+			text({
+				Text = speciesOf(pc),
+				FontFace = EXTRA,
+				TextSize = sm.spn,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Size = UDim2.new(1, 0, 0, sm.spn + 2),
+				LayoutOrder = 3,
+				ZIndex = 53,
+				Parent = col,
+			})
+			local incRow = coinAmount(
+				col,
+				rate(incomeOf(pc)),
+				if device == "phone" then 15 else 20,
+				if device == "phone" then 16 else 22,
+				nil,
+				4
+			)
+			for _, dd in incRow:GetDescendants() do
+				if dd:IsA("GuiObject") then
+					dd.ZIndex = 53
+				end
+			end
+			local up = diff >= 0
+			local dp = pill({
+				Size = UDim2.fromOffset(0, sm.diff + (if device == "phone" then 8 else 14)),
+				BackgroundColor3 = if up then PLUS_FILL else MINUS_FILL,
+				LayoutOrder = 5,
+				ZIndex = 53,
+				Parent = col,
+			}, if device == "phone" then 10 else 16, 0)
+			text({
+				Text = (if up then "+" else "−") .. Income.format(math.abs(diff)) .. "/s",
+				FontFace = FREDOKA,
+				TextSize = sm.diff,
+				TextColor3 = if up then GREEN_DARK else MINUS_TEXT,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				ZIndex = 54,
+				Parent = dp,
+			})
+			if isBest then
+				local bt = pill({
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0),
+					Size = UDim2.fromOffset(0, sm.best + 8),
+					BackgroundColor3 = GREEN,
+					ZIndex = 55,
+					Parent = opt,
+				}, if device == "phone" then 8 else 12, 0)
+				text({
+					Text = "Best swap",
+					FontFace = EXTRA,
+					TextSize = sm.best,
+					TextColor3 = WHITE,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					ZIndex = 56,
+					Parent = bt,
+				})
+			end
+			opt.Activated:Connect(function()
+				local inId = incoming.id
+				st.swapFor = nil
+				st.sel = inId
+				send("swap", inId, id)
+			end)
+		end
+		local keep = button({
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0.5, 1),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, sm.keepH),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			ZIndex = 52,
+			Parent = inner,
+		})
+		corner(keep)
+		stroke(keep, 2, LINE)
+		padding(keep, 0, if device == "phone" then 20 else 32, 0, if device == "phone" then 20 else 32)
+		text({
+			Text = "Keep my pen as it is",
+			FontFace = EXTRA,
+			TextSize = sm.keep,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			ZIndex = 53,
+			Parent = keep,
+		})
+		keep.Activated:Connect(function()
+			st.swapFor = nil
+			render()
+		end)
+	end
+
+	-------------------------------------------------------------------------------------
+	-- Render all
+	-------------------------------------------------------------------------------------
+
+	function render()
+		local want = deviceFor()
+		if want ~= device then
+			build(want)
+		end
+		fitCanvas()
+		local d = derive()
+		ui.derived = d
+		ui.fillThumbs = fillThumbs
+		-- A selection that no longer exists (sold, merged) falls back to nothing.
+		if st.sel and not d.byId[st.sel] then
+			st.sel = nil
+			st.detailOpen = false
+		end
+		renderHeader(d)
+		renderBar()
+		renderGrid(d)
+		renderDetail(d)
+		renderSwap(d)
+	end
+
+	-- Idle spin and drag for the big model.
+	RunService.RenderStepped:Connect(function(dt)
+		local view = spin.view
+		if not (gui.Enabled and view and view.Parent) then
+			return
+		end
+		if ui and M.det.slide and not ui.det.Visible then
+			return
+		end
+		if spin.dragging then
+			return
+		end
+		if os.clock() - spin.lastRelease < 1.5 then
+			return
+		end
+		spin.yaw += 50 * dt
+		CritterView.setYaw(view, spin.yaw)
 	end)
-	close.Activated:Connect(function()
-		setOpen(false)
+	UserInputService.InputChanged:Connect(function(input)
+		if not spin.dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input == spin.input then
+			-- 1.4 degrees per design pixel, so divide out the canvas scale.
+			local scale = if ui then ui.fit.Scale else 1
+			spin.yaw = spin.dragYaw + (input.Position.X - spin.dragX) / scale * 1.4
+			if spin.view then
+				CritterView.setYaw(spin.view, spin.yaw)
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if spin.dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input == spin.input) then
+			spin.dragging = false
+			spin.lastRelease = os.clock()
+		end
+	end)
+
+	local closing = false
+	local function setOpen(value: boolean)
+		if value == (gui.Enabled and not closing) then
+			return
+		end
+		if value then
+			closing = false
+			gui.Enabled = true
+			st.sortOpen = false
+			st.swapFor = nil
+			st.detailOpen = false
+			render()
+			ui.winScale.Scale = 0.9
+			tween(ui.winScale, 0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+			send("list")
+		else
+			closing = true
+			local t = tween(ui.winScale, 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = 0.92 })
+			t.Completed:Connect(function()
+				if closing then
+					closing = false
+					gui.Enabled = false
+				end
+			end)
+		end
+	end
+	CritterMenu.setOpen = setOpen
+
+	open.Activated:Connect(function()
+		setOpen(not (gui.Enabled and not closing))
 	end)
 	changed.OnClientEvent:Connect(function()
 		if gui.Enabled then
 			send("list")
 		end
 	end)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			if gui.Enabled then
+				render()
+			end
+		end)
+	end
 end
+
+CritterMenu.setOpen = function(_: boolean) end
 
 return CritterMenu

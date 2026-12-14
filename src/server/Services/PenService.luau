@@ -27,9 +27,10 @@
 	Remotes.CritterPen (RemoteFunction), from the owner's device (the Critters menu):
 	  ("list")         -> state
 	  ("toggle", id)   -> state, after putting the critter in the pen or taking it out
+	  ("swap", inId, outId) -> state, after putting inId in outId's slot (pen full)
 	  state = { loading = true } until the save has loaded, then
 	          { slots = n, pen = { id or 0, ... }, owned = n, max = n,
-	            critters = { { id, name, size, mutation, zone, stray }, ... }, message = string? }
+	            critters = { { id, species, name, size, mutation, zone, stray, income }, ... }, message = string? }
 	Remotes.CritterPenChanged (RemoteEvent) tells the owner's device to refresh an open menu.
 
 	Studio: set the Workspace attribute PenGive (e.g. "Giant Galaxy", "Tiny none Ribboneel") to give
@@ -469,6 +470,7 @@ local function stateFor(player: Player, message: string?)
 	for _, record in CritterInventory.list(player) do
 		table.insert(critters, {
 			id = record.id,
+			species = record.species,
 			name = CritterInventory.describe(record),
 			size = record.size,
 			mutation = record.mutation,
@@ -509,7 +511,33 @@ local function toggle(player: Player, id: number): string?
 	return nil
 end
 
-local function onInvoke(player: Player, action: unknown, id: unknown)
+-- Puts critter inId in the pen in place of critter outId (the pen is full). One step, so the
+-- pen never shows a gap, and the menu's swap picker needs one call.
+local function swap(player: Player, inId: number, outId: number): string?
+	local slots = slotsOf(player)
+	if not slots then
+		return "Still loading your critters..."
+	end
+	if table.find(slots, inId) then
+		return nil
+	end
+	local slot = table.find(slots, outId)
+	if not slot then
+		return "That critter isn't in your pen"
+	end
+	if not CritterInventory.get(player, inId) then
+		return "You don't have that critter"
+	end
+	slots[slot] = inId
+	render(player)
+	return nil
+end
+
+local function isId(value: unknown): boolean
+	return type(value) == "number" and value == value // 1
+end
+
+local function onInvoke(player: Player, action: unknown, id: unknown, outId: unknown)
 	if action == "list" then
 		return stateFor(player)
 	elseif action == "toggle" then
@@ -523,6 +551,17 @@ local function onInvoke(player: Player, action: unknown, id: unknown)
 		end
 		pen.lastChange = now
 		return stateFor(player, toggle(player, id))
+	elseif action == "swap" then
+		if not (isId(id) and isId(outId)) then
+			return stateFor(player, "Something went wrong")
+		end
+		local pen = getPen(player)
+		local now = os.clock()
+		if now - pen.lastChange < Config.Pen.ChangeCooldown then
+			return stateFor(player)
+		end
+		pen.lastChange = now
+		return stateFor(player, swap(player, id :: number, outId :: number))
 	end
 	return nil
 end
