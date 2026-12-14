@@ -140,13 +140,10 @@ function EconomyService.start()
 		carry[player] = nil
 	end)
 	task.spawn(function()
-		local last = os.clock()
 		while true do
 			task.wait(Config.Economy.TickSeconds)
-			local now = os.clock()
-			-- Pay for the real time passed, so a slow server doesn't shortchange anyone.
-			payAll(math.min(now - last, Config.Economy.TickSeconds * 5))
-			last = now
+			-- A fixed payout per tick, so each "+N" popup matches the "+N/s" line exactly.
+			payAll(Config.Economy.TickSeconds)
 		end
 	end)
 end

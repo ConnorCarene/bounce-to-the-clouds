@@ -49,11 +49,13 @@ end
 
 local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi" }
 
--- 950 -> "950", 1.5 -> "1.5", 12400 -> "12.4K", 3100000 -> "3.1M".
+-- 950 -> "950", 1.5 -> "1.5", 1081 -> "1,081", 12400 -> "12.4K", 3100000 -> "3.1M".
 function Income.format(n: number): string
-	if n < 1000 then
+	if n < 10000 then
 		if n == math.floor(n) then
-			return tostring(n)
+			-- Exact below 10K, with a thousands comma: 1,081.
+			local text = tostring(n)
+			return if n >= 1000 then text:sub(1, -4) .. "," .. text:sub(-3) else text
 		end
 		return (string.format("%.1f", n):gsub("%.0$", ""))
 	end
