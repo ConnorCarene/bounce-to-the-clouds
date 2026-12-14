@@ -605,12 +605,6 @@ local function extentOf(species: string, yaw: number): Vector3
 	return extents[key]
 end
 
--- A critter's biggest dimension at its size, in studs (what the size view's label says).
-local function biggest(c: Critter): number
-	local e = extentOf(speciesOf(c), -30) * (sizeStuds(c) / BASE_STUDS)
-	return math.max(e.X, e.Y, e.Z)
-end
-
 local function rate(n: number): string
 	return "+" .. Income.format(n) .. "/s"
 end
@@ -1819,9 +1813,8 @@ function CritterMenu.start()
 		local scale = sizeStuds(c) / BASE_STUDS
 		local yaw = -30
 		local ext = extentOf(speciesOf(c), yaw) * scale
-		local studs = math.max(ext.X, ext.Y, ext.Z)
 		text({
-			Text = sizeName(c) .. " · " .. studsText(studs) .. " studs",
+			Text = sizeName(c) .. " · " .. studsText(sizeStuds(c)) .. " studs",
 			FontFace = EXTRA,
 			TextSize = dm.sizeLabel,
 			Position = UDim2.fromOffset(if device == "phone" then 8 else 10, if device == "phone" then 6 else 8),
@@ -1829,18 +1822,15 @@ function CritterMenu.start()
 			ZIndex = 3,
 			Parent = box,
 		})
-		make(
-			"Frame",
-			{
-				Name = "Ground",
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 0, 1, -dm.sizeGround),
-				Size = UDim2.new(1, 0, 0, 3),
-				BackgroundTransparency = 0,
-				BackgroundColor3 = SOFT,
-				Parent = box,
-			}
-		)
+		make("Frame", {
+			Name = "Ground",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, -dm.sizeGround),
+			Size = UDim2.new(1, 0, 0, 3),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = SOFT,
+			Parent = box,
+		})
 		-- studs to px: the taller of the player and the critter fills the usable height, and the
 		-- critter's width fits beside the player.
 		local usable = h - dm.sizeGround - dm.sizeTop
@@ -1850,15 +1840,12 @@ function CritterMenu.start()
 		local ph = PLAYER_STUDS * pps
 		local pw = ph * 24 / 50
 		local groundY = h - dm.sizeGround - 3
-		local p = make(
-			"Frame",
-			{
-				Name = "Player",
-				Position = UDim2.fromOffset(14, groundY - ph),
-				Size = UDim2.fromOffset(pw, ph),
-				Parent = box,
-			}
-		)
+		local p = make("Frame", {
+			Name = "Player",
+			Position = UDim2.fromOffset(14, groundY - ph),
+			Size = UDim2.fromOffset(pw, ph),
+			Parent = box,
+		})
 		-- Blocky avatar in a 24x50 box (design's silhouette).
 		for _, r in
 			{
@@ -1880,15 +1867,12 @@ function CritterMenu.start()
 			corner(part, 2)
 		end
 		local cw, chh = ext.X * pps, ext.Y * pps
-		local holder = make(
-			"Frame",
-			{
-				Name = "Critter",
-				Position = UDim2.fromOffset(14 + pw + 8, groundY - chh),
-				Size = UDim2.fromOffset(cw, chh),
-				Parent = box,
-			}
-		)
+		local holder = make("Frame", {
+			Name = "Critter",
+			Position = UDim2.fromOffset(14 + pw + 8, groundY - chh),
+			Size = UDim2.fromOffset(cw, chh),
+			Parent = box,
+		})
 		local view = CritterView.picture(speciesOf(c), c.mutation, { yaw = yaw, exact = true })
 		view.Parent = holder
 	end
@@ -2114,7 +2098,7 @@ function CritterMenu.start()
 		list(facts, false, if device == "phone" then 1 else 4)
 		local floor = floorOf(c)
 		local factRows = {
-			{ "Size", sizeName(c) .. " · " .. studsText(biggest(c)) .. " studs" },
+			{ "Size", sizeName(c) .. " · " .. studsText(sizeStuds(c)) .. " studs" },
 			{ "Mutation", c.mutation or "None" },
 			{ "Home", if floor then floor.name else "?" },
 		}
