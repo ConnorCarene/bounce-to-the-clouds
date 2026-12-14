@@ -7,7 +7,7 @@
 	a CritterRoll.MUTATIONS key): an inventory record or a roll. Shared, so the server's payout and
 	the client's menu always agree. An unknown species earns as a floor 1 Common.
 
-	Income.format(n) gives the short form the HUD uses: 950, 12.4K, 3.1M, 2.5B.
+	Income.format(n) gives the short form the HUD uses: 950, 1.0K, 12.4K, 3.1M, 2.5B ... 4.2Qi.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,23 +47,32 @@ function Income.total(critters: { CritterLike }): number
 	return sum * Config.Economy.GlobalMultiplier
 end
 
-local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi" }
+-- Thousand, million, billion, trillion, quadrillion, quintillion, sextillion, septillion,
+-- octillion, nonillion, decillion. Past the last, scientific notation.
+local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
 
--- 950 -> "950", 1.5 -> "1.5", 12400 -> "12.4K", 3100000 -> "3.1M".
+-- 950 -> "950", 1.5 -> "1.5", 1081 -> "1.0K", 12400 -> "12.4K", 3100000 -> "3.1M", 4.2e18 -> "4.2Qi".
 function Income.format(n: number): string
+	if n ~= n or n == math.huge then
+		return "∞"
+	end
 	if n < 1000 then
 		if n == math.floor(n) then
 			return tostring(n)
 		end
 		return (string.format("%.1f", n):gsub("%.0$", ""))
 	end
+	if n >= 1e36 then
+		return (string.format("%.1e", n):gsub("e%+", "e"))
+	end
 	local i = 0
 	while n >= 1000 and i < #SUFFIXES do
 		n /= 1000
 		i += 1
 	end
-	local text = if n >= 100 then string.format("%d", math.floor(n)) else string.format("%.1f", math.floor(n * 10) / 10)
-	return (text:gsub("%.0$", "")) .. SUFFIXES[i]
+	-- Always one decimal (Connor, 2026-12-14), cut down rather than rounded so it never shows
+	-- more than you have: 1081 -> 1.0K, 999999 -> 999.9K.
+	return string.format("%.1f", math.floor(n * 10 + 1e-9) / 10) .. SUFFIXES[i]
 end
 
 return Income

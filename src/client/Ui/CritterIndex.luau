@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
 local Toast = require(script.Parent.Toast)
 
@@ -676,7 +677,7 @@ function CritterIndex.start()
 	end
 
 	local function renderReward(floor)
-		rewardText.Text = string.format("%d Coins", floor.reward.coins)
+		rewardText.Text = Income.format(floor.reward.coins) .. " Coins"
 		if floor.claimed then
 			claimLabel.Text = "CLAIMED!"
 			claim.BackgroundColor3 = CLAIM_DONE
