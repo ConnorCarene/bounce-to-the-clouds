@@ -363,13 +363,12 @@ Config.Economy = {
 	-- displayed "12.4Qi". They overflow only past ~1e308.
 	FloorBase = { 1, 50, 2_500, 125_000, 6.25e6, 3.125e8, 1.5625e10, 7.8125e11 },
 	FloorGrowth = 50,
-	-- Not in the plan: x2 a step up to Epic, then bigger jumps for the layer 6-8 rarities.
-	Rarity = { Common = 1, Uncommon = 2, Rare = 4, Epic = 8, Legendary = 20, Secret = 50 },
-	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant). design-plan.md §4; Giant
-	-- raised from 4 to 8 (Connor, 2026-12-14) so a pen slot holding a Giant pays well over a Huge.
-	Size = { 1, 1.5, 2, 3, 8 },
-	-- By mutation name; no mutation is x1. design-plan.md §4.
-	Mutation = { Sunny = 2, Stormy = 3, Rainbow = 20, Galaxy = 50 },
+	-- Widened 2026-12-14 (Connor) so a good catch is worth much more.
+	Rarity = { Common = 1, Uncommon = 2.5, Rare = 6, Epic = 15, Legendary = 40, Secret = 100 },
+	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant). Widened 2026-12-14 (Connor).
+	Size = { 1, 2, 3.5, 6, 12 },
+	-- By mutation name; no mutation is x1. Widened 2026-12-14 (Connor).
+	Mutation = { Sunny = 3, Stormy = 5, Rainbow = 25, Galaxy = 100 },
 	-- Multiplies every player's income (a 2x Coins pass or event will set its own on top).
 	GlobalMultiplier = 1,
 }
