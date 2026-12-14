@@ -123,7 +123,14 @@ function CoinHud.start()
 		if type(coins) == "number" then
 			amount.Text = Income.format(coins)
 			if last and coins > last then
-				popup(coins - last)
+				local gain = coins - last
+				-- Past ~9 quadrillion a number can't hold every whole Coin, so the balance moves in
+				-- rounded steps (4.2Qi + 8,441 lands 8,192 higher). A payout within that rounding
+				-- of the income shows as the income, so the popup still matches the +N/s line.
+				if math.abs(gain - perSecond) <= coins * 2 ^ -51 then
+					gain = perSecond
+				end
+				popup(gain)
 			end
 			last = coins
 		end

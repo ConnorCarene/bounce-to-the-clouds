@@ -17,10 +17,13 @@
 	  EconomyService.add(player, amount, reason?) -> boolean       false until the save has loaded
 	  EconomyService.trySpend(player, amount, reason?) -> boolean  false if they can't afford it
 	  EconomyService.incomeOf(player) -> number                     Coins per second right now
+
+	Studio: set the Workspace attribute CoinsSet (a number, e.g. 4.2e18) to set every player's Coins.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Income = require(ReplicatedStorage.Shared.Income)
@@ -144,7 +147,30 @@ local function payAll(seconds: number)
 	end
 end
 
+-- Studio only: the Workspace attribute CoinsSet (a number) sets every player's Coins, saved, to
+-- test big numbers and prices. It clears itself.
+local function watchCoinsSet()
+	workspace:GetAttributeChangedSignal("CoinsSet"):Connect(function()
+		local value = tonumber(workspace:GetAttribute("CoinsSet"))
+		if not value then
+			return
+		end
+		workspace:SetAttribute("CoinsSet", nil)
+		for _, player in Players:GetPlayers() do
+			local data = PlayerData.get(player)
+			if data and value == value and value >= 0 then
+				data.coins = math.floor(value)
+				show(player, data.coins)
+				print(string.format("[Economy] %s Coins set to %s", player.Name, Income.format(data.coins)))
+			end
+		end
+	end)
+end
+
 function EconomyService.start()
+	if RunService:IsStudio() then
+		watchCoinsSet()
+	end
 	PlayerData.onLoaded(function(player, data)
 		if type(data.coins) ~= "number" or data.coins ~= data.coins or data.coins < 0 or data.coins == math.huge then
 			data.coins = 0
