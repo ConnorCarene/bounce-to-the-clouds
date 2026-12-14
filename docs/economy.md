@@ -32,3 +32,14 @@ Examples: Tiny Puff 1/s, Giant Galaxy Puff 400/s, Small Sunny Flitwing 12/s.
 
 Coins persist as `data.coins` in the existing save (PlayerData), so autosave, leave and
 shutdown saves cover them. No schema change.
+
+## Studio test (2026-12-14)
+
+- Pen with a Tiny Puff (1/s) and a Giant Galaxy Puff (400/s): `CoinsPerSecond` 401, Coins rose
+  about 4,040 over 10 s. Taking the Giant out dropped it to 1/s; putting it back gave 401/s.
+- Stop and replay: Coins came back from the save (89,586 at stop, still above that after
+  reload) and income resumed at 401/s.
+- Fixed in the test: the coin emoji (🪙) has no glyph in Roblox and showed as an empty box, so
+  the HUD now draws a coin; menu rows with no known zone showed a dangling "·".
+- Screenshots: `screenshots/economy-hud.png`, `economy-hud-closeup.png`,
+  `economy-critters-menu.png` (`economy-hud-before-fix.png` shows the empty box).
