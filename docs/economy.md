@@ -10,12 +10,20 @@ Each critter **in the owner's pen** earns, every second the owner is in the game
 
 | | Values (Config.Economy) |
 |---|---|
-| FloorBase | 1, 4, 16, 64, 256, 1024, 4096, 16384 (×4 per floor, `FloorGrowth` past the list) |
+| FloorBase | 1, 50, 2.5K, 125K, 6.25M, 312.5M, 15.6B, 781.2B (×50 per floor, `FloorGrowth` past the list) |
 | Rarity | Common 1, Uncommon 2, Rare 4, Epic 8, Legendary 20, Secret 50 |
 | Size | Tiny 1, Small 1.5, Big 2, Huge 3, Giant 8 |
 | Mutation | none 1, Sunny 2, Stormy 3, Rainbow 20, Galaxy 50 |
 
-Examples: Tiny Puff 1/s, Giant Galaxy Puff 400/s, Small Sunny Flitwing 12/s.
+Examples: Tiny Puff 1/s, Giant Galaxy Puff 400/s, Small Sunny Flitwing 150/s, Giant Galaxy Secret on layer 8 15.6Qa/s.
+
+Scale (2026-12-14): Connor wants endgame balances in the quintillions, so income grows ×50 a floor and
+the plan's springboard prices were rescaled to match (design-plan.md §4). Coins are doubles: exact
+to ~9e15, ~16 significant digits after that, overflow only past ~1e308. The Coins leaderstat is a
+StringValue ("12.4Qi") because an IntValue overflows at ~9.2e18.
+
+Display (`Income.format`): under 1000 as is; above, one decimal cut down (never rounded up) and a
+suffix: K, M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc, then scientific (5.0e40).
 
 `EarnFrom = "All"` makes every owned critter earn instead (not the design; for testing).
 `GlobalMultiplier` is the hook for a 2× Coins pass or event.

@@ -355,11 +355,14 @@ Config.Economy = {
 	TickSeconds = 1,
 	-- "Pen": only the critters in the pen earn. "All": every critter the player owns.
 	EarnFrom = "Pen",
-	-- Coins/sec of a Tiny, unmutated Common from each floor (Species.FLOORS layer). x4 a floor,
-	-- so a higher floor's critters keep up with the springboard price curve. Past the list,
-	-- the last value x FloorGrowth per extra floor.
-	FloorBase = { 1, 4, 16, 64, 256, 1024, 4096, 16384 },
-	FloorGrowth = 4,
+	-- Coins/sec of a Tiny, unmutated Common from each floor (Species.FLOORS layer). x50 a floor
+	-- (Connor, 2026-12-14: endgame balances in the quintillions), so layer 1 stays small and
+	-- readable and layer 8 reaches Qa-Qi. Prices (design-plan.md §4 springboards) scale with it.
+	-- Past the list, the last value x FloorGrowth per extra floor.
+	-- Coins are plain doubles: exact to ~9e15, then ~16 significant digits, which is plenty for a
+	-- displayed "12.4Qi". They overflow only past ~1e308.
+	FloorBase = { 1, 50, 2_500, 125_000, 6.25e6, 3.125e8, 1.5625e10, 7.8125e11 },
+	FloorGrowth = 50,
 	-- Not in the plan: x2 a step up to Epic, then bigger jumps for the layer 6-8 rarities.
 	Rarity = { Common = 1, Uncommon = 2, Rare = 4, Epic = 8, Legendary = 20, Secret = 50 },
 	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant). design-plan.md §4; Giant

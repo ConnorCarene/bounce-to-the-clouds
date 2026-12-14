@@ -32,26 +32,28 @@ local EconomyService = {}
 -- Fraction of a Coin earned but not yet paid, per player.
 local carry: { [Player]: number } = {}
 
-local function stat(player: Player): IntValue
+-- A StringValue showing "12.4Qi": an IntValue overflows past ~9.2 quintillion, and a
+-- NumberValue shows 1.2e+19 on the leaderboard.
+local function stat(player: Player): StringValue
 	local folder = player:FindFirstChild("leaderstats")
 	if not folder then
 		folder = Instance.new("Folder")
 		folder.Name = "leaderstats"
 		folder.Parent = player
 	end
-	local value = folder:FindFirstChild("Coins") :: IntValue?
+	local value = folder:FindFirstChild("Coins") :: StringValue?
 	if not value then
-		local created = Instance.new("IntValue")
+		local created = Instance.new("StringValue")
 		created.Name = "Coins"
 		created.Parent = folder
 		value = created
 	end
-	return value :: IntValue
+	return value :: StringValue
 end
 
 local function show(player: Player, coins: number)
 	player:SetAttribute("Coins", coins)
-	stat(player).Value = coins
+	stat(player).Value = Income.format(coins)
 end
 
 -- The critters that earn for this player right now.
@@ -84,13 +86,21 @@ end
 
 function EconomyService.add(player: Player, amount: number, reason: string?): boolean
 	local data = PlayerData.get(player)
-	if not data or amount ~= amount or amount < 0 then
+	if not data or amount ~= amount or amount < 0 or amount == math.huge then
 		return false
 	end
 	data.coins = math.floor(data.coins + amount)
 	show(player, data.coins)
 	if reason then
-		print(string.format("[Economy] %s +%d Coins (%s), now %d", player.Name, amount, reason, data.coins))
+		print(
+			string.format(
+				"[Economy] %s +%s Coins (%s), now %s",
+				player.Name,
+				Income.format(amount),
+				reason,
+				Income.format(data.coins)
+			)
+		)
 	end
 	return true
 end
@@ -103,7 +113,15 @@ function EconomyService.trySpend(player: Player, amount: number, reason: string?
 	end
 	data.coins -= amount
 	show(player, data.coins)
-	print(string.format("[Economy] %s -%d Coins (%s), now %d", player.Name, amount, reason or "spent", data.coins))
+	print(
+		string.format(
+			"[Economy] %s -%s Coins (%s), now %s",
+			player.Name,
+			Income.format(amount),
+			reason or "spent",
+			Income.format(data.coins)
+		)
+	)
 	return true
 end
 
@@ -128,7 +146,7 @@ end
 
 function EconomyService.start()
 	PlayerData.onLoaded(function(player, data)
-		if type(data.coins) ~= "number" or data.coins ~= data.coins or data.coins < 0 then
+		if type(data.coins) ~= "number" or data.coins ~= data.coins or data.coins < 0 or data.coins == math.huge then
 			data.coins = 0
 		end
 		data.coins = math.floor(data.coins)

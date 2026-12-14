@@ -32,6 +32,7 @@ local RunService = game:GetService("RunService")
 local Species = require(ReplicatedStorage.Shared.Species)
 local CritterInventory = require(script.Parent.CritterInventory)
 local EconomyService = require(script.Parent.EconomyService)
+local Income = require(ReplicatedStorage.Shared.Income)
 local PlayerData = require(script.Parent.PlayerData)
 
 local IndexService = {}
@@ -136,7 +137,7 @@ local function claim(player: Player, layer: any): string
 	EconomyService.add(player, floor.reward.coins)
 	print(
 		string.format(
-			"[Index] %s claimed %s: +%d Coins (now %d)",
+			"[Index] %s claimed %s: +%d Coins (now %.0f)",
 			player.Name,
 			floor.name,
 			floor.reward.coins,
@@ -144,7 +145,7 @@ local function claim(player: Player, layer: any): string
 		)
 	)
 	changedRemote:FireClient(player)
-	return string.format("%s complete! +%d Coins", floor.name, floor.reward.coins)
+	return string.format("%s complete! +%s Coins", floor.name, Income.format(floor.reward.coins))
 end
 
 local function onInvoke(player: Player, action: any, arg: any)

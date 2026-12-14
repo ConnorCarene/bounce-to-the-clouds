@@ -61,7 +61,7 @@ Species.FLOORS = {
 			{ name = "Ribboneel", rarity = "Common", family = "Kite", comingSoon = true },
 			{ name = "Diamondback", rarity = "Common", family = "Kite", comingSoon = true },
 		},
-		reward = { coins = 1500 },
+		reward = { coins = 25_000 }, -- x50 per floor, like income (Config.Economy)
 	},
 } :: { Floor }
 
