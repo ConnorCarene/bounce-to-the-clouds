@@ -279,6 +279,8 @@ local function add(model: Instance)
 		phase = rng:NextNumber(0, math.pi * 2), -- so critters don't bobble in sync
 		stepPhase = 0,
 		flapPhase = rng:NextNumber(0, math.pi * 2),
+		tailPhase = 0,
+		tailTurn = 0,
 		sleepPhase = 0,
 		blinkTimer = rng:NextNumber(BLINK_EVERY.Min, BLINK_EVERY.Max),
 		reaction = nil,
@@ -515,10 +517,10 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 		local flap = math.sin(c.flapPhase) * math.rad(limb.amp or 25) * (1 - 0.6 * c.sleepBlend)
 		return about(hinge, CFrame.Angles(0, 0, side * flap))
 	elseif kind == "tail" then
-		local hz = (limb.hz or 0.6) * (1 + w)
-		local t = now * hz * 2 * math.pi / math.sqrt(s) + c.phase
+		-- tailPhase is accumulated in step() (a phase of now * rate would race while the rate blends)
+		local t = c.tailPhase * (limb.hz or 0.6) + c.phase
 		local calm = (1 - 0.7 * c.sleepBlend) * (1 + w)
-		local yaw = math.sin(t) * math.rad(limb.yaw or 0) * calm - c.turnSpeed * 0.08
+		local yaw = math.sin(t) * math.rad(limb.yaw or 0) * calm - c.tailTurn * 0.08
 		local roll = math.sin(t * 0.8 + 1) * math.rad(limb.roll or 0) * calm
 		-- trailing: +X rotation swings a hanging tail back (+Z)
 		local pitch = math.sin(t * 1.3) * math.rad(limb.pitch or 0) * calm + math.rad(limb.trail or 0) * w
@@ -564,6 +566,9 @@ local function step(model: Model, c, dt: number, now: number)
 	if w > 0.01 then
 		c.stepPhase += dt * c.stepHz * 2 * math.pi / math.sqrt(s)
 	end
+	c.tailPhase += dt * 2 * math.pi * (1 + w) / math.sqrt(s)
+	-- tails follow turns smoothly; raw per-frame turn speed is noisy
+	c.tailTurn += (c.turnSpeed - c.tailTurn) * math.min(1, 5 * dt)
 	c.flapPhase += dt * 2 * math.pi * FLAP_HZ * (1 + w) * (1 - 0.6 * sl) / math.sqrt(s)
 
 	-- body: idle bobble, gait motion and sleep breathing, blended
