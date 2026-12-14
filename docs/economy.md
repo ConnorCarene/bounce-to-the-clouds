@@ -11,11 +11,11 @@ Each critter **in the owner's pen** earns, every second the owner is in the game
 | | Values (Config.Economy) |
 |---|---|
 | FloorBase | 1, 50, 2.5K, 125K, 6.25M, 312.5M, 15.6B, 781.2B (×50 per floor, `FloorGrowth` past the list) |
-| Rarity | Common 1, Uncommon 2, Rare 4, Epic 8, Legendary 20, Secret 50 |
-| Size | Tiny 1, Small 1.5, Big 2, Huge 3, Giant 8 |
-| Mutation | none 1, Sunny 2, Stormy 3, Rainbow 20, Galaxy 50 |
+| Rarity | Common 1, Uncommon 2.5, Rare 6, Epic 15, Legendary 40, Secret 100 |
+| Size | Tiny 1, Small 2, Big 3.5, Huge 6, Giant 12 |
+| Mutation | none 1, Sunny 3, Stormy 5, Rainbow 25, Galaxy 100 |
 
-Examples: Tiny Puff 1/s, Giant Galaxy Puff 400/s, Small Sunny Flitwing 150/s, Giant Galaxy Secret on layer 8 15.6Qa/s.
+Examples (widened multipliers, 2026-12-14): Tiny Puff 1/s, Giant Galaxy Puff 1.2K/s, Small Sunny Flitwing 300/s, Giant Galaxy Secret on layer 8 93.7Qa/s.
 
 Scale (2026-12-14): Connor wants endgame balances in the quintillions, so income grows ×50 a floor and
 the plan's springboard prices were rescaled to match (design-plan.md §4). Coins are doubles: exact
