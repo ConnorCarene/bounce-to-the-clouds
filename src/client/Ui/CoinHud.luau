@@ -1,19 +1,21 @@
 --[[
 	CoinHud: the Coins counter, top left under Roblox's menu buttons (design-plan.md §7: Coins
 	with abbreviated numbers, 12.4K). Shows the balance and the current income ("+6/s"), both
-	from the player's attributes Coins and CoinsPerSecond (set by EconomyService). Counts up
-	smoothly between payouts. Placeholder look until the real HUD.
+	from the player's attributes Coins and CoinsPerSecond (set by EconomyService). Every payout
+	(once a second) pops "+N" under the balance. Placeholder look until the real HUD.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Income = require(ReplicatedStorage.Shared.Income)
 
 local CoinHud = {}
 
 local INK = Color3.fromRGB(70, 60, 30)
+-- How a "+N" popup drifts under the balance and fades (shorter than a payout, so they never pile up).
+local POP_TWEEN = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 function CoinHud.start()
 	local player = Players.LocalPlayer
@@ -86,29 +88,52 @@ function CoinHud.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- The real balance only changes once a second; count up between payouts so it feels alive.
-	local shown = 0
-	local lastReal = -1
-	local sinceReal = 0
-	RunService.Heartbeat:Connect(function(dt)
-		local real = player:GetAttribute("Coins")
+	-- Each payout (once a second) updates the balance and pops "+N" just under the box, which
+	-- drifts down and fades. Any other gain (an index reward) pops the same way.
+	local function popup(gain: number)
+		local pop = Instance.new("TextLabel")
+		pop.Name = "Gain"
+		pop.BackgroundTransparency = 1
+		pop.AnchorPoint = Vector2.new(0, 0)
+		pop.Position = UDim2.new(0, 46, 1, 2)
+		pop.Size = UDim2.fromOffset(180, 26)
+		pop.Font = Enum.Font.GothamBlack
+		pop.TextSize = 22
+		pop.TextXAlignment = Enum.TextXAlignment.Left
+		pop.TextColor3 = Color3.fromRGB(255, 214, 60)
+		pop.TextStrokeColor3 = Color3.fromRGB(120, 80, 10)
+		pop.TextStrokeTransparency = 0.2
+		pop.Text = "+" .. Income.format(gain)
+		pop.Parent = box
+		local tween = TweenService:Create(pop, POP_TWEEN, {
+			Position = UDim2.new(0, 46, 1, 24),
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		})
+		tween.Completed:Connect(function()
+			pop:Destroy()
+		end)
+		tween:Play()
+	end
+
+	local last: number? = nil
+	local function refresh()
+		local coins = player:GetAttribute("Coins")
 		local perSecond = player:GetAttribute("CoinsPerSecond") or 0
-		if type(real) ~= "number" then
-			return
+		if type(coins) == "number" then
+			amount.Text = Income.format(coins)
+			if last and coins > last then
+				popup(coins - last)
+			end
+			last = coins
 		end
-		if real ~= lastReal then
-			lastReal = real
-			sinceReal = 0
-		else
-			sinceReal += dt
-		end
-		-- Never run ahead of the next payout, and never go below the real balance.
-		shown = real + math.floor(perSecond * math.min(sinceReal, 1))
-		amount.Text = Income.format(shown)
 		rate.Text = if perSecond > 0
 			then "+" .. Income.format(perSecond) .. "/s"
 			else "Put critters in your pen to earn"
-	end)
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(refresh)
+	player:GetAttributeChangedSignal("CoinsPerSecond"):Connect(refresh)
+	refresh()
 end
 
 return CoinHud
