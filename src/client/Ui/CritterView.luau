@@ -21,7 +21,7 @@ local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 
 local CritterView = {}
 
-type Opts = { yaw: number?, fill: number?, lift: number? }
+type Opts = { yaw: number?, fill: number?, lift: number?, exact: boolean? }
 
 local function template(species: string?): Model?
 	local models = ReplicatedStorage:FindFirstChild("CritterModels")
@@ -56,7 +56,14 @@ function CritterView.picture(species: string?, mutation: string?, opts: Opts?): 
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
-		elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ParticleEmitter") or d:IsA("Sparkles") then
+		elseif
+			d:IsA("Script")
+			or d:IsA("LocalScript")
+			or d:IsA("ParticleEmitter")
+			or d:IsA("Sparkles")
+			or d:IsA("LayerCollector") -- name tags: a BillboardGui under PlayerGui still draws
+			or d:IsA("ProximityPrompt")
+		then
 			d:Destroy()
 		end
 	end
@@ -82,7 +89,47 @@ function CritterView.picture(species: string?, mutation: string?, opts: Opts?): 
 
 	turnable[view] = { model = model, base = base, center = center }
 	CritterView.setYaw(view, o.yaw or -20)
+	if o.exact then
+		local lo, hi = CritterView.bounds(model)
+		local mid = (lo + hi) / 2
+		camera.FieldOfView = 6
+		local dist = ((hi.Y - lo.Y) / 2) / math.tan(math.rad(3))
+		camera.CFrame = CFrame.lookAt(mid - Vector3.new(0, 0, dist + (hi.Z - lo.Z) / 2), mid)
+	end
 	return view, model
+end
+
+-- The world-axis box around every part of a model.
+function CritterView.bounds(model: Model): (Vector3, Vector3)
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local half = part.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local p = part.CFrame:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
+						lo = lo:Min(p)
+						hi = hi:Max(p)
+					end
+				end
+			end
+		end
+	end
+	return lo, hi
+end
+
+function CritterView.extent(species: string?, yaw: number): Vector3
+	local view = CritterView.picture(species, nil, { yaw = yaw })
+	local entry = turnable[view]
+	local size = Vector3.new(3, 3, 3)
+	if entry then
+		local lo, hi = CritterView.bounds(entry.model)
+		size = hi - lo
+	end
+	view:Destroy()
+	return size
 end
 
 function CritterView.setYaw(view: ViewportFrame, degrees: number)

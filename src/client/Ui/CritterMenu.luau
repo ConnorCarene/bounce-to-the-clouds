@@ -591,6 +591,26 @@ local function floorOf(c: Critter)
 	return floor
 end
 
+local function studsText(n: number): string
+	return (string.format("%.1f", n):gsub("%.0$", ""))
+end
+
+-- Model boxes at scale 1, by species and yaw (measured once).
+local extents: { [string]: Vector3 } = {}
+local function extentOf(species: string, yaw: number): Vector3
+	local key = species .. "|" .. yaw
+	if not extents[key] then
+		extents[key] = CritterView.extent(species, yaw)
+	end
+	return extents[key]
+end
+
+-- A critter's biggest dimension at its size, in studs (what the size view's label says).
+local function biggest(c: Critter): number
+	local e = extentOf(speciesOf(c), -30) * (sizeStuds(c) / BASE_STUDS)
+	return math.max(e.X, e.Y, e.Z)
+end
+
 local function rate(n: number): string
 	return "+" .. Income.format(n) .. "/s"
 end
@@ -1059,6 +1079,33 @@ function CritterMenu.start()
 		padding(chips, 2, 2, 2, 2)
 		list(chips, true, m.chipGap)
 		ui.chips = chips
+		-- A cream fade over the chips' right edge while more chips are hidden there, so the row
+		-- reads as one that scrolls sideways.
+		local fade = make("Frame", {
+			Name = "ChipFade",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0, m.bar, 1, 0),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = CREAM,
+			ZIndex = 6,
+			Parent = bar,
+		})
+		make("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.7, 0),
+				NumberSequenceKeypoint.new(1, 0),
+			}),
+			Parent = fade,
+		})
+		local function updateFade()
+			local hidden = chips.AbsoluteCanvasSize.X - chips.AbsoluteWindowSize.X - chips.CanvasPosition.X
+			fade.Visible = hidden > 4
+		end
+		chips:GetPropertyChangedSignal("CanvasPosition"):Connect(updateFade)
+		chips:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateFade)
+		chips:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(updateFade)
 
 		-- Sort menu (opens over its button on phone, under it on desktop).
 		local menu = make("Frame", {
@@ -1767,36 +1814,51 @@ function CritterMenu.start()
 		corner(box, if device == "phone" then 14 else 16)
 		stroke(box, 2, VIEW_LINE)
 		gradient(box, hex("EAF6FF"), WHITE)
-		local studs = sizeStuds(c)
+		-- The critter's real box at this size (a Ribboneel is long and low), so it stands on the
+		-- ground next to the 5-stud player at true scale.
+		local scale = sizeStuds(c) / BASE_STUDS
+		local yaw = -30
+		local ext = extentOf(speciesOf(c), yaw) * scale
+		local studs = math.max(ext.X, ext.Y, ext.Z)
 		text({
-			Text = sizeName(c) .. " · " .. (string.format("%.1f", studs):gsub("%.0$", "")) .. " studs",
+			Text = sizeName(c) .. " · " .. studsText(studs) .. " studs",
 			FontFace = EXTRA,
 			TextSize = dm.sizeLabel,
 			Position = UDim2.fromOffset(if device == "phone" then 8 else 10, if device == "phone" then 6 else 8),
 			AutomaticSize = Enum.AutomaticSize.XY,
+			ZIndex = 3,
 			Parent = box,
 		})
-		make("Frame", {
-			Name = "Ground",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, -dm.sizeGround),
-			Size = UDim2.new(1, 0, 0, 3),
-			BackgroundTransparency = 0,
-			BackgroundColor3 = SOFT,
-			Parent = box,
-		})
-		-- studs to px: the taller of the player and the critter fills the usable height.
+		make(
+			"Frame",
+			{
+				Name = "Ground",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 0, 1, -dm.sizeGround),
+				Size = UDim2.new(1, 0, 0, 3),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = SOFT,
+				Parent = box,
+			}
+		)
+		-- studs to px: the taller of the player and the critter fills the usable height, and the
+		-- critter's width fits beside the player.
 		local usable = h - dm.sizeGround - dm.sizeTop
-		local pps = usable / math.max(PLAYER_STUDS, studs)
+		local pps = usable / math.max(PLAYER_STUDS, ext.Y)
+		-- 14 left margin + player + 8 gap + critter + 8 right margin must fit the box's width
+		pps = math.min(pps, (w - 30) / (PLAYER_STUDS * 24 / 50 + ext.X))
 		local ph = PLAYER_STUDS * pps
 		local pw = ph * 24 / 50
 		local groundY = h - dm.sizeGround - 3
-		local p = make("Frame", {
-			Name = "Player",
-			Position = UDim2.fromOffset(14, groundY - ph),
-			Size = UDim2.fromOffset(pw, ph),
-			Parent = box,
-		})
+		local p = make(
+			"Frame",
+			{
+				Name = "Player",
+				Position = UDim2.fromOffset(14, groundY - ph),
+				Size = UDim2.fromOffset(pw, ph),
+				Parent = box,
+			}
+		)
 		-- Blocky avatar in a 24x50 box (design's silhouette).
 		for _, r in
 			{
@@ -1817,15 +1879,17 @@ function CritterMenu.start()
 			})
 			corner(part, 2)
 		end
-		-- The critter: its model fills about 85% of a square box, so the box is studs x 1.18.
-		local cw = studs * pps * 1.18
-		local holder = make("Frame", {
-			Name = "Critter",
-			Position = UDim2.fromOffset(14 + pw + 8, groundY - cw + cw * 0.09),
-			Size = UDim2.fromOffset(cw, cw),
-			Parent = box,
-		})
-		local view = CritterView.picture(speciesOf(c), c.mutation, { fill = 0.85, yaw = -30 })
+		local cw, chh = ext.X * pps, ext.Y * pps
+		local holder = make(
+			"Frame",
+			{
+				Name = "Critter",
+				Position = UDim2.fromOffset(14 + pw + 8, groundY - chh),
+				Size = UDim2.fromOffset(cw, chh),
+				Parent = box,
+			}
+		)
+		local view = CritterView.picture(speciesOf(c), c.mutation, { yaw = yaw, exact = true })
 		view.Parent = holder
 	end
 
@@ -2049,14 +2113,16 @@ function CritterMenu.start()
 		})
 		list(facts, false, if device == "phone" then 1 else 4)
 		local floor = floorOf(c)
-		for i, row in
-			{
-				{ "Size", sizeName(c) .. " · " .. (string.format("%.1f", sizeStuds(c)):gsub("%.0$", "")) .. " studs" },
-				{ "Mutation", c.mutation or "None" },
-				{ "Home", if floor then floor.name else "?" },
-				{ "From", origin(c) },
-			}
-		do
+		local factRows = {
+			{ "Size", sizeName(c) .. " · " .. studsText(biggest(c)) .. " studs" },
+			{ "Mutation", c.mutation or "None" },
+			{ "Home", if floor then floor.name else "?" },
+		}
+		-- critters given in Studio have no zone: leave the row out rather than say "Unknown"
+		if c.zone or c.stray then
+			table.insert(factRows, { "From", origin(c) })
+		end
+		for i, row in factRows do
 			local r = make("Frame", { Size = UDim2.new(1, 0, 0, dm.factH), LayoutOrder = i, Parent = facts })
 			text({
 				Text = row[1],
@@ -2593,6 +2659,12 @@ function CritterMenu.start()
 		ui.fillThumbs = fillThumbs
 		-- A selection that no longer exists (sold, merged) falls back to nothing.
 		if st.sel and not d.byId[st.sel] then
+			st.sel = nil
+			st.detailOpen = false
+		end
+		-- The detail follows the filter: a critter the filter hides isn't shown in it.
+		local selStack = stackOf(d, st.sel)
+		if selStack and not table.find(d.visible, selStack) then
 			st.sel = nil
 			st.detailOpen = false
 		end
