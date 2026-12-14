@@ -3,7 +3,7 @@
 	canvas "Bounce To The Clouds – Critters inventory", 2026-12-14).
 
 	A sortable grid of everything you own, a pen strip in the header showing the critters that
-	earn, and a detail panel with a rotatable 3D model, a size view next to a 5-stud player, and
+	earn, and a detail panel with a still 3D picture, a size view next to a 5-stud player, and
 	the Put in pen / Take out of pen button. When the pen is full, Put in pen opens a swap picker
 	that shows how each swap changes your income.
 
@@ -24,9 +24,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
@@ -605,12 +603,6 @@ local function extentOf(species: string, yaw: number): Vector3
 	return extents[key]
 end
 
--- A critter's biggest dimension at its size, in studs (what the size view's label says).
-local function biggest(c: Critter): number
-	local e = extentOf(speciesOf(c), -30) * (sizeStuds(c) / BASE_STUDS)
-	return math.max(e.X, e.Y, e.Z)
-end
-
 local function rate(n: number): string
 	return "+" .. Income.format(n) .. "/s"
 end
@@ -683,7 +675,6 @@ function CritterMenu.start()
 		detailOpen = false, -- phone: detail slid over the grid
 		sortOpen = false,
 		swapFor = nil :: number?, -- critter id waiting for a pen slot
-		hintSeen = false, -- "Drag to spin" until the first drag
 		lastPen = {} :: { [number]: boolean },
 	}
 
@@ -1790,16 +1781,6 @@ function CritterMenu.start()
 	-- Detail panel
 	-------------------------------------------------------------------------------------
 
-	local spin = {
-		yaw = -20,
-		dragging = false,
-		lastRelease = 0,
-		dragX = 0,
-		dragYaw = 0,
-		input = nil :: InputObject?,
-		view = nil :: ViewportFrame?,
-	}
-
 	local function sizeView(parent: Instance, c: Critter, w: number, h: number, order: number)
 		local dm = M.det
 		local box = make("Frame", {
@@ -1819,9 +1800,8 @@ function CritterMenu.start()
 		local scale = sizeStuds(c) / BASE_STUDS
 		local yaw = -30
 		local ext = extentOf(speciesOf(c), yaw) * scale
-		local studs = math.max(ext.X, ext.Y, ext.Z)
 		text({
-			Text = sizeName(c) .. " · " .. studsText(studs) .. " studs",
+			Text = sizeName(c) .. " · " .. studsText(sizeStuds(c)) .. " studs",
 			FontFace = EXTRA,
 			TextSize = dm.sizeLabel,
 			Position = UDim2.fromOffset(if device == "phone" then 8 else 10, if device == "phone" then 6 else 8),
@@ -1829,18 +1809,15 @@ function CritterMenu.start()
 			ZIndex = 3,
 			Parent = box,
 		})
-		make(
-			"Frame",
-			{
-				Name = "Ground",
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 0, 1, -dm.sizeGround),
-				Size = UDim2.new(1, 0, 0, 3),
-				BackgroundTransparency = 0,
-				BackgroundColor3 = SOFT,
-				Parent = box,
-			}
-		)
+		make("Frame", {
+			Name = "Ground",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, -dm.sizeGround),
+			Size = UDim2.new(1, 0, 0, 3),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = SOFT,
+			Parent = box,
+		})
 		-- studs to px: the taller of the player and the critter fills the usable height, and the
 		-- critter's width fits beside the player.
 		local usable = h - dm.sizeGround - dm.sizeTop
@@ -1850,15 +1827,12 @@ function CritterMenu.start()
 		local ph = PLAYER_STUDS * pps
 		local pw = ph * 24 / 50
 		local groundY = h - dm.sizeGround - 3
-		local p = make(
-			"Frame",
-			{
-				Name = "Player",
-				Position = UDim2.fromOffset(14, groundY - ph),
-				Size = UDim2.fromOffset(pw, ph),
-				Parent = box,
-			}
-		)
+		local p = make("Frame", {
+			Name = "Player",
+			Position = UDim2.fromOffset(14, groundY - ph),
+			Size = UDim2.fromOffset(pw, ph),
+			Parent = box,
+		})
 		-- Blocky avatar in a 24x50 box (design's silhouette).
 		for _, r in
 			{
@@ -1880,15 +1854,12 @@ function CritterMenu.start()
 			corner(part, 2)
 		end
 		local cw, chh = ext.X * pps, ext.Y * pps
-		local holder = make(
-			"Frame",
-			{
-				Name = "Critter",
-				Position = UDim2.fromOffset(14 + pw + 8, groundY - chh),
-				Size = UDim2.fromOffset(cw, chh),
-				Parent = box,
-			}
-		)
+		local holder = make("Frame", {
+			Name = "Critter",
+			Position = UDim2.fromOffset(14 + pw + 8, groundY - chh),
+			Size = UDim2.fromOffset(cw, chh),
+			Parent = box,
+		})
 		local view = CritterView.picture(speciesOf(c), c.mutation, { yaw = yaw, exact = true })
 		view.Parent = holder
 	end
@@ -1980,7 +1951,6 @@ function CritterMenu.start()
 		end
 		ui.detailKey = key
 		clearChildren(det)
-		spin.view = nil
 		if not s then
 			return
 		end
@@ -1989,13 +1959,12 @@ function CritterMenu.start()
 		local inc = incomeOf(c)
 
 		-- Model view.
-		local view = button({
+		-- A still picture (Connor, 2026-12-14: spinning the 3D model felt laggy).
+		local view = make("Frame", {
 			Name = "View",
 			BackgroundTransparency = 0,
 			BackgroundColor3 = WHITE,
 			ClipsDescendants = true,
-			Active = true,
-			Parent = nil,
 		})
 		corner(view, if device == "phone" then 16 else 18)
 		stroke(view, 2, VIEW_LINE)
@@ -2017,56 +1986,8 @@ function CritterMenu.start()
 			Size = UDim2.fromOffset(dm.model, dm.model),
 			Parent = view,
 		})
-		local big = CritterView.picture(speciesOf(c), c.mutation, { yaw = spin.yaw, fill = 0.9 })
+		local big = CritterView.picture(speciesOf(c), c.mutation, { yaw = -30, fill = 0.9 })
 		big.Parent = modelBox
-		spin.view = big
-		if not st.hintSeen then
-			local hint = pill({
-				Name = "Hint",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -dm.hintB),
-				Size = UDim2.fromOffset(0, dm.hint + 14),
-				BackgroundColor3 = WHITE,
-				ZIndex = 3,
-				Parent = view,
-			}, 12, 6)
-			stroke(hint, 2, VIEW_LINE)
-			icon("spin", HINT_TEXT, dm.hintIcon, { LayoutOrder = 1, ZIndex = 4, Parent = hint })
-			text({
-				Text = "Drag to spin",
-				FontFace = BOLD,
-				TextSize = dm.hint,
-				TextColor3 = HINT_TEXT,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
-				LayoutOrder = 2,
-				ZIndex = 4,
-				Parent = hint,
-			})
-			TweenService:Create(
-				hint,
-				TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-				{ Position = UDim2.new(0.5, 6, 1, -dm.hintB) }
-			):Play()
-		end
-		view.InputBegan:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-			then
-				spin.dragging = true
-				spin.dragX = input.Position.X
-				spin.dragYaw = spin.yaw
-				spin.input = input
-				if not st.hintSeen then
-					st.hintSeen = true
-					local h = view:FindFirstChild("Hint")
-					if h then
-						h:Destroy()
-					end
-				end
-			end
-		end)
 
 		-- Info column.
 		local info = make("Frame", { Name = "Info", AutomaticSize = Enum.AutomaticSize.Y })
@@ -2114,7 +2035,7 @@ function CritterMenu.start()
 		list(facts, false, if device == "phone" then 1 else 4)
 		local floor = floorOf(c)
 		local factRows = {
-			{ "Size", sizeName(c) .. " · " .. studsText(biggest(c)) .. " studs" },
+			{ "Size", sizeName(c) .. " · " .. studsText(sizeStuds(c)) .. " studs" },
 			{ "Mutation", c.mutation or "None" },
 			{ "Home", if floor then floor.name else "?" },
 		}
@@ -2674,44 +2595,6 @@ function CritterMenu.start()
 		renderDetail(d)
 		renderSwap(d)
 	end
-
-	-- Idle spin and drag for the big model.
-	RunService.RenderStepped:Connect(function(dt)
-		local view = spin.view
-		if not (gui.Enabled and view and view.Parent) then
-			return
-		end
-		if ui and M.det.slide and not ui.det.Visible then
-			return
-		end
-		if spin.dragging then
-			return
-		end
-		if os.clock() - spin.lastRelease < 1.5 then
-			return
-		end
-		spin.yaw += 50 * dt
-		CritterView.setYaw(view, spin.yaw)
-	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if not spin.dragging then
-			return
-		end
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input == spin.input then
-			-- 1.4 degrees per design pixel, so divide out the canvas scale.
-			local scale = if ui then ui.fit.Scale else 1
-			spin.yaw = spin.dragYaw + (input.Position.X - spin.dragX) / scale * 1.4
-			if spin.view then
-				CritterView.setYaw(spin.view, spin.yaw)
-			end
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if spin.dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input == spin.input) then
-			spin.dragging = false
-			spin.lastRelease = os.clock()
-		end
-	end)
 
 	local closing = false
 	local function setOpen(value: boolean)

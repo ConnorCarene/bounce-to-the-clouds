@@ -1,6 +1,6 @@
 --[[
 	CritterView: a critter's 3D model in a ViewportFrame, for the Critters menu's cards, pen
-	slots, swap picker and the big rotatable model in the detail panel.
+	slots, swap picker and the big picture in the detail panel.
 
 	Models come from ReplicatedStorage.CritterModels (CritterModels on the server shares them);
 	a species with no model falls back to Puff. Mutation colours use CritterRoll.applyMutation
