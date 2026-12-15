@@ -101,6 +101,9 @@ local COLORS = {
 	wayDownArch = Color3.fromRGB(70, 190, 90),
 	board = Color3.fromRGB(60, 70, 90),
 	terrace = Color3.fromRGB(214, 204, 186),
+	roof = Color3.fromRGB(214, 128, 96),
+	beam = Color3.fromRGB(236, 224, 196),
+	rock = Color3.fromRGB(150, 140, 134),
 }
 
 -- Back-compat names used by older tools.
@@ -181,7 +184,8 @@ end
 
 -- A pad: a pillar from the layer's base (layer 1) or a floating slab (sky layers).
 local function buildPad(pad, layout, parent, color)
-	local bottom = pad.bottom or if layout.style == "pillar" then layout.base else pad.top - FLOAT_THICKNESS
+	local bottom = pad.bottom
+		or if pad.beam then pad.top - 1 elseif layout.style == "pillar" then layout.base else pad.top - FLOAT_THICKNESS
 	local height = pad.top - bottom
 	local part = makePart({
 		Name = pad.name,
@@ -692,41 +696,43 @@ end
 -- between the spots, and over each lobe of its outline a route zone and a checkpoint volume. A
 -- checkpoint volume (tag CheckpointVolume) has an Anchor pointing at the zone's ledge, so standing
 -- anywhere on the island sets the ledge as your checkpoint (CheckpointService).
-local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
+local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart, islandName: string?, withHunt: boolean?)
 	local index = layout.index
-	local island = Islands.placed("Layer" .. index, zone.island)
-	assert(island, "no island " .. tostring(zone.island))
+	local island = Islands.placed("Layer" .. index, islandName or zone.island)
+	assert(island, "no island " .. tostring(islandName or zone.island))
 	local group = string.format("L%d_%s", index, zone.name)
 	local floorY = island.top
-	local spots = layer:FindFirstChild("HideSpots") or folder("HideSpots", layer)
-	for i, spot in island.hideSpots do
-		local marker = makePart({
-			Name = string.format("HideSpot_%s%d", zone.name, i),
-			Size = Vector3.new(2, 2, 2),
-			Position = Vector3.new(spot[1], floorY + 1.5, spot[2]),
-			Transparency = 1,
-			CanCollide = false,
-			CanTouch = false,
-			CanQuery = false,
-			CastShadow = false,
-			Parent = spots,
-		})
-		marker:SetAttribute("Layer", index)
-		marker:SetAttribute("Zone", zone.name)
-		marker:SetAttribute("HideGroup", group)
-		marker:SetAttribute("Note", spot.note)
-		CollectionService:AddTag(marker, "HideSpot")
-	end
-	for i = 1, island.spawns do
-		local spot = island.hideSpots[i]
-		local marker = spawnMarker(
-			string.format("CritterSpawn_%s%d", zone.name, i),
-			Vector3.new(spot[1], floorY + 1.5, spot[2]),
-			layout,
-			layer.CritterSpawns,
-			zone.name
-		)
-		marker:SetAttribute("HideGroup", group)
+	if withHunt ~= false then
+		local spots = layer:FindFirstChild("HideSpots") or folder("HideSpots", layer)
+		for i, spot in island.hideSpots or {} do
+			local marker = makePart({
+				Name = string.format("HideSpot_%s%d", zone.name, i),
+				Size = Vector3.new(2, 2, 2),
+				Position = Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
+				Transparency = 1,
+				CanCollide = false,
+				CanTouch = false,
+				CanQuery = false,
+				CastShadow = false,
+				Parent = spots,
+			})
+			marker:SetAttribute("Layer", index)
+			marker:SetAttribute("Zone", zone.name)
+			marker:SetAttribute("HideGroup", group)
+			marker:SetAttribute("Note", spot.note)
+			CollectionService:AddTag(marker, "HideSpot")
+		end
+		for i = 1, island.spawns or 0 do
+			local spot = island.hideSpots[i]
+			local marker = spawnMarker(
+				string.format("CritterSpawn_%s%d", zone.name, i),
+				Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
+				layout,
+				layer.CritterSpawns,
+				zone.name
+			)
+			marker:SetAttribute("HideGroup", group)
+		end
 	end
 	local hillTop = 0
 	for _, hill in island.hills or {} do
@@ -736,7 +742,7 @@ local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
 	for i, lobe in island.lobes do
 		local x, z, r = lobe[1], lobe[2], lobe[3]
 		boxVolume(
-			string.format("RouteZone_%sIsland%d", zone.island, i),
+			string.format("RouteZone_%sIsland%d", island.name, i),
 			Vector3.new(x - r, floorY - ROUTE_FLOOR_MARGIN, z - r),
 			Vector3.new(x + r, floorY + hillTop + ROUTE_HEADROOM, z + r),
 			"RouteZone",
@@ -744,7 +750,7 @@ local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
 			index
 		)
 		local volume = boxVolume(
-			string.format("CheckpointVolume_%s%d", zone.island, i),
+			string.format("CheckpointVolume_%s%d", island.name, i),
 			Vector3.new(x - r, floorY - ROUTE_FLOOR_MARGIN, z - r),
 			Vector3.new(x + r, floorY + hillTop + 6, z + r),
 			"CheckpointVolume",
@@ -773,6 +779,9 @@ local function buildZones(layout, layer, routeZones)
 	for _, gate in layout.gates or {} do
 		byName[gate.name] = gate
 	end
+	if layout.landing then
+		byName[layout.landing.name] = layout.landing
+	end
 	-- The Loop's rest pads are checkpoints too.
 	for _, pad in layout.climb do
 		if pad.checkpoint then
@@ -780,7 +789,7 @@ local function buildZones(layout, layer, routeZones)
 		end
 	end
 	for _, zone in layout.zones do
-		local zoneFolder = if zone.name == "Loop" then layer.Climb else folder(zone.name, layer)
+		local zoneFolder = if zone.name == "Loop" and index == 1 then layer.Climb else folder(zone.name, layer)
 		for _, pad in zone.pads do
 			byName[pad.name] = pad
 			local part = buildPad(pad, layout, zoneFolder, COLORS[pad.color or "climb"])
@@ -800,11 +809,20 @@ local function buildZones(layout, layer, routeZones)
 		local ledgePart = zoneFolder:FindFirstChild(zone.ledge.name)
 		tagCheckpoint(ledgePart, index, zone.name)
 		ledgePart:SetAttribute("Zone", zone.name)
-		if zone.name ~= "Loop" then
+		if not (zone.name == "Loop" and index == 1) then
 			padZone("RouteZone_" .. zone.ledge.name, zone.ledge, routeZones, index)
 		end
 		if zone.island then
-			buildIslandPieces(zone, layout, layer, routeZones, ledgePart)
+			-- The island's checkpoint: the zone's ledge, or (layer 2, where the hunt island is at the
+			-- foot of the stage) the pad named by `anchor`.
+			local anchorPart = if zone.anchor then layer:FindFirstChild(zone.anchor, true) else ledgePart
+			assert(anchorPart, "no anchor " .. tostring(zone.anchor))
+			buildIslandPieces(zone, layout, layer, routeZones, anchorPart)
+			for _, extra in zone.extraIslands or {} do
+				local extraAnchor = layer:FindFirstChild(extra.anchor, true)
+				assert(extraAnchor, "no anchor " .. tostring(extra.anchor))
+				buildIslandPieces(zone, layout, layer, routeZones, extraAnchor, extra.name, false)
+			end
 		elseif zone.name ~= "Loop" then
 			for i, offset in zone.spawnOffsets do
 				spawnMarker(
@@ -883,7 +901,7 @@ local function buildZones(layout, layer, routeZones)
 		t.Parent = gui
 		return t
 	end
-	line("Header", "MEADOW HILLS · 3 ZONES", Color3.new(1, 1, 1), 40)
+	line("Header", layout.boardTitle or "MEADOW HILLS · 3 ZONES", Color3.new(1, 1, 1), 40)
 	for i, zone in layout.zones do
 		line(
 			"Zone" .. i,
@@ -951,19 +969,29 @@ local function buildLayer1(root)
 	return layer
 end
 
+-- Layer 2, layout B "Terraced Kite Town" (Layouts.Layer2, docs/layer2-kite-town.md): the landing
+-- ledge, the Home deck and Home Cloud, the fall-short cloud, the three stages (rooftops, string
+-- bridges, rock ledges) with their arches, ways down and the tiers' gameplay pieces (buildZones),
+-- the deposit boxes, the safe zones and the catch and return clouds. The tiers' terrain and props
+-- are IslandBuilder's.
 local function buildLayer2(root)
 	local layout = Layouts.Layer2
 	local base = layout.base
 	local layer = folder(layout.folder, root)
 	layer:SetAttribute("Layer", layout.index)
 	layer:SetAttribute("BaseY", base)
+	folder("Climb", layer)
+	folder("CritterSpawns", layer)
+	local routeZones = folder("RouteZones", layer)
 
-	-- Landing ledge (Sky Spring), bridge, Home deck and Home Cloud.
-	local landing = buildPad(layout.landing, layout, layer, COLORS.ledge)
+	-- Landing ledge (Sky Spring), Home deck and Home Cloud.
+	local landing = buildPad(layout.landing, layout, layer, COLORS.terrace)
 	landing:SetAttribute("Layer", 2)
 	CollectionService:AddTag(landing, "LandingLedge")
+	-- The lower town's checkpoint (its CheckpointVolumes anchor here): a fall off the town puts you
+	-- back on the landing ledge, not on a ledge further up.
+	tagCheckpoint(landing, 2, "Loop")
 	label(landing, "Kite Cliffs", COLORS.sky, Vector3.new(0, 6, 0))
-	buildPad(layout.bridge, layout, layer, COLORS.deck)
 	local deck = buildPad(layout.deck, layout, layer, COLORS.deck)
 	label(deck, "Home deck", COLORS.sky, Vector3.new(0, 9, 0))
 	local home = buildPad(layout.homeCloud, layout, layer, COLORS.homeCloud)
@@ -989,62 +1017,31 @@ local function buildLayer2(root)
 	shortfall:SetAttribute("Shortfall", true)
 	CollectionService:AddTag(shortfall, "HomeCloud")
 
-	-- Climb, critter ledge, both ways down and their zones.
-	local routeZones = buildRoutes(layout, layer)
-	jumpZone("RouteZone_Climb00", layout.landing, layout.climb[1], routeZones, 2)
+	-- The stages, their arches and ways down, the tiers' hiding spots, spawns, route zones and
+	-- checkpoint volumes, the stray nooks and the zone board.
+	buildZones(layout, layer, routeZones)
+	-- The deposit boxes (Cloud Mailboxes), the same as layer 1's.
+	Layer1Pois.build(layout, layer, routeZones, {
+		makePart = makePart,
+		helperVolume = helperVolume,
+		boxVolume = boxVolume,
+		label = label,
+		folder = folder,
+	})
 
-	-- The truss: on the TrussPad, against TrussTop's south face. Climbing it is in a route zone too.
-	local t = layout.truss
-	local truss = Instance.new("TrussPart")
-	truss.Name = t.name
-	truss.Anchored = true
-	truss.Size = Vector3.new(2, t.top - t.bottom, 2)
-	truss.Position = Vector3.new(t.x, (t.top + t.bottom) / 2, t.z)
-	truss.Color = COLORS.truss
-	truss.Parent = layer.Climb
-	boxVolume(
-		"RouteZone_Truss",
-		Vector3.new(t.x - 4, t.bottom - ROUTE_FLOOR_MARGIN, t.z - 3),
-		Vector3.new(t.x + 4, t.top + ROUTE_HEADROOM, t.z + 3),
-		"RouteZone",
-		routeZones,
-		2
-	)
-
-	-- The optional skill ledge (Tight band) with its own spawn marker.
-	local skill = layout.skillLedge
-	buildPad(skill, layout, layer.Climb)
-	local marker =
-		spawnMarker("CritterSpawnSkill", Vector3.new(skill.x, skill.top + 1.5, skill.z), layout, layer.CritterSpawns)
-	marker:SetAttribute("SkillLedge", true)
-	marker.Color = Color3.fromRGB(255, 170, 230)
-	label(marker, "★ skill", Color3.fromRGB(255, 170, 230), Vector3.new(0, 3, 0))
-	jumpZone("RouteZone_Skill", layout.climb[#layout.climb], skill, routeZones, 2)
-
-	-- The last fast-drop pad steps off onto the Home deck.
-	local lastFast = layout.fastDrop[#layout.fastDrop]
-	jumpZone("RouteZone_FastToDeck", lastFast, layout.deck, routeZones, 2)
-
-	-- SafeZones: the landing ledge, the bridge and the Home deck (no drop rule there).
+	-- SafeZones: the landing ledge and the Home deck (no drop rule there).
 	local safeZones = folder("SafeZones", layer)
-	local function safeOver(name, pads)
-		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-		for _, pad in pads do
-			local b = padBounds(pad)
-			minX, maxX = math.min(minX, b.minX), math.max(maxX, b.maxX)
-			minZ, maxZ = math.min(minZ, b.minZ), math.max(maxZ, b.maxZ)
-		end
+	for _, pad in { layout.landing, layout.deck } do
+		local b = padBounds(pad)
 		boxVolume(
-			name,
-			Vector3.new(minX - 1, base - 4, minZ),
-			Vector3.new(maxX + 1, base + 16, maxZ + 1),
+			"SafeZone_" .. pad.name,
+			Vector3.new(b.minX - 1, base - 4, b.minZ - 1),
+			Vector3.new(b.maxX + 1, base + 16, b.maxZ + 1),
 			"SafeZone",
 			safeZones,
 			2
 		)
 	end
-	safeOver("SafeZone_Landing", { layout.landing })
-	safeOver("SafeZone_HomeDeck", { layout.bridge, layout.deck })
 
 	-- Catch clouds: the CatchCloud volume (drop rule) and, below it, a soft cloud floor that
 	-- carries you back up to the landing ledge.
@@ -1061,7 +1058,8 @@ local function buildLayer2(root)
 				(cloud.min.Z + cloud.max.Z) / 2
 			),
 			Color = COLORS.cloud,
-			Transparency = 0.2,
+			Transparency = 0.45,
+			CastShadow = false,
 			Parent = catchClouds,
 		})
 		floor:SetAttribute("Layer", 2)
@@ -1088,6 +1086,19 @@ function GrayboxBuilder.build()
 	buildLayer2(root)
 	root.Parent = Workspace
 	return root
+end
+
+-- Rebuilds one sky layer's folder in the existing Workspace.Graybox, leaving the hub and the other
+-- layer as they are (layer 2 only for now).
+function GrayboxBuilder.buildLayer(layerIndex: number)
+	assert(layerIndex == 2, "only layer 2 rebuilds on its own")
+	local root = Workspace:FindFirstChild("Graybox")
+	assert(root, "Workspace.Graybox is not built")
+	local old = root:FindFirstChild(Layouts.Layer2.folder)
+	if old then
+		old:Destroy()
+	end
+	return buildLayer2(root)
 end
 
 local function layerFolder(layout)
@@ -1140,10 +1151,12 @@ function GrayboxBuilder.audit(layerIndex)
 	return jumps, allSafe
 end
 
--- Every jump of a zoned layer's Spur and Summit (and the Loop's nook), measured from the built parts
--- against the band each pad was declared with in Layouts (ObbyKit bands): gap inside the band's
--- range and under its limit at that rise (ObbyKit.maxGapFor), landing at least the band's size.
--- The Loop's own climb is audit(layerIndex). Returns the list and whether all pass.
+-- Every jump of a zoned layer's stages (and the Loop's nook), measured from the built parts against
+-- the band each pad was declared with in Layouts (ObbyKit bands): gap inside the band's range and
+-- under its limit at that rise (ObbyKit.maxGapFor), landing at least the band's size. Sprint bands
+-- also need ObbyKit.RunUp studs of take-off pad along the jump; a Beam step (onto or off a string
+-- bridge) must touch and be level. Layer 1's Loop climb is audit(1). Returns the list and whether
+-- all pass.
 function GrayboxBuilder.auditZones(layerIndex)
 	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
 	local layer = layerFolder(layout)
@@ -1164,7 +1177,17 @@ function GrayboxBuilder.auditZones(layerIndex)
 			local gap, rise, landing = measure(a, b)
 			local band = ObbyKit.Bands[pad.band]
 			local limit = ObbyKit.maxGapFor(pad.band, rise)
-			local ok = gap >= band.minGap - 0.01 and limit ~= nil and gap <= limit + 0.01 and landing >= band.minLanding
+			local ok, runUp
+			if band.walk then
+				ok = math.abs(gap) <= 0.05 and math.abs(rise) <= 0.05 and landing >= band.minLanding
+			else
+				ok = gap >= band.minGap - 0.01 and limit ~= nil and gap <= limit + 0.01 and landing >= band.minLanding
+				if band.sprint then
+					local d = b.Position - a.Position
+					runUp = if math.abs(d.X) > math.abs(d.Z) then a.Size.X else a.Size.Z
+					ok = ok and runUp >= ObbyKit.RunUp
+				end
+			end
 			allOk = allOk and ok
 			table.insert(jumps, {
 				zone = zone.name,
@@ -1175,11 +1198,167 @@ function GrayboxBuilder.auditZones(layerIndex)
 				rise = rise,
 				landing = landing,
 				limit = limit,
+				runUp = runUp,
 				ok = ok,
 			})
 		end
 	end
 	return jumps, allOk
+end
+
+-- Layer 2's tiers against its course, from the layout data and the tiers' outlines (Islands.placed):
+--   - every rooftop stands on its tier (all four corners inside its outline, 1 stud in) and clear
+--     of every higher tier's rock; every floating pad is clear of every tier above its top
+--   - no two pieces overlap
+--   - every hiding spot, stray nook, deposit box and way-down landing is on its tier's open meadow:
+--     inside its outline, clear of higher tiers, and 10+ studs from any rooftop (hiding spots need
+--     open floor for the decoys)
+--   - shortcuts: two course pads 3+ steps apart, at most 9.5 apart and at most 7 higher, flagged
+--     (not a failure; for the report)
+-- Returns a report { problems = {...}, shortcuts = {...} } and whether there are no problems.
+function GrayboxBuilder.auditTiers(layerIndex)
+	assert(layerIndex == 2, "only layer 2 has tiers")
+	local layout = Layouts.Layer2
+	local tiers = {}
+	for _, name in Islands.Order.Layer2 do
+		table.insert(tiers, Islands.placed("Layer2", name))
+	end
+	local function inside(tier, x, z, margin)
+		for _, lobe in tier.lobes do
+			if (x - lobe[1]) ^ 2 + (z - lobe[2]) ^ 2 <= (lobe[3] - margin) ^ 2 then
+				return true
+			end
+		end
+		return false
+	end
+	local function corners(pad)
+		local hx, hz = pad.sx / 2, pad.sz / 2
+		return {
+			{ pad.x - hx, pad.z - hz },
+			{ pad.x + hx, pad.z - hz },
+			{ pad.x - hx, pad.z + hz },
+			{ pad.x + hx, pad.z + hz },
+			{ pad.x, pad.z },
+		}
+	end
+	local problems, shortcuts = {}, {}
+	local all = {}
+	for _, zone in layout.zones do
+		for _, pad in zone.pads do
+			table.insert(all, pad)
+		end
+	end
+	for _, pad in all do
+		if pad.bottom then
+			local own
+			for _, tier in tiers do
+				if math.abs(tier.top - pad.bottom) < 0.01 then
+					own = tier
+				end
+			end
+			if not own then
+				table.insert(problems, pad.name .. ": no tier at its street height")
+				continue
+			end
+			for _, c in corners(pad) do
+				if not inside(own, c[1], c[2], 1) then
+					table.insert(
+						problems,
+						string.format("%s: corner (%.0f, %.0f) off %s", pad.name, c[1], c[2], own.name)
+					)
+					break
+				end
+			end
+		end
+		local bottom = pad.bottom or (pad.top - 3)
+		for _, tier in tiers do
+			-- Ledges and the rest pad sit on a rim on purpose: only check what's above their top.
+			if tier.top > bottom + 0.01 and not (pad.checkpoint and tier.top <= pad.top + 0.01) then
+				for _, c in corners(pad) do
+					if inside(tier, c[1], c[2], -1) then
+						table.insert(problems, string.format("%s: inside %s's rock", pad.name, tier.name))
+						break
+					end
+				end
+			end
+		end
+	end
+	-- Overlaps between pieces.
+	for i = 1, #all do
+		for j = i + 1, #all do
+			local a, b = all[i], all[j]
+			local ox = math.min(a.x + a.sx / 2, b.x + b.sx / 2) - math.max(a.x - a.sx / 2, b.x - b.sx / 2)
+			local oz = math.min(a.z + a.sz / 2, b.z + b.sz / 2) - math.max(a.z - a.sz / 2, b.z - b.sz / 2)
+			local ay0, by0 = a.bottom or a.top - 3, b.bottom or b.top - 3
+			local oy = math.min(a.top, b.top) - math.max(ay0, by0)
+			if ox > 0.01 and oz > 0.01 and oy > 0.01 then
+				table.insert(problems, string.format("%s overlaps %s", a.name, b.name))
+			end
+		end
+	end
+	-- Spots on open meadow.
+	local function onMeadow(what: string, tierName: string, x: number, z: number, clear: number)
+		local own
+		for _, tier in tiers do
+			if tier.name == tierName then
+				own = tier
+			end
+		end
+		if not inside(own, x, z, 4) then
+			table.insert(problems, string.format("%s: off %s", what, tierName))
+		end
+		for _, tier in tiers do
+			if tier.top > own.top and inside(tier, x, z, -4) then
+				table.insert(problems, string.format("%s: inside %s's rock", what, tier.name))
+			end
+		end
+		for _, pad in all do
+			local dx = math.max(math.abs(x - pad.x) - pad.sx / 2, 0)
+			local dz = math.max(math.abs(z - pad.z) - pad.sz / 2, 0)
+			if math.sqrt(dx * dx + dz * dz) < clear and (pad.bottom or pad.top - 3) <= own.top + 12 then
+				table.insert(problems, string.format("%s: %.1f from %s", what, math.sqrt(dx * dx + dz * dz), pad.name))
+			end
+		end
+	end
+	local tierAt = {}
+	for _, tier in tiers do
+		tierAt[tier.top] = tier.name
+	end
+	for name, spots in layout.hideSpots do
+		for i, spot in spots do
+			onMeadow(string.format("hide spot %s%d", name, i), name, spot[1], spot[2], 10)
+		end
+	end
+	for _, zone in layout.zones do
+		for _, nook in zone.nooks do
+			onMeadow(nook.name, tierAt[nook.top], nook.x, nook.z, 6)
+		end
+		local land = zone.wayDown.dropTo
+		onMeadow(zone.wayDown.name .. " landing", tierAt[land.Y], land.X, land.Z, 4)
+	end
+	for _, box in layout.depositBoxes do
+		onMeadow("deposit box " .. box.zone, tierAt[box.top], box.x, box.z, 3)
+	end
+	-- Shortcuts.
+	for i = 1, #all do
+		for j = i + 3, #all do
+			local a, b = all[i], all[j]
+			if a.beam or b.beam then
+				continue
+			end
+			local gx = math.max(math.abs(a.x - b.x) - (a.sx + b.sx) / 2, 0)
+			local gz = math.max(math.abs(a.z - b.z) - (a.sz + b.sz) / 2, 0)
+			local gap = math.max(gx, gz)
+			local rise = b.top - a.top
+			if gap <= 9.5 and rise <= 7 and rise > -40 then
+				table.insert(
+					shortcuts,
+					string.format("%s -> %s (skips %d): gap %.1f, rise %.1f", a.name, b.name, j - i - 1, gap, rise)
+				)
+			end
+		end
+	end
+	return { problems = problems, shortcuts = shortcuts }, #problems == 0
 end
 
 -- The lake's Giant Cloud Mound can never skip the course: the top of a bounce (from the built

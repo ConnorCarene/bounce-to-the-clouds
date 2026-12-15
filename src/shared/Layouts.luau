@@ -437,92 +437,575 @@ do
 	layout.zoneBoard = { x = -40, z = -178, top = B1 }
 end
 
--- Layer 2: Kite Cliffs, floating at Config.World.Layers[2].baseY above the plaza ---------------------
+-- Layer 2: Kite Cliffs, layout B "Terraced Kite Town" -----------------------------------------------
+--
+-- One island (Connor's pick, 2026-12-15; docs/layer2-kite-town.md): a kite-makers' town stacked up
+-- the south face of a mountain. The town is the climb: the course hops from rooftop to rooftop up
+-- the streets, with string bridges between some roofs, and a bare rock peak on top. Five tiers, each
+-- a plateau (Islands.Layer2) whose cliff stands on the one below, like a wedding cake pushed north:
+--
+--   Town         L        the broad south skirt: the lower town. The Sky Spring lands on its south
+--                         edge; the Home Cloud is off its south-east rim. Loop critters hide among
+--                         the drying lines on its west side.
+--   TerraceLow   L + 60   upper town, first terrace. The Loop ends on its lip.
+--   TerraceHigh  L + 128  upper town, second terrace (the Spur's rest pad is on its lip). Spur
+--                         critters hide on its east rooftops' streets.
+--   Shoulders    L + 200  the mountain's shoulders: the kite field (west) and the sail-loft lookout
+--                         (east). The Spur ends on their lip.
+--   Peak         L + 400  the bare rock peak and its crow's nest. The Summit ends on its lip; Summit
+--                         critters hide up there.
+--
+-- L is the Sky Spring's landing ledge (Config.World.Layers[2].baseY). Every tier top is on the 4-stud
+-- terrain grid. Rooftops are course pieces: plain blocks from their tier's street up to a roof at a
+-- half-storey (4.5) multiple, footprints 12/16/20 wide by 14 deep (the kite-workshop kit replaces
+-- them later). Each tier's rim passes through the spawn ledge (or rest pad) that ends the stage
+-- below it, so the ledges sit on the lips like layer 1's terraces.
 
--- Layer 2 opens with an easy run of jumps off the Sky Spring's landing ledge, then introduces a truss
--- climb on its own (a safe pad below, a big landing on top, no jump-offs from it), then a combo
--- (jump, turn, jump), the hardest jump (gap 4, +4, 5x5) at ~80% of the way, and an easy finish onto
--- the critter ledge. Safe band throughout (gaps 3-4.5, rises at most 4, landings 5x5 or bigger).
+local L = B2
+local TIERS = {
+	Town = L,
+	TerraceLow = L + 60,
+	TerraceHigh = L + 128,
+	Shoulders = L + 200,
+	Peak = L + 400,
+}
+local ROOF_DEPTH = 14
+-- Each tier's outline includes the tier above it grown by this much, so every tier shows as a ring.
+local RING = 30
+-- A spawn ledge or rest pad sits this far into the tier above (the rest hangs over the lip).
+local LIP_OVERLAP = 3
+
 Layouts.Layer2 = {
 	index = 2,
 	folder = "Layer2_KiteCliffs",
 	base = B2,
 	style = "float",
 	species = "Flitwing",
-	-- Where a full Sky Spring launch lands (SkySpringService), and where the catch cloud returns you.
+	tiers = TIERS,
+	-- Where a full Sky Spring launch lands (SkySpringService), and where the return cloud takes you.
 	landing = { name = "LandingLedge", x = -18, z = -22, sx = 16, sz = 12, top = B2 },
-	-- The landing ledge, a bridge east, and the Home deck where both ways down end.
-	bridge = { name = "Bridge", x = -4, z = -22, sx = 12, sz = 6, top = B2 },
-	deck = { name = "HomeDeck", x = 14, z = -22, sx = 24, sz = 14, top = B2 },
-	homeCloud = { name = "HomeCloud", x = 14, z = -22, sx = 8, sz = 8, top = B2 + 0.6 },
 	-- Below the threshold, a launch falls short onto this cloud (ShortfallMax + 20 below the ledge).
 	shortfallCloud = { x = -18, z = -26, sx = 40, sz = 40 },
-	climb = {
-		{ name = "C1", x = -18, z = -34, sx = 6, sz = 6, top = B2 + 2, color = "climb" },
-		{ name = "C2", x = -18, z = -43, sx = 6, sz = 6, top = B2 + 4, color = "climb" },
-		{ name = "C3", x = -18, z = -52, sx = 6, sz = 6, top = B2 + 6, color = "climb" },
-		{ name = "TrussPad", x = -18, z = -63, sx = 10, sz = 10, top = B2 + 7, color = "start" },
-		-- The truss's top: a 16-stud cliff whose south face carries the truss.
-		{
-			name = "TrussTop",
-			x = -18,
-			z = -75,
-			sx = 14,
-			sz = 14,
-			top = B2 + 23,
-			bottom = B2 + 4,
-			color = "cliff",
-			truss = true,
-		},
-		{ name = "K1", x = -4, z = -75, sx = 6, sz = 6, top = B2 + 26, color = "climb" },
-		{ name = "K2", x = -4, z = -85, sx = 6, sz = 6, top = B2 + 29, color = "climb" },
-		{ name = "K3", x = 6, z = -85, sx = 5, sz = 5, top = B2 + 31, color = "climb" },
-		-- The hardest jump: gap 4, +4, onto 5x5.
-		{ name = "K4_Hard", x = 15, z = -85, sx = 5, sz = 5, top = B2 + 35, color = "twist" },
-		{ name = "CritterLedge", x = 28.5, z = -85, sx = 16, sz = 12, top = B2 + 36, color = "ledge" },
-	},
-	-- The truss: on the TrussPad, against TrussTop's south face. Climbed by walking into it.
-	truss = { name = "Truss", x = -18, z = -67, bottom = B2 + 7, top = B2 + 23 },
-	-- An optional skill ledge (Tight band: a flat 7.5-stud gap) north of the critter ledge, with one
-	-- spawn marker for better rare odds later (attribute SkillLedge = true).
-	skillLedge = { name = "SkillLedge", x = 28.5, z = -101, sx = 5, sz = 5, top = B2 + 36, color = "twist" },
-	-- Safe path: switchbacks east of the ledge, then a walkway west to the Home deck. 16+ studs from
-	-- the fast drop. Ramps 16° or less. About 208 studs, ~3x the fast drop's time.
-	safePath = {
-		width = 6,
-		lipHeight = 1,
-		points = {
-			v(36.5, B2 + 36, -85), -- the critter ledge's east edge
-			v(46, B2 + 36, -85),
-			v(46, B2 + 26, -50),
-			v(57, B2 + 26, -50),
-			v(57, B2 + 16, -85),
-			v(68, B2 + 16, -85),
-			v(68, B2 + 6, -50),
-			v(68, B2 + 3, -22),
-			v(26, B2 + 0, -22), -- the Home deck's east edge
-		},
-	},
-	-- Fast drop: south off the ledge, five jumps DOWN, 5 studs each, over 6-stud gaps onto 4x4 pads
-	-- (Standard band; a -5 jump reaches 10.5), then a step off the last pad down onto the Home deck.
-	fastDrop = {
-		{ name = "Fast01", x = 24, z = -71, sx = 4, sz = 4, top = B2 + 31 },
-		{ name = "Fast02", x = 24, z = -61, sx = 4, sz = 4, top = B2 + 26 },
-		{ name = "Fast03", x = 24, z = -51, sx = 4, sz = 4, top = B2 + 21 },
-		{ name = "Fast04", x = 24, z = -41, sx = 4, sz = 4, top = B2 + 16 },
-		{ name = "Fast05", x = 24, z = -31, sx = 4, sz = 4, top = B2 + 11 },
-	},
-	safeArch = { v(36.2, B2 + 36, -88.5), v(36.2, B2 + 36, -81.5) },
-	fastArch = { v(20.5, B2 + 36, -79.2), v(27.5, B2 + 36, -79.2) },
-	spawnOffsets = { v(-4, 0, 3), v(1, 0, -3), v(5, 0, 3) },
-	-- Catch clouds under the layer: the CatchCloud volume (drop rule) from 60 to 8 below the base,
-	-- and a soft cloud floor 50 below that returns you to the landing ledge. They leave out the Sky
-	-- Spring's flight column and the fall-short descent (x < -6, z > -32).
-	catchClouds = {
-		{ name = "CatchCloud_North", min = v(-32, B2 - 60, -118), max = v(88, B2 - 8, -32) },
-		{ name = "CatchCloud_South", min = v(-6, B2 - 60, -32), max = v(88, B2 - 8, -8) },
-	},
-	returnCloudTop = B2 - 50,
+	climb = {}, -- layout B: the course is in `zones`
+	spawnOffsets = {},
+	boardTitle = "KITE CLIFFS · 3 ZONES",
 }
+
+do
+	local layout = Layouts.Layer2
+	local landing = layout.landing
+
+	-- The gap each band uses for a rooftop step: Safe climbs a half storey over 3 (the band allows
+	-- 3.25 at +4.5) or hops 4 flat; Standard climbs over 5 (its limit at +4.5) or hops 6 flat.
+	local function gapFor(band: string, rise: number): number?
+		if band == "Safe" then
+			return if rise > 4 then 3 elseif rise > 2 then 3.5 else 4
+		elseif band == "Standard" then
+			return if rise > 4 then 5 elseif rise > 2 then 5.25 else 6
+		end
+		return nil -- the band's own gap
+	end
+
+	-- Lays a stage's rooftops. Each step is { band, dir, rise, width } (a rooftop, `width` along the
+	-- street by ROOF_DEPTH), { "beam", dir, length } (a string bridge) or { "walk", dir, width } (the
+	-- rooftop at the far end of a bridge, level with it).
+	local function roofs(c, prefix: string, ground: number, steps)
+		for i, step in steps do
+			local name = string.format("%s%02d", prefix, i)
+			local kind, dir = step[1], step[2]
+			if kind == "beam" then
+				c.beam(name .. "_String", dir, step[3])
+			elseif kind == "walk" then
+				c.walk(name, dir, { size = { step[3], ROOF_DEPTH }, bottom = ground, color = "roof" })
+			else
+				c.jump(name, dir, kind, step[3], {
+					size = { step[4], ROOF_DEPTH },
+					gap = gapFor(kind, step[3]),
+					bottom = ground,
+					color = "roof",
+				})
+			end
+		end
+	end
+
+	-- The Loop (lower town): 17 rooftops in three streets from the landing ledge up to the first
+	-- terrace's lip. Safe band, half-storey steps, two sprint gaps (6.5 flat, 12-16 studs of roof to
+	-- run up on).
+	local loop = ObbyKit.course(landing, "Loop")
+	roofs(loop, "Loop_Roof", TIERS.Town, {
+		{ "Safe", "N", 4.5, 16 },
+		{ "Safe", "E", 4.5, 12 },
+		{ "Safe", "E", 4.5, 20 },
+		{ "Safe", "E", 0, 16 },
+		{ "SprintSafe", "E", 0, 16 },
+		{ "Safe", "N", 4.5, 16 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Safe", "W", 4.5, 16 },
+		{ "Safe", "W", 0, 20 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Safe", "W", 4.5, 16 },
+		{ "Safe", "N", 4.5, 16 },
+		{ "Safe", "E", 4.5, 12 },
+		{ "SprintSafe", "E", 0, 16 },
+		{ "Safe", "E", 4.5, 16 },
+		{ "Safe", "E", 4.5, 20 },
+		{ "Safe", "E", 4.5, 12 },
+	})
+	local loopLedge = loop.ledge(
+		"Loop_Ledge",
+		"N",
+		"Safe",
+		TIERS.TerraceLow - loop.last.top,
+		{ size = { 16, 12 }, color = "terrace" }
+	)
+
+	-- The Spur (upper town): rooftops on the first terrace up to the second terrace's lip (the rest
+	-- pad), then rooftops on the second terrace up to the shoulders' lip. About half Standard, with
+	-- string bridges (2-stud beams) between some roofs.
+	local spur = ObbyKit.course(loopLedge, "Spur")
+	roofs(spur, "Spur_Low", TIERS.TerraceLow, {
+		{ "Standard", "N", 4.5, 16 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Standard", "W", 4.5, 16 },
+		{ "beam", "W", 8 },
+		{ "walk", "W", 12 },
+		{ "Standard", "W", 4.5, 16 },
+		{ "Safe", "N", 4.5, 16 },
+		{ "Standard", "E", 4.5, 12 },
+		{ "Safe", "E", 4.5, 20 },
+		{ "Standard", "E", 0, 12 },
+		{ "Safe", "E", 4.5, 16 },
+		{ "Standard", "N", 4.5, 16 },
+		{ "beam", "W", 10 },
+		{ "walk", "W", 16 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Standard", "W", 4.5, 16 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Standard", "N", 4.5, 16 },
+		{ "Safe", "E", 4.5, 12 },
+		{ "Standard", "E", 4.5, 16 },
+	})
+	local spurRest = spur.rest(
+		"Spur_Rest",
+		"N",
+		"Safe",
+		TIERS.TerraceHigh - spur.last.top,
+		{ size = { 12, 10 }, color = "terrace", nook = false }
+	)
+	spurRest.zone = "Spur"
+	roofs(spur, "Spur_High", TIERS.TerraceHigh, {
+		{ "Safe", "N", 4.5, 16 },
+		{ "Standard", "E", 4.5, 12 },
+		{ "beam", "E", 8 },
+		{ "walk", "E", 16 },
+		{ "Safe", "E", 4.5, 12 },
+		{ "Standard", "E", 4.5, 16 },
+		{ "Standard", "N", 4.5, 16 },
+		{ "Safe", "W", 4.5, 20 },
+		{ "Standard", "W", 0, 12 },
+		{ "Standard", "W", 4.5, 16 },
+		{ "Safe", "W", 4.5, 12 },
+		{ "Standard", "N", 4.5, 12 },
+		{ "beam", "E", 10 },
+		{ "walk", "E", 16 },
+		{ "Standard", "E", 4.5, 16 },
+		{ "Safe", "E", 4.5, 12 },
+		{ "Standard", "E", 4.5, 16 },
+		{ "Safe", "N", 4.5, 16 },
+		{ "Standard", "W", 4.5, 12 },
+		{ "Safe", "W", 4.5, 16 },
+	})
+	local spurLedge = spur.ledge(
+		"Spur_Ledge",
+		"N",
+		"Standard",
+		TIERS.Shoulders - spur.last.top,
+		{ size = { 16, 12 }, color = "terrace", gap = 5 }
+	)
+
+	-- The Summit (the bare peak): rock ledges floating in front of the peak's south face, a
+	-- switchback in two lanes (rows run east and west, each turn hops between the lanes). Standard
+	-- throughout (half-storey rises over 5-stud gaps onto 4x4 ledges), plus two Tight flat jumps (7.5
+	-- onto 3x3). Up to the crow's-nest lip.
+	local summit = ObbyKit.course(spurLedge, "Summit")
+	local ROW_RISES = { 5, 4, 5, 4, 5, 4, 5, 4 } -- with the first jump and 7 turns: 44 rises of 4.5
+	local TIGHT_AFTER = { [3] = 2, [6] = 3 } -- row -> in-row ledge the Tight flat jump follows
+	local n = 1
+	local function rock(dir: string, band: string, rise: number, opts)
+		local o = opts or {}
+		o.color = "rock"
+		o.gap = o.gap or gapFor(band, rise)
+		summit.jump(string.format("Summit_Rock%02d", n), dir, band, rise, o)
+		n += 1
+	end
+	rock("N", "Standard", 4.5)
+	-- Rows start west, so the switchback drifts toward the island's middle and the peak stands
+	-- north-centre.
+	local dir, lane = "W", "A"
+	for row, count in ROW_RISES do
+		for k = 1, count do
+			rock(dir, "Standard", 4.5)
+			if TIGHT_AFTER[row] == k then
+				rock(dir, "Tight", 0, { size = { 3, 3 } })
+			end
+		end
+		if row < #ROW_RISES then
+			rock(if lane == "A" then "N" else "S", "Standard", 4.5)
+			lane = if lane == "A" then "B" else "A"
+			dir = if dir == "W" then "E" else "W"
+		end
+	end
+	assert(lane == "B", "the Summit's last row must be in the inner lane")
+	local summitLedge = summit.ledge(
+		"Summit_Ledge",
+		"N",
+		"Standard",
+		TIERS.Peak - summit.last.top,
+		{ size = { 16, 12 }, color = "terrace", gap = 5 }
+	)
+
+	-- Tier outlines (world x, z, r; `down` = studs of solid cliff down to the tier below). Each
+	-- tier's main lobe is centred straight north of the ledge on its lip, so its rim is furthest
+	-- south there and recedes from the course everywhere else.
+	local function through(ledge, r: number)
+		return { ledge.x, ledge.z - ledge.sz / 2 + LIP_OVERLAP - r, r }
+	end
+	local function grown(lobes, down: number?)
+		local out = {}
+		for _, lobe in lobes do
+			table.insert(out, { lobe[1], lobe[2], lobe[3] + RING, down = down })
+		end
+		return out
+	end
+	local function withDown(lobe, down: number?)
+		lobe.down = down
+		return lobe
+	end
+	local function insideAny(lobes, x: number, z: number, margin: number): boolean
+		for _, lobe in lobes do
+			if (x - lobe[1]) ^ 2 + (z - lobe[2]) ^ 2 <= (lobe[3] - margin) ^ 2 then
+				return true
+			end
+		end
+		return false
+	end
+	-- Streets: a rooftop that hangs past its tier's round rim gets a small bump of tier under it, so
+	-- the rim follows the street (GrayboxBuilder.auditTiers checks nothing else ends up in rock).
+	local allPads = {}
+	for _, list in { loop.pads, spur.pads, summit.pads } do
+		for _, pad in list do
+			table.insert(allPads, pad)
+		end
+	end
+	local function streets(lobes, top: number, down: number?)
+		for _, pad in allPads do
+			if pad.bottom ~= top then
+				continue
+			end
+			local hx, hz = pad.sx / 2, pad.sz / 2
+			for _, c in { { -hx, -hz }, { hx, -hz }, { -hx, hz }, { hx, hz } } do
+				if not insideAny(lobes, pad.x + c[1], pad.z + c[2], 1.5) then
+					table.insert(lobes, { pad.x, pad.z, math.sqrt(hx * hx + hz * hz) + 4, down = down })
+					break
+				end
+			end
+		end
+		return lobes
+	end
+	local peakMain = through(summitLedge, 55)
+	local peakLobes = {
+		withDown(peakMain, TIERS.Peak - TIERS.Shoulders),
+		withDown({ peakMain[1] + 10, peakMain[2] - 40, 40 }, TIERS.Peak - TIERS.Shoulders),
+	}
+	local shoulderMain = through(spurLedge, 110)
+	local shoulderDown = TIERS.Shoulders - TIERS.TerraceHigh
+	local kiteField = { shoulderMain[1] - 150, shoulderMain[2] + 10, 70 }
+	local sailLoft = { shoulderMain[1] + 145, shoulderMain[2] + 10, 60 }
+	local shoulderLobes = {
+		withDown(shoulderMain, shoulderDown),
+		withDown(kiteField, shoulderDown),
+		withDown(sailLoft, shoulderDown),
+	}
+	for _, lobe in grown(peakLobes, shoulderDown) do
+		table.insert(shoulderLobes, lobe)
+	end
+	local highDown = TIERS.TerraceHigh - TIERS.TerraceLow
+	-- The second terrace's east streets (the Spur's hunt), east of its rooftops.
+	local eastStreets = { spurRest.x + 170, spurRest.z - 55, 75 }
+	local highLobes = { withDown(through(spurRest, 160), highDown), withDown(eastStreets, highDown) }
+	for _, lobe in grown(shoulderLobes, highDown) do
+		table.insert(highLobes, lobe)
+	end
+	streets(highLobes, TIERS.TerraceHigh, highDown)
+	local lowDown = TIERS.TerraceLow - TIERS.Town
+	local lowLobes = { withDown(through(loopLedge, 200), lowDown) }
+	for _, lobe in grown(highLobes, lowDown) do
+		table.insert(lowLobes, lobe)
+	end
+	streets(lowLobes, TIERS.TerraceLow, lowDown)
+	-- The town skirt: its rim passes just behind the landing ledge, centred east of it so the skirt
+	-- is broad; plus a west lobe for the drying greens and an east one for the Home Cloud's rim.
+	local townMain = { 30, landing.z - landing.sz / 2 + 1.5 - math.sqrt(260 ^ 2 - (landing.x - 30) ^ 2), 260 }
+	local townLobes = {
+		townMain,
+		{ townMain[1] - 190, townMain[2] + 120, 90 },
+		{ townMain[1] + 180, townMain[2] + 110, 90 },
+	}
+	for _, lobe in grown(lowLobes) do
+		table.insert(townLobes, lobe)
+	end
+	layout.islandLobes = {
+		Town = townLobes,
+		TerraceLow = lowLobes,
+		TerraceHigh = highLobes,
+		Shoulders = shoulderLobes,
+		Peak = peakLobes,
+	}
+	layout.islandCenters = {
+		Town = v(townMain[1], TIERS.Town, townMain[2]),
+		TerraceLow = v(lowLobes[1][1], TIERS.TerraceLow, lowLobes[1][2]),
+		TerraceHigh = v(highLobes[1][1], TIERS.TerraceHigh, highLobes[1][2]),
+		Shoulders = v(shoulderMain[1], TIERS.Shoulders, shoulderMain[2]),
+		Peak = v(peakMain[1], TIERS.Peak, peakMain[2]),
+	}
+	-- Hiding spots (world x, z; Islands.Layer2 makes them island-local): three hunt clusters of five,
+	-- each spot marked by a kite post. Loop: the drying greens on the lower town's west side.
+	-- Spur: the second terrace's east streets. Summit: round the crow's nest on the peak.
+	local function around(cx: number, cz: number, offsets, note: string)
+		local out = {}
+		for _, o in offsets do
+			table.insert(out, { cx + o[1], cz + o[2], note = note })
+		end
+		return out
+	end
+	local town = townLobes[2]
+	local peak = peakMain
+	layout.hideSpots = {
+		Town = around(
+			town[1] + 10,
+			town[2] + 10,
+			{ { 30, 40 }, { -5, 25 }, { -40, 5 }, { 0, -30 }, { 40, -10 } },
+			"lower town drying greens"
+		),
+		TerraceHigh = around(
+			eastStreets[1],
+			eastStreets[2],
+			{ { -25, -20 }, { 20, -30 }, { -15, 25 }, { 30, 15 }, { 0, -2 } },
+			"upper terrace east streets"
+		),
+		Peak = around(
+			peak[1],
+			peak[2],
+			{ { -30, 5 }, { 30, -5 }, { -20, -40 }, { 20, -55 }, { 5, 25 } },
+			"on the peak, round the crow's nest"
+		),
+	}
+	-- Stray nooks: a spot just off each cluster.
+	layout.strayNooks = {
+		Loop = { town[1] + 45, town[2] + 45 },
+		Spur = { eastStreets[1] + 40, eastStreets[2] - 5 },
+		Summit = { peak[1] - 35, peak[2] - 25 },
+	}
+	layout.crowsNest = { x = peak[1], z = peak[2] - 15, top = TIERS.Peak }
+	layout.kiteField = { x = kiteField[1], z = kiteField[2], r = kiteField[3], top = TIERS.Shoulders }
+	layout.sailLoft = { x = sailLoft[1], z = sailLoft[2], r = sailLoft[3], top = TIERS.Shoulders }
+
+	-- Which tier a stage's rooftops stand on (GrayboxBuilder.auditTiers checks each one is on it).
+	layout.tierOrder = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" }
+
+	-- Home deck and Home Cloud: off the town's south-east rim. Step on the cloud to ride to the plaza.
+	local se = Vector3.new(1, 0, 1).Unit
+	local deckAt = Vector3.new(townMain[1], 0, townMain[2]) + se * (townMain[3] + 2)
+	layout.deck = { name = "HomeDeck", x = deckAt.X, z = deckAt.Z, sx = 24, sz = 16, top = L }
+	layout.homeCloud = { name = "HomeCloud", x = deckAt.X + 4, z = deckAt.Z + 3, sx = 8, sz = 8, top = L + 0.6 }
+
+	-- Stage arches: across the first jump of each stage, on the pad it leaves.
+	local function archOn(pad)
+		local z = pad.z - pad.sz / 2 + 1
+		return { v(pad.x - 3.5, pad.top, z), v(pad.x + 3.5, pad.top, z) }
+	end
+
+	-- Ways down: a walkway off the side of each spawn ledge along the lip, out past the stage's
+	-- rooftops, then a drop onto the tier below (a route zone, so a carried critter rides down).
+	local function stageExtent(pads, ground: number?)
+		local minX, maxX = math.huge, -math.huge
+		for _, pad in pads do
+			if ground == nil or pad.bottom == ground or pad.bottom == nil then
+				minX = math.min(minX, pad.x - pad.sx / 2)
+				maxX = math.max(maxX, pad.x + pad.sx / 2)
+			end
+		end
+		return minX, maxX
+	end
+	local function wayDown(name, ledge, side: number, pads, lowerTop: number)
+		local minX, maxX = stageExtent(pads)
+		local edge = ledge.x + side * ledge.sx / 2
+		local endX = if side > 0 then maxX + 18 else minX - 18
+		local z = ledge.z + 1
+		return {
+			name = name,
+			from = ledge.name,
+			top = ledge.top,
+			width = 6,
+			lipHeight = 1,
+			points = { v(edge, ledge.top, z), v(endX, ledge.top, z) },
+			dropTo = v(endX + side * 6, lowerTop, z + 4),
+		}
+	end
+	local function wayArch(spec)
+		local a = spec.points[1]
+		local d = (spec.points[2] - a).Unit
+		a += d * 3
+		local across = Vector3.new(-d.Z, 0, d.X) * 3.5
+		return { a - across, a + across }
+	end
+
+	-- Hide spots, deposit boxes and stray nooks are in Islands.Layer2 (island-local); these are the
+	-- stages.
+	local loopWay = wayDown("LoopWayDown", loopLedge, 1, loop.pads, TIERS.Town)
+	local spurWay = wayDown("SpurWayDown", spurLedge, 1, spur.pads, TIERS.TerraceHigh)
+	local summitWay = wayDown("SummitWayDown", summitLedge, 1, summit.pads, TIERS.Shoulders)
+
+	-- A deposit box (Cloud Mailbox) on the meadow beside each spawn ledge: in from the lip, on the
+	-- side away from the way down.
+	local tierLobes = {}
+	for name, top in TIERS do
+		tierLobes[top] = layout.islandLobes[name]
+	end
+	-- On the tier at `top` (4 in from its rim), clear of every higher tier, and `clear` studs from
+	-- every course piece that reaches down near that height.
+	local function openMeadow(x: number, z: number, top: number, clear: number): boolean
+		if not insideAny(tierLobes[top], x, z, 4) then
+			return false
+		end
+		for t, lobes in tierLobes do
+			if t > top and insideAny(lobes, x, z, -4) then
+				return false
+			end
+		end
+		for _, pad in allPads do
+			local dx = math.max(math.abs(x - pad.x) - pad.sx / 2, 0)
+			local dz = math.max(math.abs(z - pad.z) - pad.sz / 2, 0)
+			if math.sqrt(dx * dx + dz * dz) < clear and (pad.bottom or pad.top - 3) <= top + 12 then
+				return false
+			end
+		end
+		return true
+	end
+	local function boxBeside(zone, ledge, side: number)
+		-- Try spots round the ledge on its meadow, nearest first, favouring `side`.
+		for _, d in { 8, 12, 16, 20, 26, 32 } do
+			for _, o in { { side, -1 }, { side, -0.5 }, { -side, -1 }, { side, 0 }, { -side, -0.5 }, { 0, -1 } } do
+				local x = ledge.x + o[1] * (ledge.sx / 2 + d)
+				local z = ledge.z - ledge.sz / 2 + o[2] * d
+				if openMeadow(x, z, ledge.top, 5) then
+					return {
+						zone = zone,
+						layer = 2,
+						x = x,
+						z = z,
+						top = ledge.top,
+						facing = v(ledge.x, ledge.top, ledge.z),
+					}
+				end
+			end
+		end
+		error("no meadow for the " .. zone .. " deposit box")
+	end
+	layout.depositBoxes = {
+		boxBeside("Loop", loopLedge, -1),
+		boxBeside("Spur", spurLedge, -1),
+		boxBeside("Summit", summitLedge, -1),
+	}
+
+	local function nookAt(zone: string, top: number)
+		local at = layout.strayNooks[zone]
+		return { name = zone .. "_Nook", x = at[1], z = at[2], sx = 6, sz = 6, top = top, onIsland = true }
+	end
+
+	layout.zones = {
+		{
+			name = "Loop",
+			title = "Kite Town Loop",
+			island = "Town",
+			anchor = landing.name,
+			pips = 1,
+			color = "loopArch",
+			pads = loop.pads,
+			ledge = loopLedge,
+			nooks = { nookAt("Loop", TIERS.Town) },
+			arch = archOn(landing),
+			wayDown = loopWay,
+			wayDownArch = wayArch(loopWay),
+			wayDownText = "walk off the end: drop to the lower town",
+			extraIslands = { { name = "TerraceLow", anchor = loopLedge.name } },
+		},
+		{
+			name = "Spur",
+			title = "Rooftop Strings Spur",
+			island = "TerraceHigh",
+			anchor = spurRest.name,
+			pips = 2,
+			color = "spurArch",
+			pads = spur.pads,
+			ledge = spurLedge,
+			nooks = { nookAt("Spur", TIERS.TerraceHigh) },
+			arch = archOn(loopLedge),
+			wayDown = spurWay,
+			wayDownArch = wayArch(spurWay),
+			wayDownText = "walk off the end: drop to the upper terrace",
+			extraIslands = { { name = "Shoulders", anchor = spurLedge.name } },
+		},
+		{
+			name = "Summit",
+			title = "Crow's Nest Summit",
+			island = "Peak",
+			anchor = summitLedge.name,
+			pips = 3,
+			color = "summitArch",
+			pads = summit.pads,
+			ledge = summitLedge,
+			nooks = { nookAt("Summit", TIERS.Peak) },
+			arch = archOn(spurLedge),
+			wayDown = summitWay,
+			wayDownArch = wayArch(summitWay),
+			wayDownText = "walk off the end: a long drop to the kite field",
+		},
+	}
+
+	-- Places the island builders keep scenery off (world x, z, radius): every course piece, the
+	-- landing, the deck, the boxes and the ways down.
+	layout.keepClear = {
+		{ landing.x, landing.z, 12 },
+		{ layout.deck.x, layout.deck.z, 16 },
+	}
+	for _, zone in layout.zones do
+		for _, pad in zone.pads do
+			table.insert(layout.keepClear, { pad.x, pad.z, math.max(pad.sx, pad.sz) / 2 + 3 })
+		end
+		for _, p in zone.wayDown.points do
+			table.insert(layout.keepClear, { p.X, p.Z, 8 })
+		end
+		table.insert(layout.keepClear, { zone.wayDown.dropTo.X, zone.wayDown.dropTo.Z, 10 })
+	end
+	for _, box in layout.depositBoxes do
+		table.insert(layout.keepClear, { box.x, box.z, 8 })
+	end
+
+	-- The zone board, on the lower town's street just west of the first rooftop.
+	layout.zoneBoard = { x = landing.x - 18, z = landing.z - 16, top = L }
+
+	-- Catch clouds: the CatchCloud volume (drop rule) from 60 to 8 below the town, round the whole
+	-- island and 150 studs past it, and a soft cloud floor 50 below that returns you to the landing
+	-- ledge. They leave out the Sky Spring's flight column and the fall-short descent (x < -6,
+	-- z > -32), as before.
+	local minX, maxX = townMain[1] - 480, townMain[1] + 480
+	layout.catchClouds = {
+		{ name = "CatchCloud_North", min = v(minX, B2 - 60, townMain[2] - 480), max = v(maxX, B2 - 8, -32) },
+		{ name = "CatchCloud_South", min = v(-6, B2 - 60, -32), max = v(maxX, B2 - 8, 150) },
+		{ name = "CatchCloud_SouthWest", min = v(minX, B2 - 60, -32), max = v(-60, B2 - 8, 150) },
+	}
+	layout.returnCloudTop = B2 - 50
+end
 
 return Layouts

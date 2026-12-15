@@ -110,7 +110,7 @@ local function depositBox(kit, spec, parent: Instance)
 		Parent = m,
 	})
 	box:SetAttribute("Zone", spec.zone)
-	box:SetAttribute("Layer", 1)
+	box:SetAttribute("Layer", spec.layer or 1)
 	box:SetAttribute("BaseY", spec.top)
 	tag(box, "DepositBox")
 	kit.makePart({

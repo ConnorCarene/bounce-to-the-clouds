@@ -547,8 +547,25 @@ Islands.Layer1 = {
 	},
 }
 
--- The islands of a layer in zone order (Loop, Spur, Summit).
-Islands.Order = { Layer1 = { "Daisy", "Windmill", "Hilltop" } }
+-- Layer 2, layout B "Terraced Kite Town" (Layouts.Layer2): one island in five stacked tiers. The
+-- tiers' outlines and centers are worked out in Layouts from the course (each rim runs through the
+-- ledge on its lip; Layouts.Layer2.islandLobes, world coordinates, `down` = cliff down to the tier
+-- below), and so are the hiding spots (Layouts.Layer2.hideSpots). This table is each tier's look.
+-- The hunt islands: Town (Loop), TerraceHigh (Spur), Peak (Summit); the other tiers are part of a
+-- zone's climb (GrayboxBuilder gives them route zones and checkpoint volumes too).
+Islands.Layer2 = {
+	Town = { zone = "Loop", title = "Kite Town", depth = 140, spawns = 3, dryingLines = true },
+	TerraceLow = { title = "Upper Town", depth = 70, spawns = 0 },
+	TerraceHigh = { zone = "Spur", title = "Upper Terrace", depth = 80, spawns = 3 },
+	Shoulders = { title = "Kite Field and Sail Loft", depth = 80, spawns = 0 },
+	Peak = { zone = "Summit", title = "The Peak", depth = 210, spawns = 2, cap = "rock" },
+}
+
+-- The islands of a layer in zone order (Loop, Spur, Summit); layer 2's are its tiers, bottom up.
+Islands.Order = {
+	Layer1 = { "Daisy", "Windmill", "Hilltop" },
+	Layer2 = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" },
+}
 
 local function moved(point, cx: number, cz: number)
 	local copy = table.clone(point)
@@ -659,6 +676,25 @@ function Islands.placed(layerKey: string, name: string)
 	-- The cliffs this island ends in (Layouts.Layer<n>.cliffs, world coordinates): lobes of solid
 	-- rock down to the lower plateau's meadow, `down` studs.
 	local layout = Layouts[layerKey]
+	out.lobes = out.lobes or {}
+	-- Outlines worked out by the layout (layer 2's tiers), already in world coordinates.
+	for _, lobe in (layout.islandLobes and layout.islandLobes[name]) or {} do
+		table.insert(out.lobes, table.clone(lobe))
+	end
+	-- Layer 2's tiers: the rock of every tier above this one (keeps scenery out of it).
+	if layout.islandLobes and layout.tiers then
+		out.rockAbove = {}
+		for other, lobes in layout.islandLobes do
+			if layout.tiers[other] > top then
+				for _, lobe in lobes do
+					table.insert(out.rockAbove, lobe)
+				end
+			end
+		end
+	end
+	if not island.hideSpots and layout.hideSpots and layout.hideSpots[name] then
+		out.hideSpots = table.clone(layout.hideSpots[name])
+	end
 	for _, cliff in layout.cliffs or {} do
 		if cliff.upper == name then
 			table.insert(out.lobes, { cliff.x, cliff.z, cliff.r, down = cliff.down, cliff = true })

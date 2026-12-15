@@ -1,5 +1,7 @@
 # Graybox: layer 2 (Kite Cliffs)
 
+> **Superseded 2026-12-15:** layer 2 is now the Terraced Kite Town layout, see [layer2-kite-town.md](layer2-kite-town.md).
+
 **Date:** 2026-12-05, branch `week2-layer2`. Follows design-plan.md v0.4 (§4 "Ways down", §8), obby-building.md §8.1–8.2 and [jump-measurements.md](jump-measurements.md). Data: `Layouts.Layer2` in `src/shared/Layouts.luau`. Built by `GrayboxBuilder.build()` (same pattern as layer 1, [graybox-layer1.md](graybox-layer1.md)). Plain colors only, no art.
 
 ![Overview](screenshots/layer2-overview.jpg)

@@ -206,7 +206,12 @@ local function buildTerrain(island)
 			-- down to the lower plateau's meadow, rock ribs down its face, and a short rocky cone under
 			-- whatever part of it hangs past the lower plateau.
 			local down = lobe.down
-			terrain:FillCylinder(CFrame.new(x, top - 2 - down / 2, z), down, r - 0.5, CLIFF)
+			terrain:FillCylinder(
+				CFrame.new(x, top - 2 - down / 2, z),
+				down,
+				r - 0.5,
+				if island.cap == "rock" then SPIRE else CLIFF
+			)
 			for _ = 1, math.floor(r / 9) do
 				local angle = rng:NextNumber(0, math.pi * 2)
 				local length = rng:NextNumber(0.4, 0.9) * down
@@ -274,8 +279,34 @@ local function buildTerrain(island)
 	-- The grass top last, so it caps every lobe cleanly. Two voxels deep: flattenTop leaves the top
 	-- voxel half full, and a half-full grass voxel over rock renders as rock (seen in Studio,
 	-- 2026-12-09), so the one under it is grass too. On the rim it reads as a band of turf.
+	local cap = if island.cap == "rock" then SPIRE else GRASS
 	for _, lobe in island.lobes do
-		terrain:FillCylinder(CFrame.new(lobe[1], top - 4, lobe[2]), 8, lobe[3], GRASS)
+		terrain:FillCylinder(CFrame.new(lobe[1], top - 4, lobe[2]), 8, lobe[3], cap)
+	end
+	-- A bare rock peak (cap "rock", layer 2): buttresses of rock round its back and sides, each
+	-- shorter than the peak, so it reads as a crag, not a column. The south face (the Summit's
+	-- ledges) stays sheer.
+	if island.cap == "rock" then
+		local main = island.lobes[1]
+		local down = main.down or island.depth
+		for k = 0, 9 do
+			local angle = math.rad(-150 + k * 33.3) -- from south-west round the north to south-east
+			local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+			if dir.Z > 0.55 then
+				continue
+			end
+			local r = rng:NextNumber(18, 30)
+			local height = down * rng:NextNumber(0.35, 0.8)
+			local at = Vector3.new(main[1], 0, main[2]) + dir * (main[3] + r * 0.35)
+			terrain:FillCylinder(CFrame.new(at.X, top - down + height / 2 - 2, at.Z), height, r, SPIRE)
+			local cap = height * rng:NextNumber(0.25, 0.45)
+			terrain:FillCylinder(
+				CFrame.new(at.X + dir.X * 4, top - down + height + cap / 2 - 2, at.Z + dir.Z * 4),
+				cap,
+				r * 0.55,
+				SPIRE
+			)
+		end
 	end
 	-- Hills: nested grass cylinders, each a stud taller and narrower (a dome that stays inside the
 	-- island's outline).
@@ -1306,6 +1337,12 @@ local function makeSpace(island)
 		if not insideLobes(island, x, z, o.rimMargin or 14) then
 			return false
 		end
+		-- Layer 2's tiers: not under a higher tier's rock.
+		for _, lobe in island.rockAbove or {} do
+			if (x - lobe[1]) ^ 2 + (z - lobe[2]) ^ 2 <= (lobe[3] + r + 4) ^ 2 then
+				return false
+			end
+		end
 		for _, pond in island.ponds or {} do
 			if math.sqrt((x - pond[1]) ^ 2 + (z - pond[2]) ^ 2) < pond[3] + 6 + r then
 				return false
@@ -1787,8 +1824,8 @@ end
 
 -- One island -----------------------------------------------------------------------------------------
 
-local function buildIsland(name: string, parent: Instance)
-	local island = Islands.placed("Layer1", name)
+local function buildIsland(name: string, parent: Instance, layerKey: string?)
+	local island = Islands.placed(layerKey or "Layer1", name)
 	buildTerrain(island)
 	carveCanals(island)
 	local root = folder(name, parent)
@@ -2038,11 +2075,327 @@ function IslandBuilder.build()
 	return root
 end
 
--- The whole layer: the course and gameplay pieces (GrayboxBuilder), then the islands.
+-- Layer 2: Terraced Kite Town ------------------------------------------------------------------------
+-- The tiers' terrain (Islands.Layer2 / Layouts.Layer2.islandLobes) and graybox-level props: kite
+-- posts at every hiding spot, drying lines on the lower town's greens, kites over the kite field,
+-- the sail loft on the east shoulder and the crow's nest on the peak, cloud banks over every tier's
+-- edge, and the course pieces' dressing (rock ledges, rope bridges, stone ledges, wooden ways down).
+-- The rooftops stay plain blocks until the kite-workshop kit replaces them.
+
+local KITE_COLORS = {
+	Color3.fromRGB(255, 110, 100),
+	Color3.fromRGB(255, 200, 80),
+	Color3.fromRGB(110, 180, 255),
+	Color3.fromRGB(150, 220, 120),
+	Color3.fromRGB(220, 130, 230),
+}
+
+-- A thin rope (a ghost part) between two points.
+local function rope(a: Vector3, b: Vector3, parent: Instance, color: Color3?)
+	return ghost({
+		Name = "Rope",
+		Size = Vector3.new(0.15, 0.15, (b - a).Magnitude),
+		CFrame = CFrame.lookAt((a + b) / 2, b),
+		Color = color or COLORS.sail,
+		Parent = parent,
+	})
+end
+
+-- A diamond kite at `at`, facing `facing`, with a ribbon tail.
+local function kite(at: Vector3, facing: Vector3, size: number, color: Color3, parent: Instance)
+	local m = model("Kite", parent)
+	local cf = CFrame.lookAt(at, at + facing) * CFrame.Angles(0, 0, math.rad(45))
+	ghost({ Name = "Sail", Size = Vector3.new(size, size, 0.15), CFrame = cf, Color = color, Parent = m })
+	ghost({
+		Name = "Spar",
+		Size = Vector3.new(0.2, size * 1.4, 0.2),
+		CFrame = cf * CFrame.Angles(0, 0, math.rad(45)),
+		Color = COLORS.timber,
+		Parent = m,
+	})
+	for k = 1, 4 do
+		ghost({
+			Name = "Tail",
+			Size = Vector3.new(0.5, 0.25, 0.1),
+			CFrame = CFrame.lookAt(at, at + facing)
+				* CFrame.new(0, -size * 0.7 - k * 0.9, 0)
+				* CFrame.Angles(0, 0, math.rad(if k % 2 == 0 then 25 else -25)),
+			Color = KITE_COLORS[(k % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	return m
+end
+
+-- A kite post: a pole with a little kite flying off it on a string. Marks a hiding spot.
+local function kitePost(base: Vector3, parent: Instance, k: number)
+	local m = model("KitePost", parent)
+	column(base, 7, 0.5, COLORS.timber, m, true).Name = "Pole"
+	local top = base + Vector3.new(0, 7, 0)
+	local angle = k * 1.7
+	local at = top + Vector3.new(math.cos(angle) * 6, 6, math.sin(angle) * 6)
+	rope(top, at, m)
+	kite(at, Vector3.new(math.cos(angle), 0, math.sin(angle)), 2.2, KITE_COLORS[(k % #KITE_COLORS) + 1], m)
+	return m
+end
+
+-- A drying line: two posts and a rope with kite sails and cloth pegged on it.
+local function dryingLine(a: Vector3, b: Vector3, parent: Instance, k: number)
+	local m = model("DryingLine", parent)
+	for _, p in { a, b } do
+		column(p, 6, 0.4, COLORS.timber, m, true).Name = "Post"
+	end
+	local ta, tb = a + Vector3.new(0, 5.6, 0), b + Vector3.new(0, 5.6, 0)
+	rope(ta, tb, m)
+	local n = math.floor((b - a).Magnitude / 3)
+	for i = 1, n - 1 do
+		local p = ta:Lerp(tb, i / n) - Vector3.new(0, 1.1, 0)
+		ghost({
+			Name = "Cloth",
+			Size = Vector3.new(1.8, 2, 0.1),
+			CFrame = CFrame.lookAt(p, p + (tb - ta):Cross(Vector3.yAxis)),
+			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	return m
+end
+
+local function crowsNest(spec, parent: Instance)
+	local m = model("CrowsNest", parent)
+	local base = Vector3.new(spec.x, spec.top, spec.z)
+	column(base, 26, 2.4, COLORS.timber, m, true).Name = "Mast"
+	local deck = base + Vector3.new(0, 24, 0)
+	part({
+		Name = "Basket",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3, 9, 9),
+		CFrame = CFrame.new(deck + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(150, 104, 70),
+		Material = Enum.Material.WoodPlanks,
+		Parent = m,
+	})
+	column(deck + Vector3.new(0, 3, 0), 12, 0.4, COLORS.timber, m, true).Name = "Flagpole"
+	ghost({
+		Name = "Pennant",
+		Size = Vector3.new(0.1, 2.4, 5),
+		CFrame = CFrame.new(deck + Vector3.new(0, 13.5, 2.5)),
+		Color = KITE_COLORS[1],
+		Parent = m,
+	})
+	-- Kites tethered to the mast, flying high over the peak.
+	for k = 1, 3 do
+		local a = k * 2.1
+		local at = deck + Vector3.new(math.cos(a) * 18, 16 + k * 5, math.sin(a) * 18)
+		rope(deck + Vector3.new(0, 2, 0), at, m)
+		kite(at, Vector3.new(math.cos(a), 0, math.sin(a)), 4, KITE_COLORS[k + 1], m)
+	end
+	return m
+end
+
+local function sailLoft(spec, parent: Instance)
+	local m = model("SailLoft", parent)
+	local base = Vector3.new(spec.x, spec.top, spec.z)
+	part({
+		Name = "Loft",
+		Size = Vector3.new(16, 16, 22),
+		CFrame = CFrame.new(base + Vector3.new(0, 8, 0)),
+		Color = COLORS.wall,
+		Parent = m,
+	})
+	part({
+		Name = "Roof",
+		ClassName = "WedgePart",
+		Size = Vector3.new(16, 6, 11),
+		CFrame = CFrame.new(base + Vector3.new(0, 19, -5.5)),
+		Color = COLORS.roofBlue,
+		Parent = m,
+	})
+	part({
+		Name = "Roof",
+		ClassName = "WedgePart",
+		Size = Vector3.new(16, 6, 11),
+		CFrame = CFrame.new(base + Vector3.new(0, 19, 5.5)) * CFrame.Angles(0, math.rad(180), 0),
+		Color = COLORS.roofBlue,
+		Parent = m,
+	})
+	-- Sails hung out to dry on the gable ends, and a lookout platform on the east side.
+	for _, side in { -1, 1 } do
+		ghost({
+			Name = "Sail",
+			Size = Vector3.new(0.1, 10, 8),
+			CFrame = CFrame.new(base + Vector3.new(side * 8.6, 9, 0)),
+			Color = COLORS.sail,
+			Parent = m,
+		})
+	end
+	part({
+		Name = "Lookout",
+		Size = Vector3.new(10, 1, 10),
+		CFrame = CFrame.new(base + Vector3.new(16, 12, 0)),
+		Color = Color3.fromRGB(196, 158, 112),
+		Material = Enum.Material.WoodPlanks,
+		Parent = m,
+	})
+	for _, c in { { 12, -4 }, { 12, 4 }, { 20, -4 }, { 20, 4 } } do
+		column(base + Vector3.new(c[1], 0, c[2]), 11.5, 0.8, COLORS.timber, m, true).Name = "Stilt"
+	end
+	return m
+end
+
+local function kiteField(spec, parent: Instance)
+	local m = model("KiteField", parent)
+	for k = 1, 6 do
+		local a = k * 1.05
+		local stake = Vector3.new(spec.x + math.cos(a) * spec.r * 0.4, spec.top, spec.z + math.sin(a) * spec.r * 0.4)
+		column(stake, 1.2, 0.4, COLORS.timber, m, true).Name = "Stake"
+		local at = stake + Vector3.new(math.cos(a + 0.6) * 20, 34 + (k % 3) * 9, math.sin(a + 0.6) * 20)
+		rope(stake + Vector3.new(0, 1.2, 0), at, m)
+		kite(at, Vector3.new(math.cos(a), 0, math.sin(a)), 5 + (k % 2) * 2, KITE_COLORS[(k % #KITE_COLORS) + 1], m)
+	end
+	return m
+end
+
+-- The course pieces' look: rock ledges on the Summit, rope bridges, stone spawn ledges and rest pad,
+-- wooden ways down. Rooftops keep the graybox look.
+local function dressLayer2(layout, parent: Instance)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local layer = graybox and graybox:FindFirstChild(layout.folder)
+	if not layer then
+		return
+	end
+	local undersides = folder("RockUndersides", parent)
+	for _, zone in layout.zones do
+		local f = layer:FindFirstChild(zone.name)
+		for _, pad in if f then f:GetChildren() else {} do
+			if not pad:IsA("BasePart") then
+				continue
+			end
+			if pad.Name:find("Ledge") or pad.Name:find("Rest") then
+				pad.Material = Enum.Material.Cobblestone
+			elseif pad.Name:find("String") then
+				pad.Material = Enum.Material.WoodPlanks
+				pad.Color = Color3.fromRGB(206, 172, 128)
+			elseif pad.Name:find("Rock") then
+				pad.Material = Enum.Material.Slate
+				local top = pad.Position.Y + pad.Size.Y / 2
+				local d = math.min(pad.Size.X, pad.Size.Z)
+				ball(
+					Vector3.new(pad.Position.X, top - 2.5 - d * 0.2, pad.Position.Z),
+					d * 1.05,
+					COLORS.boulder,
+					undersides
+				).Material =
+					Enum.Material.Rock
+			end
+		end
+		local way = layer:FindFirstChild(zone.wayDown.name)
+		for _, p in if way then way:GetDescendants() else {} do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				p.Material = Enum.Material.WoodPlanks
+				p.Color = if p.Name == "Lip" then COLORS.timber else Color3.fromRGB(206, 172, 128)
+			end
+		end
+	end
+	local landing = layer:FindFirstChild(layout.landing.name)
+	if landing then
+		landing.Material = Enum.Material.Cobblestone
+	end
+end
+
+-- Layer 2's sky, above layer 1's region: cleared in chunks before a rebuild.
+local function clearRegion(lo: Vector3, hi: Vector3)
+	local CHUNK = 256
+	local x = lo.X
+	while x < hi.X do
+		local z = lo.Z
+		local x1 = math.min(x + CHUNK, hi.X)
+		while z < hi.Z do
+			local z1 = math.min(z + CHUNK, hi.Z)
+			terrain:FillBlock(
+				CFrame.new((x + x1) / 2, (lo.Y + hi.Y) / 2, (z + z1) / 2),
+				Vector3.new(x1 - x, hi.Y - lo.Y, z1 - z),
+				Enum.Material.Air
+			)
+			z = z1
+		end
+		x = x1
+	end
+end
+
+-- Builds (or rebuilds) layer 2's tiers in Workspace.SkyIslands.Layer2_KiteCliffs, leaving layer 1
+-- alone. Needs Workspace.Graybox's layer 2 built first (for the course dressing).
+function IslandBuilder.buildLayer2()
+	rng = Random.new(20261215)
+	local layout = Layouts.Layer2
+	local root = Workspace:FindFirstChild("SkyIslands")
+	if not root then
+		root = Instance.new("Folder")
+		root.Name = "SkyIslands"
+		root.Parent = Workspace
+	end
+	local old = root:FindFirstChild(layout.folder)
+	if old then
+		old:Destroy()
+	end
+	local layer = folder(layout.folder, root)
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	local placed = {}
+	for _, name in Islands.Order.Layer2 do
+		local island = Islands.placed("Layer2", name)
+		table.insert(placed, island)
+		local a, b, c, d = bounds(island)
+		minX, maxX, minZ, maxZ = math.min(minX, a), math.max(maxX, b), math.min(minZ, c), math.max(maxZ, d)
+	end
+	local town = placed[1]
+	clearRegion(
+		Vector3.new(minX - 16, town.top - town.depth - 24, minZ - 16),
+		Vector3.new(maxX + 16, placed[#placed].top + 16, maxZ + 16)
+	)
+	for _, island in placed do
+		buildIsland(island.name, layer, "Layer2")
+	end
+	local props = folder("Props", layer)
+	local posts = folder("KitePosts", props)
+	local k = 0
+	for _, island in placed do
+		for _, spot in island.hideSpots or {} do
+			k += 1
+			local a = k * 2.4
+			kitePost(Vector3.new(spot[1] + math.cos(a) * 6, island.top, spot[2] + math.sin(a) * 6), posts, k)
+		end
+	end
+	if town.dryingLines then
+		local lines = folder("DryingLines", props)
+		for i, spot in town.hideSpots or {} do
+			local a = i * 1.3
+			local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+			local side = Vector3.new(-dir.Z, 0, dir.X)
+			local c = Vector3.new(spot[1], town.top, spot[2]) + side * 12
+			dryingLine(c - dir * 7, c + dir * 7, lines, i)
+		end
+	end
+	crowsNest(layout.crowsNest, props)
+	sailLoft(layout.sailLoft, props)
+	kiteField(layout.kiteField, props)
+	dressLayer2(layout, layer)
+	return layer
+end
+
+-- Every layer: the course and gameplay pieces (GrayboxBuilder), then the islands.
 function IslandBuilder.buildAll()
 	local GrayboxBuilder = require(script.Parent.GrayboxBuilder)
 	GrayboxBuilder.build()
-	return IslandBuilder.build()
+	local root = IslandBuilder.build()
+	IslandBuilder.buildLayer2()
+	return root
+end
+
+-- Layer 2 only: its graybox folder and its tiers. Layer 1 and the hub are left as they are.
+function IslandBuilder.buildLayer2All()
+	local GrayboxBuilder = require(script.Parent.GrayboxBuilder)
+	GrayboxBuilder.buildLayer(2)
+	return IslandBuilder.buildLayer2()
 end
 
 return IslandBuilder

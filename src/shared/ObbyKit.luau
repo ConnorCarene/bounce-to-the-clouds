@@ -22,12 +22,24 @@
 	            (GrayboxBuilder.buildWayDown). The drop is 9+ studs, higher than any jump, so
 	            nobody can walk it back up as a shortcut.
 
+	Sprint bands (layer 2 on, where sprint unlocks): a flat gap you clear with a sprinting run-up.
+	Each needs a run-up of at least RunUp studs on the take-off pad along the jump, and the landing
+	no higher than the take-off (down is fine). Reach: Safe up to 7, Standard 7-9.5, Tight 9.5-11.5.
+
+	  SprintSafe      gap 6.5,  landing 6x6
+	  SprintStandard  gap 8.5,  landing 4x4
+	  SprintTight     gap 10.5, landing 3x3
+
+	Beams (layer 2's string bridges): a 2-stud-wide plank you walk across between two rooftops,
+	flush with both (no gap, no step). `cursor.beam` lays one and `cursor.walk` steps off it onto
+	the next roof; both are band "Beam", which the audit checks as a walk (touching, level).
+
 	Directions are compass words: N is -Z (away from the plaza), S is +Z, E is +X, W is -X.
 ]]
 
 local ObbyKit = {}
 
-export type Band = "Safe" | "Standard" | "Tight"
+export type Band = "Safe" | "Standard" | "Tight" | "SprintSafe" | "SprintStandard" | "SprintTight" | "Beam"
 
 export type Pad = {
 	name: string,
@@ -42,18 +54,36 @@ export type Pad = {
 	checkpoint: boolean?,
 	nook: boolean?,
 	zone: string?,
+	bottom: number?, -- a rooftop: a solid block down to this height (its street)
+	beam: boolean?, -- a string bridge
 }
 
 ObbyKit.Bands = {
 	Safe = { gap = 4, landing = 6, maxRise = 4.5, minGap = 2, maxGap = 5, minLanding = 5 },
 	Standard = { gap = 5.5, landing = 4, maxRise = 2.5, minGap = 5, maxGap = 7, minLanding = 4 },
 	Tight = { gap = 7.5, landing = 3, maxRise = 2, minGap = 7, maxGap = 8.5, minLanding = 3 },
+	SprintSafe = { gap = 6.5, landing = 6, maxRise = 0, minGap = 5, maxGap = 7, minLanding = 5, sprint = true },
+	SprintStandard = { gap = 8.5, landing = 4, maxRise = 0, minGap = 7, maxGap = 9.5, minLanding = 4, sprint = true },
+	SprintTight = { gap = 10.5, landing = 3, maxRise = 0, minGap = 9.5, maxGap = 11.5, minLanding = 3, sprint = true },
+	-- A walk, not a jump: onto or off a string bridge.
+	Beam = { gap = 0, landing = 2, maxRise = 0, minGap = 0, maxGap = 0, minLanding = 2, walk = true },
 }
+
+-- Sprint gaps need this much run-up (studs) on the take-off pad, along the jump.
+ObbyKit.RunUp = 6
 
 -- The largest rise each band allows for a given flat gap (jump-measurements.md table: the Up +2 /
 -- +4 / +5 columns), used by the audit. A gap under the band's limit at that rise passes.
+--
+-- Safe's +4.5 row (layer 2's half-storey rooftop steps) keeps the band's own margin: the measured
+-- edge-jump limit there is ~7.75 (between +4's 8.0 and +5's 7.5), and Safe keeps 4.5 under it.
+-- Sprint bands are flat (a sprint gap never climbs); a jump down is fine.
 ObbyKit.MaxGapAtRise = {
-	Safe = { { 0, 5 }, { 2, 4.5 }, { 4, 4 } },
+	Safe = { { 0, 5 }, { 2, 4.5 }, { 4, 4 }, { 4.5, 3.25 } },
+	SprintSafe = { { 0, 7 }, { 0.05, 7 } },
+	SprintStandard = { { 0, 9.5 }, { 0.05, 9.5 } },
+	SprintTight = { { 0, 11.5 }, { 0.05, 11.5 } },
+	Beam = { { 0, 0.05 }, { 0.05, 0.05 } },
 	Standard = { { 0, 7 }, { 2, 6 }, { 4, 5.5 }, { 5, 4.5 } },
 	Tight = { { 0, 8.5 }, { 2, 7 }, { 4, 6.5 }, { 5, 6 } },
 }
@@ -101,6 +131,10 @@ function ObbyKit.course(start: Pad, zone: string?)
 		assert(d, "unknown direction " .. tostring(dir))
 		local size = opts.size or { spec.landing, spec.landing }
 		local gap = opts.gap or spec.gap
+		if spec.walk then
+			gap = 0
+			rise = 0
+		end
 		local from = cursor.last
 		local pad: Pad = {
 			name = name,
@@ -113,6 +147,8 @@ function ObbyKit.course(start: Pad, zone: string?)
 			band = band,
 			from = from.name,
 			zone = cursor.zone,
+			bottom = opts.bottom,
+			beam = opts.beam,
 		}
 		if d.X ~= 0 then
 			pad.x = from.x + d.X * (from.sx / 2 + gap + pad.sx / 2)
@@ -131,6 +167,22 @@ function ObbyKit.course(start: Pad, zone: string?)
 		local opts = table.clone(options or {})
 		opts.color = opts.color or "climb"
 		return place(name, dir, band, rise, opts)
+	end
+
+	-- A string bridge: a 2-stud-wide beam `length` long, flush with the pad it leaves (band Beam).
+	function cursor.beam(name: string, dir: string, length: number, options: { [string]: any }?): Pad
+		local opts = table.clone(options or {})
+		opts.size = if DIRS[dir].X ~= 0 then { length, 2 } else { 2, length }
+		opts.color = opts.color or "beam"
+		opts.beam = true
+		return place(name, dir, "Beam", 0, opts)
+	end
+
+	-- Off a string bridge onto the next pad, level with it (band Beam).
+	function cursor.walk(name: string, dir: string, options: { [string]: any }?): Pad
+		local opts = table.clone(options or {})
+		opts.color = opts.color or "climb"
+		return place(name, dir, "Beam", 0, opts)
 	end
 
 	-- A rest pad: a checkpoint, 6x6 or bigger, and a stray nook unless `nook = false`.

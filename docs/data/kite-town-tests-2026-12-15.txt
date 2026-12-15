@@ -1,0 +1,39 @@
+# Layer 2 Terraced Kite Town - Studio tests 2026-12-15 (branch week6-layer2-kite-town)
+
+## Batch 1: jump bot (play mode, plain jump at pad edge, 3 tries, 5 s timeout each)
+3/3  LandingLedge -> Loop_Roof01  (Safe +4.5 gap 3)
+3/3  Loop_Roof04 -> Loop_Roof05  (SprintSafe 6.5 flat (sprint 22))
+3/3  Loop_Roof17 -> Loop_Ledge  (Safe +1.5 onto Loop ledge)
+3/3  Loop_Ledge -> Spur_Low01  (Standard +4.5 gap 5)
+3/3  Spur_Low03 -> Spur_Low05  (string bridge walk (beam 04))
+3/3  Spur_Low09 -> Spur_Low10  (Standard 6 flat)
+3/3  Spur_Rest -> Spur_High01  (Safe +4.5 off the rest pad)
+3/3  Spur_High20 -> Spur_Ledge  (Standard +4.5 onto Spur ledge)
+3/3  Spur_Ledge -> Summit_Rock01  (Standard +4.5 onto 4x4 rock)
+3/3  Summit_Rock05 -> Summit_Rock06  (Standard turn between lanes)
+3/3  Summit_Rock14 -> Summit_Rock15  (Tight 7.5 flat onto 3x3)
+3/3  Summit_Rock33 -> Summit_Rock34  (Tight 7.5 flat onto 3x3)
+3/3  Summit_Rock46 -> Summit_Ledge  (Standard +2 onto Summit ledge)
+
+## Batch 2: carry, deposit, way down, fall (before the LandingLedge checkpoint fix)
+  (made room: critter 64 out of the pen)
+Loop: caught Flitwing at CritterSpawn_Loop3
+  deposited=true in 1.6s via deposit:Loop, drops 0
+  (made room: critter 66 out of the pen)
+Spur: caught Flitwing at CritterSpawn_Spur3
+  deposited=true in 1.6s via deposit:Spur, drops 0
+  (made room: critter 67 out of the pen)
+Summit: caught Flitwing at CritterSpawn_Summit1
+  deposited=true in 1.6s via deposit:Summit, drops 0
+  (made room: critter 68 out of the pen)
+way down: carrying Flitwing
+  landed y=1027.4 after 4.3s, carrying=Flitwing, drops 0
+fall off west rim: dropped=true reason=catchcloud after 4.4s y=990.5
+  then at 67, 1087.3631591796875, -89 (checkpoint Loop_Ledge) after 1.3s
+
+## Batch 3: fall retest after tagging LandingLedge as the Loop checkpoint
+on Loop ledge, checkpoint Loop_Ledge
+on the lower town, checkpoint LandingLedge
+fell off the west rim after 4.4s
+  back at -18, 1027.3631591796875, -22 after 1.4s (checkpoint LandingLedge)
+walked off Summit_Rock20 (y 1308): now y=1156.1 floor Enum.Material.Sandstone checkpoint Spur_Rest
