@@ -19,6 +19,25 @@ Floor 1 is one horseshoe of hills round a cloud lake, open to the south where th
 - **Clouds everywhere:** cloud shrubs and meadows on every plateau, cloud banks that roll along the lip and spill down the outer cliffs and the cliff faces (`IslandBuilder` `cloudBanks`), and a dense puff lake.
 - **Ways down:** the old safe path and fast drop are gone on floor 1. Off each upper plateau a short walkway ends over the plateau below ("walk off the end: a long drop to Daisy/Windmill"); it's a route zone, so a carried critter rides down with you. Off Daisy, the Lake Leap dock and the cloud hops, or the Loop stones.
 
+## The Cloud Castle (Summit landmark, 2026-12-15)
+
+![The Cloud Castle on Hilltop's lake rim](screenshots/crescent-hills/castle_close.jpg)
+
+Connor asked for a cloud castle mock-up for the Summit. It sits on **Hilltop's west rim, over the lake**, at Hilltop-local (-215, -40), on a cloud plinth 110 across that hangs over the cliff edge. Its courtyard floor is at y 504. It's built by `IslandBuilder` like the other buildings (`{ kind = "castle", ... }` in `Islands.Hilltop.buildings`), so it rebuilds with `buildAll()`.
+
+- A 72-stud square curtain wall with merlons and lilac trim. Four round corner towers: stepped cone roofs at the front, puff domes at the back. The gate faces east into the island, between two small puff-domed towers, with a ramp up from a new path off the ring road.
+- A courtyard with a cloud fountain, and a round keep 70 tall with a lilac cone roof, a gold finial and a flag. The top is about 95 over the floor, around y 600.
+- **Lookout:** a spiral stair (36 steps) outside the keep climbs to a balcony 50 up (y 554) with a gold railing. The stair arrives on the lake side, and the balcony looks over the lake, the plaza, Daisy and Windmill. It's the `CastleLookout` feature slot, a candidate rare-spawn perch.
+- The castle model is streamed `Persistent` so it shows from across the layer.
+- **Why the rim, not the summit hill:** on the summit hill (about 250 studs back from the rim) the plateau's edge hid it completely from Daisy and the lake. On the rim it reads from Daisy as a castle on the cliff top. From down on the lake you only see its cloud base, because the cliff is 500 tall. The pavilion stays on the summit hill.
+- The castle took over the "clearing in the west pines" hiding spot, which moved to the west meadow by the little hill (-110, 170). All 8 Hilltop spots were re-checked flat (y 500). The Summit ledge, terrace and Cloud Mailbox are far north and unchanged.
+- Checks: rebuilt, all four audits pass. Walked from the path up the ramp into the courtyard (5 s), then up the stair to the lookout (7 s), and stood on it. Place saved (version 156).
+
+![Castle from Daisy](screenshots/crescent-hills/castle_from_daisy.jpg)
+![Courtyard and the lookout stair](screenshots/crescent-hills/castle_courtyard.jpg)
+![From the lookout](screenshots/crescent-hills/castle_lookout.jpg)
+![From the lake (only the cloud base shows over the cliff)](screenshots/crescent-hills/castle_from_lake.jpg)
+
 ## Deposit boxes (the trip home is gone)
 
 ![Daisy's deposit box by the Loop ledge](screenshots/crescent-hills/deposit_loop.jpg)

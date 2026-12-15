@@ -436,7 +436,7 @@ Islands.Layer1 = {
 	},
 
 	-- Hilltop plateau (Summit): the east leg and the top of the layer. A tall summit hill with a
-	-- pavilion on it, a lake, twin waterfalls off the east rim and pine woods, with an arm running
+	-- pavilion on it, the Cloud Castle on its west rim over the lake, a lake, twin waterfalls off the east rim and pine woods, with an arm running
 	-- north to its cliff over Windmill (Layouts.cliffs). The cloud lake is west. Course spots: the
 	-- Summit's terrace (-173, -506) on the cliff's lip; the deposit box (-145, -484); the Hill Slide
 	-- off the south tip (0, 238).
@@ -475,6 +475,8 @@ Islands.Layer1 = {
 				{ 0, 190 },
 				{ -130, 60 },
 			},
+			-- from the ring road west to the Cloud Castle's ramp
+			{ { -112, -40 }, { -146, -40 } },
 			-- the summit steps' foot, and on south to the Hill Slide
 			{ { 0, 82 }, { 0, 190 }, { 0, 232 } },
 		},
@@ -493,6 +495,10 @@ Islands.Layer1 = {
 		scatterTrees = 26,
 		buildings = {
 			{ kind = "gazebo", x = 0, z = -40, scale = 2 },
+			-- The Summit's landmark: the Cloud Castle on the west (lake) rim, its cloud plinth hanging
+			-- over the cliff so it reads from Daisy and the lake (IslandBuilder `castle`). Courtyard
+			-- floor 4 over the meadow; gate east, to a path off the ring road; lookout over the lake.
+			{ kind = "castle", x = -215, z = -40, y = 4, rot = 270 },
 			{ kind = "cottage", x = -60, z = 210, rot = 160 },
 		},
 		shrubFields = {
@@ -513,7 +519,7 @@ Islands.Layer1 = {
 			{ 60, 140, note = "west shore of the lake" },
 			{ 230, -20, note = "east rim" },
 			{ 100, -210, note = "between the falls" },
-			{ -200, -60, note = "a clearing in the west pines" },
+			{ -110, 170, note = "west meadow, by the little hill" }, -- was in the west pines, now the castle
 			{ -40, 90, note = "south foot of the summit" },
 			{ 130, -60, note = "east foot of the summit" },
 		},
@@ -528,11 +534,11 @@ Islands.Layer1 = {
 		spawns = 3,
 		featureSlots = {
 			{
-				name = "PavilionRoof",
-				x = 0,
+				name = "CastleLookout",
+				x = -221,
 				z = -40,
-				y = 85,
-				note = "a jump to the pavilion roof for a rare-spawn perch",
+				y = 54,
+				note = "the castle keep's lookout balcony: a rare-spawn perch over the lake",
 			},
 			{ name = "LakeIsland", x = 110, z = 110, note = "stepping stones across the lake" },
 			{ name = "TwinFallsCave", x = 300, z = -180, y = -12, note = "a cave behind the twin falls" },

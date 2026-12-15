@@ -800,6 +800,258 @@ local function gazebo(cf: CFrame, s: number, parent: Instance)
 	return m
 end
 
+-- The Summit's Cloud Castle (Hilltop's west rim, over the lake). `cf` is the castle's center on its
+-- courtyard floor, facing its gate (rot 270 = gate to the east, into the island). A cloud plinth
+-- 110 across that hangs over the cliff (carveCastle clears terrain above it), a 72-stud square curtain
+-- wall with four round corner towers (cone roofs at the front, puff domes at the back), a gate
+-- between two little towers, a cloud fountain in the courtyard, and a round keep about 85 tall.
+-- A spiral stair outside the keep climbs to its lookout balcony (50 up), which ends on the lake side.
+local CASTLE = {
+	half = 36, -- curtain wall's centerline, from the center
+	plinth = 110,
+	wallHeight = 18,
+	keep = Vector3.new(0, 0, 6), -- the keep's center, toward the back
+	keepHeight = 70,
+	balcony = 50,
+	lookoutAngle = 90, -- where the stair reaches the balcony, in the castle's frame (+Z: the back)
+	colors = {
+		wall = Color3.fromRGB(238, 244, 255),
+		shade = Color3.fromRGB(214, 226, 248),
+		lilac = Color3.fromRGB(196, 180, 240),
+		sky = Color3.fromRGB(168, 204, 246),
+		gold = Color3.fromRGB(246, 214, 128),
+		window = Color3.fromRGB(96, 128, 196),
+		paving = Color3.fromRGB(228, 228, 244),
+		flag = Color3.fromRGB(255, 168, 200),
+		water = Color3.fromRGB(150, 210, 250),
+	},
+}
+
+local function castle(cf: CFrame, rampBottomY: number, parent: Instance)
+	local C = CASTLE.colors
+	local m = model("CloudCastle", parent)
+	-- Always streamed in: it's the layer's landmark, seen from Daisy and the lake ~1,000 studs away.
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local function at(x: number, y: number, z: number): Vector3
+		return (cf * CFrame.new(x, y, z)).Position
+	end
+	local function block(name: string, size: Vector3, frame: CFrame, color: Color3, solid: boolean?)
+		local props = { Name = name, Size = size, CFrame = frame, Color = color, Parent = m }
+		return if solid == false then ghost(props) else part(props)
+	end
+	local function puffAt(position: Vector3, d: number)
+		local b = ball(position, d, if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud, m)
+		b.CastShadow = false
+		return b
+	end
+	-- A stepped cone roof (or a puff dome) on a round tower whose top is at `top`.
+	local function cone(top: Vector3, diameter: number, color: Color3)
+		local y = 0
+		for i, f in { 1.15, 0.92, 0.7, 0.5, 0.3, 0.14 } do
+			local h = if i == 1 then 2 else 3
+			column(top + Vector3.new(0, y, 0), h, diameter * f, if i == 1 then C.gold else color, m)
+			y += h
+		end
+		ball(top + Vector3.new(0, y + 1, 0), 2.4, C.gold, m, true)
+	end
+	local function dome(top: Vector3, diameter: number)
+		column(top, 1.6, diameter * 1.12, C.gold, m)
+		puffAt(top + Vector3.new(0, diameter * 0.35, 0), diameter * 0.95)
+		for i = 0, 5 do
+			local a = i * math.pi / 3
+			puffAt(
+				top + Vector3.new(math.cos(a) * diameter * 0.38, 1.5, math.sin(a) * diameter * 0.38),
+				diameter * 0.45
+			)
+		end
+	end
+	local function windows(center: Vector3, radius: number, heights: { number }, every: number)
+		for _, h in heights do
+			for k = 0, 360 / every - 1 do
+				local a = math.rad(k * every + h * 7)
+				local frame = CFrame.new(center + Vector3.new(math.cos(a) * radius, h, math.sin(a) * radius))
+					* CFrame.Angles(0, -a, 0)
+				block("Window", Vector3.new(0.4, 4.2, 2.2), frame, C.window, false)
+				block("Sill", Vector3.new(0.8, 0.4, 2.8), frame * CFrame.new(0.2, -2.2, 0), C.gold, false)
+			end
+		end
+	end
+	local function tower(x: number, z: number, diameter: number, height: number, roof: string)
+		local base = at(x, 0, z)
+		column(base, height, diameter, C.wall, m)
+		column(base + Vector3.new(0, height - 2, 0), 2, diameter + 1.6, C.shade, m)
+		windows(base, diameter / 2 + 0.05, { height * 0.45, height * 0.75 }, 120)
+		for i = 0, 3 do
+			local a = i * math.pi / 2 + 0.4
+			puffAt(
+				base + Vector3.new(math.cos(a) * diameter * 0.55, 1, math.sin(a) * diameter * 0.55),
+				rng:NextNumber(6, 9)
+			)
+		end
+		if roof == "cone" then
+			cone(base + Vector3.new(0, height, 0), diameter + 2, if x < 0 then C.lilac else C.sky)
+		else
+			dome(base + Vector3.new(0, height, 0), diameter + 2)
+		end
+	end
+
+	-- The cloud plinth and the courtyard paving.
+	local plinth = column(at(0, -14, 0), 14, CASTLE.plinth, COLORS.cloud, m)
+	plinth.Name = "Plinth"
+	local paving = block(
+		"Courtyard",
+		Vector3.new(CASTLE.half * 2 - 4, 0.4, CASTLE.half * 2 - 4),
+		cf * CFrame.new(0, 0.2, 0),
+		C.paving
+	)
+	paving.Material = Enum.Material.Slate
+	-- Cloud banks round the base: a roll on the rim and a lower row hanging off it.
+	for k = 0, 59 do
+		local a = k * math.pi * 2 / 60 + rng:NextNumber(-0.03, 0.03)
+		local r = CASTLE.plinth / 2
+		if math.abs(a - math.rad(270)) < 0.16 then
+			continue -- keep the approach ramp clear
+		end
+		puffAt(at(math.cos(a) * (r - 1), rng:NextNumber(-2.5, 0.5), math.sin(a) * (r - 1)), rng:NextNumber(10, 16))
+		puffAt(at(math.cos(a) * (r + 1), rng:NextNumber(-11, -6), math.sin(a) * (r + 1)), rng:NextNumber(12, 18))
+	end
+
+	-- The approach ramp from the summit steps up onto the plinth, in front of the gate.
+	local rampTop = at(0, 0, -CASTLE.plinth / 2 + 1)
+	local rampFoot = at(0, 0, -CASTLE.plinth / 2 - 14)
+	rampFoot = Vector3.new(rampFoot.X, rampBottomY, rampFoot.Z)
+	local ramp = block(
+		"Ramp",
+		Vector3.new(14, 1, (rampTop - rampFoot).Magnitude),
+		CFrame.lookAt((rampTop + rampFoot) / 2, rampTop) * CFrame.new(0, -0.5, 0),
+		C.paving
+	)
+	ramp.Material = Enum.Material.Slate
+	for _, side in { -1, 1 } do
+		for t = 0, 1, 0.25 do
+			puffAt(
+				rampFoot:Lerp(rampTop, t) + (cf.RightVector * side * 8.5) + Vector3.new(0, 0.5, 0),
+				rng:NextNumber(4, 6)
+			)
+		end
+	end
+
+	-- The curtain wall, with merlons, and a gate in the front (-Z) wall.
+	local h, half, gate = CASTLE.wallHeight, CASTLE.half, 6
+	local function wallRun(x0: number, z0: number, x1: number, z1: number)
+		local from, to = at(x0, h / 2, z0), at(x1, h / 2, z1)
+		local length = (to - from).Magnitude
+		local frame = CFrame.lookAt((from + to) / 2, to)
+		block("Wall", Vector3.new(4, h, length), frame, C.wall)
+		block("Trim", Vector3.new(4.6, 1, length), frame * CFrame.new(0, h / 2 - 2.5, 0), C.lilac, false)
+		local count = math.floor(length / 5)
+		for i = 0, count - 1 do
+			local t = (i + 0.5) / count - 0.5
+			block("Merlon", Vector3.new(4.2, 3, 2.6), frame * CFrame.new(0, h / 2 + 1.5, t * length), C.wall)
+		end
+	end
+	local inner = half - 7 -- stop at the corner towers
+	wallRun(-inner, -half, -gate, -half)
+	wallRun(gate, -half, inner, -half)
+	wallRun(-inner, half, inner, half)
+	wallRun(-half, -inner, -half, inner)
+	wallRun(half, -inner, half, inner)
+	-- The gate: a lintel over the opening, gold trim, two little towers and a puff garland.
+	local lintel = at(0, h - 2.5, -half)
+	block("Lintel", Vector3.new(gate * 2 + 1, 5, 4), CFrame.new(lintel) * cf.Rotation, C.wall)
+	block("GateTrim", Vector3.new(gate * 2, 1, 4.4), CFrame.new(at(0, h - 5.4, -half)) * cf.Rotation, C.gold, false)
+	for _, side in { -1, 1 } do
+		block(
+			"GateTrim",
+			Vector3.new(1, h - 5, 4.4),
+			CFrame.new(at(side * (gate - 0.4), (h - 5) / 2, -half)) * cf.Rotation,
+			C.gold,
+			false
+		)
+		tower(side * 10.5, -half - 1, 9, 26, "dome")
+	end
+	for i = -3, 3 do
+		puffAt(at(i * 2.2, h + 0.5 + (3 - math.abs(i)) * 0.6, -half - 2.2), 3.6)
+	end
+
+	-- Corner towers: cones at the front, puff domes at the back.
+	tower(-half, -half, 14, 36, "cone")
+	tower(half, -half, 14, 36, "cone")
+	tower(-half, half, 14, 34, "dome")
+	tower(half, half, 14, 34, "dome")
+
+	-- The courtyard's cloud fountain, between the gate and the keep.
+	local fountain = at(0, 0, -16)
+	column(fountain, 1.6, 12, C.paving, m).Material = Enum.Material.Slate
+	column(fountain + Vector3.new(0, 1.6, 0), 0.2, 10.4, C.water, m, false).Transparency = 0.2
+	column(fountain, 4, 2, C.gold, m)
+	for i = 0, 4 do
+		puffAt(fountain + Vector3.new(0, 4.5 + i * 1.6, 0), 4.6 - i * 0.6)
+	end
+
+	-- The keep.
+	local keep = at(CASTLE.keep.X, 0, CASTLE.keep.Z)
+	local kh = CASTLE.keepHeight
+	column(keep, kh, 26, C.wall, m).Name = "Keep"
+	column(keep + Vector3.new(0, kh - 2, 0), 2.4, 28, C.shade, m)
+	windows(keep, 13.05, { 10, 26, 52 }, 60)
+	block(
+		"KeepDoor",
+		Vector3.new(0.4, 9, 6),
+		CFrame.new(at(CASTLE.keep.X, 4.5, CASTLE.keep.Z - 13.05)) * cf.Rotation * CFrame.Angles(0, math.rad(90), 0),
+		C.window,
+		false
+	)
+	cone(keep + Vector3.new(0, kh, 0), 30, C.lilac)
+	local poleBase = keep + Vector3.new(0, kh + 18, 0)
+	column(poleBase, 8, 0.5, C.gold, m, false)
+	block("Flag", Vector3.new(0.2, 3, 5), CFrame.new(poleBase + Vector3.new(0, 6.5, 2.6)) * cf.Rotation, C.flag, false)
+
+	-- The lookout balcony, round the keep at 44 up, with a railing open where the stair arrives.
+	local by = CASTLE.balcony
+	local balcony = column(keep + Vector3.new(0, by - 1.5, 0), 1.5, 34, C.paving, m)
+	balcony.Name = "Lookout"
+	balcony.Material = Enum.Material.Slate
+	column(keep + Vector3.new(0, by - 3.5, 0), 2, 30, C.gold, m, false)
+	-- The stair: 36 steps out from the keep (radius 17 to 23), climbing to the balcony over 310
+	-- degrees and ending at the back (the lake side). Angles are in the castle's own frame.
+	local steps = 36
+	local endAngle = CASTLE.lookoutAngle
+	local startAngle = endAngle + 310
+	for k = 0, steps - 1 do
+		local a = math.rad(startAngle - (k + 1) * 310 / steps)
+		local top = (k + 1) * by / steps
+		local frame = cf
+			* CFrame.new(CASTLE.keep.X + math.cos(a) * 20, top - 1, CASTLE.keep.Z + math.sin(a) * 20)
+			* CFrame.Angles(0, -a, 0)
+		local step = block("Step", Vector3.new(6, 2, 3.8), frame, if k % 2 == 0 then C.wall else C.shade)
+		step.Name = "LookoutStep"
+		if k % 3 == 0 then
+			block("StepTrim", Vector3.new(0.6, 0.6, 3.8), frame * CFrame.new(3, 1.2, 0), C.gold, false)
+		end
+	end
+	for k = 0, 23 do
+		local deg = k * 15
+		if math.abs(((deg - endAngle + 180) % 360) - 180) > 16 then
+			local a = math.rad(deg)
+			local frame = cf
+				* CFrame.new(CASTLE.keep.X + math.cos(a) * 16.4, by + 1.6, CASTLE.keep.Z + math.sin(a) * 16.4)
+				* CFrame.Angles(0, -a, 0)
+			block("RailPost", Vector3.new(0.6, 3.2, 0.6), frame, C.gold)
+			block("Rail", Vector3.new(0.5, 0.5, 4.4), frame * CFrame.new(0, 1.6, 2.15), C.gold)
+		end
+	end
+	m:SetAttribute("LookoutY", (cf * CFrame.new(0, by, 0)).Position.Y)
+	return m
+end
+
+-- Clears the hilltop's terrain over a castle's plinth (after flattenTop, which would put it back).
+local function carveCastle(b)
+	-- From one voxel below the floor: a full voxel's surface shows 2 studs above it, which would
+	-- poke through the courtyard paving. The plinth part fills the gap.
+	terrain:FillCylinder(CFrame.new(b.x, b.y - 4 + 62, b.z), 124, CASTLE.plinth / 2 + 1, Enum.Material.Air)
+end
+
 local function haystack(position: Vector3, parent: Instance)
 	local m = model("Haystack", parent)
 	column(position - Vector3.new(0, 0.5, 0), 3, 4.4, COLORS.hay, m).Material = Enum.Material.Fabric
@@ -1082,7 +1334,13 @@ local function makeSpace(island)
 			end
 		end
 		for _, b in island.buildings or {} do
-			local reach = (if b.kind == "windmill" then 12 elseif b.kind == "gazebo" then 11 else 13) * (b.scale or 1)
+			local reach = (
+				if b.kind == "windmill"
+					then 12
+					elseif b.kind == "gazebo" then 11
+					elseif b.kind == "castle" then CASTLE.plinth / 2 + 16 -- the ramp too
+					else 13
+			) * (b.scale or 1)
 			if math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2) < reach + 4 + r then
 				return false
 			end
@@ -1551,6 +1809,9 @@ local function buildIsland(name: string, parent: Instance)
 			windmill(cf, b.scale or 1, buildings)
 		elseif b.kind == "gazebo" then
 			gazebo(cf, b.scale or 1, buildings)
+		elseif b.kind == "castle" then
+			local foot = (cf * CFrame.new(0, 0, -CASTLE.plinth / 2 - 14)).Position
+			castle(cf, groundY(island, foot.X, foot.Z), buildings)
 		elseif b.kind == "well" then
 			well(cf, buildings)
 		end
@@ -1568,6 +1829,11 @@ local function buildIsland(name: string, parent: Instance)
 	scatterTrees(island, space, folder("Trees", root))
 	scatterFlowers(island, folder("Flowers", root))
 	flattenTop(island)
+	for _, b in island.buildings or {} do
+		if b.kind == "castle" then
+			carveCastle(b)
+		end
+	end
 	refillWater(island)
 	waterfalls(island, root)
 	boulders(island, root)
