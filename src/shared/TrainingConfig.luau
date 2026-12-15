@@ -48,6 +48,9 @@ TrainingConfig.Game = {
 	-- direction it now turns), measured to the zone's centre.
 	ZoneJumpMin = 100,
 	ZoneJumpMax = 230,
+	-- Where the first zone sits, measured clockwise from the hand (180 = straight opposite, so
+	-- there's half a lap to react).
+	StartZoneOffset = 180,
 	-- The zone also creeps round the ring this many degrees per second while you hold a streak of
 	-- DriftFromStreak or more (0 turns the creep off). It creeps against the hand, so it comes to you.
 	DriftSpeed = 25,
@@ -268,7 +271,7 @@ function TrainingConfig.newState(seed: number): State
 		travel = 0,
 		passAt = 0,
 	}
-	placeZone(state)
+	state.zone = TrainingConfig.Game.StartZoneOffset % 360
 	state.passAt = farEdge(state)
 	return state
 end

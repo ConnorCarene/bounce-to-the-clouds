@@ -17,7 +17,7 @@ Connor's design (2026-12-15): train Bounce on a springboard with a timing mini g
 - Walk onto it and press **Train** (only shows on your own board). You're held on the deck and bob up and down. The phone's thumbstick and jump button hide, and Space stops jumping.
 - A ring with a green zone and a gold **Perfect** zone in its middle. A white hand spins from 12 o'clock, clockwise first.
 - **Tap anywhere** (phone), **Space** (PC), a click, or gamepad A while the hand is in the zone:
-  - Good or Perfect: +Bounce, streak +1, the hand speeds up ×1.07 (max 360°/s, from 140°/s), turns round, and the zone jumps 100–230° ahead. The zone narrows 0.5° a hit (26° to 16° half-width). From a streak of 5 it also creeps towards the hand at 25°/s.
+  - Good or Perfect: +Bounce, streak +1, the hand speeds up ×1.07 (max 360°/s, from 140°/s), turns round, and the zone jumps 100–230° ahead (the first zone starts straight opposite the hand, `StartZoneOffset`). The zone narrows 0.5° a hit (26° to 16° half-width). From a streak of 5 it also creeps towards the hand at 25°/s.
   - Miss (tapped outside the zone, or the hand swept right past it): streak, speed and zone width reset, and taps are ignored for 0.5 s.
 - Bounce per hit = 1 × board multiplier × streak multiplier (1 + 0.1 per hit in a row, max ×3) × (Perfect ? 2 : 1), rounded.
 - **Upgrade** button (in the training panel) buys the next tier with Coins; the board is rebuilt in the new look under you. **Stop** ends training. Walking/teleporting away, dying, carrying a critter or a Sky Spring flight also stop it.
