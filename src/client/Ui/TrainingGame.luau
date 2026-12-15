@@ -13,6 +13,8 @@
 	While training: your character is held on the deck and bobs, the phone's thumbstick and jump
 	button are hidden, and Space doesn't jump. "Stop" ends it. "Upgrade" buys the next board tier.
 	Other players' Train prompts are hidden: you can only train on your own board.
+	Each Good, Perfect and Miss plays a sound (TrainingConfig.Sounds) unless "Training sounds" is
+	off in Settings.
 
 	Studio: the Workspace attribute TrainAutoplay ("perfect", "good" or "miss") taps for you.
 
@@ -24,11 +26,13 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Income = require(ReplicatedStorage.Shared.Income)
+local SettingsConfig = require(ReplicatedStorage.Shared.SettingsConfig)
 local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
 local Toast = require(script.Parent.Toast)
 
@@ -369,8 +373,34 @@ local function drawZone(force: boolean?)
 	end
 end
 
+-- One Sound per result, in a "Training" SoundGroup.
+local sounds: { [string]: Sound } = {}
+local function makeSounds()
+	local group = Instance.new("SoundGroup")
+	group.Name = "Training"
+	group.Parent = SoundService
+	for name, info in TrainingConfig.Sounds do
+		local sound = Instance.new("Sound")
+		sound.Name = "Training" .. name
+		sound.SoundId = info.Id
+		sound.Volume = info.Volume
+		sound.SoundGroup = group
+		sound.Parent = group
+		sounds[string.lower(name)] = sound
+	end
+end
+
+local function playSound(result: string)
+	local sound = sounds[result]
+	if sound and SettingsConfig.isOn(player, "TrainingSounds") then
+		sound.TimePosition = 0
+		sound:Play()
+	end
+end
+
 local resultToken = 0
 local function showResult(result: string)
+	playSound(result)
 	resultToken += 1
 	local token = resultToken
 	if result == "perfect" then
@@ -707,6 +737,7 @@ end
 function TrainingGame.start()
 	remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Training") :: RemoteEvent
 	buildGui()
+	makeSounds()
 	remote.OnClientEvent:Connect(function(kind: string, payload: any)
 		if kind == "start" then
 			startLocal(payload)

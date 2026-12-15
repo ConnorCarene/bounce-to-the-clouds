@@ -175,6 +175,14 @@ TrainingConfig.Boards = {
 	},
 }
 
+-- Feedback sounds (made for this game: roblox-research/ideas/bounce-to-the-clouds/art/audio/
+-- training/make_sounds.py). Players can mute them in Settings ("Training sounds").
+TrainingConfig.Sounds = {
+	Good = { Id = "rbxassetid://79021510145658", Volume = 0.5 },
+	Perfect = { Id = "rbxassetid://80830379532090", Volume = 0.6 },
+	Miss = { Id = "rbxassetid://126322312420959", Volume = 0.45 },
+}
+
 -- Where each player's board sits on their nest plot, in the plot's own space (the plot's -Z faces
 -- the plaza; the pen is off its +X side; you spawn at (0, 4, 4)). The board's footprint is
 -- Size.X by Size.Y studs, and its deck top is DeckHeight above the plot.

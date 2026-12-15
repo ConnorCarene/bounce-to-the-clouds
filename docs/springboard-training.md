@@ -49,3 +49,9 @@ The game state runs on both sides from the server's seed, so the zone jumps to t
 Tested 2026-12-15 in Studio: perfect autoplay held a 29-hit streak to ×3.0 and max speed; good hits gave the expected rounded gains; misses reset the streak; upgrade to Coil Spring spent 250 Coins, rebuilt the board, and the tier survived a stop/replay. Not yet tried on a real phone.
 
 ![Training](screenshots/training/w_train.jpg)
+
+## Sounds and the Settings menu (2026-12-15)
+
+- Good plays a quick two-note rising chime, Perfect a fast arpeggio with sparkle, Miss a soft falling "wah-wah". They were made for this game by `roblox-research/ideas/bounce-to-the-clouds/art/audio/training/make_sounds.py`, so there's no licensing risk. Uploaded as Audio 79021510145658 (good), 80830379532090 (perfect), 126322312420959 (miss). Ids and volumes are in `TrainingConfig.Sounds`; they play in the `SoundService.Training` SoundGroup.
+- New **Settings** button (left, under Index) opens a panel of on/off switches from `src/shared/SettingsConfig.luau`. The first one is **Training sounds**. `SettingsService` saves them in `data.settings` and mirrors them as `Setting_<Key>` player attributes; `SettingsConfig.isOn(player, key)` reads them.
+- Studio-tested: all three sounds load and play on their results; switching Training sounds off stops them and the switch shows OFF.

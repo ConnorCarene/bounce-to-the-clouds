@@ -76,6 +76,7 @@ export type Data = {
 	nextCritterId: number,
 	pen: { number }, -- critter id per pen slot, 0 = empty
 	penTier: number, -- pen size/look/slots tier (Config.Pen.Tiers); upgrades will raise it
+	settings: { [string]: boolean }, -- the player's own settings (SettingsConfig), e.g. TrainingSounds
 	boardTier: number, -- springboard tier (TrainingConfig.Boards), bought with Coins (TrainingService)
 	bounce: number,
 	highestLayerReached: number,
@@ -98,6 +99,7 @@ local function template(): Data
 		pen = {},
 		penTier = 1,
 		boardTier = 1,
+		settings = {},
 		bounce = 0,
 		highestLayerReached = 1,
 		abilities = {},
