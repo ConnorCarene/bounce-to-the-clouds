@@ -699,12 +699,27 @@ do
 	-- Rows start west, so the switchback drifts toward the island's middle and the peak stands
 	-- north-centre.
 	local dir, lane = "W", "A"
+	-- Halfway up, after this row: a rest pad (a checkpoint) on the end of the row, a flat Standard
+	-- hop on. A fall from higher up lands on a lower tier; the lift cloud on the shoulders carries
+	-- you back up to it (Layouts.Layer2.liftCloud, SkySpringService), and the lower tiers' checkpoint
+	-- volumes don't take it from you (CheckpointService, "Sticky").
+	local REST_AFTER_ROW = 4
+	local summitRest
 	for row, count in ROW_RISES do
 		for k = 1, count do
 			rock(dir, "Standard", 4.5)
 			if TIGHT_AFTER[row] == k then
 				rock(dir, "Tight", 0, { size = { 3, 3 } })
 			end
+		end
+		if row == REST_AFTER_ROW then
+			summitRest = summit.rest(
+				"Summit_Rest",
+				dir,
+				"Standard",
+				0,
+				{ size = { 8, 8 }, gap = gapFor("Standard", 0), color = "terrace", nook = false }
+			)
 		end
 		if row < #ROW_RISES then
 			rock(if lane == "A" then "N" else "S", "Standard", 4.5)
@@ -1052,6 +1067,65 @@ do
 	-- The zone board, on the lower town's street just west of the first rooftop.
 	layout.zoneBoard = { x = landing.x - 18, z = landing.z - 16, top = L }
 
+	-- The lift cloud: on the shoulders' meadow near the foot of the Summit. It carries a player whose
+	-- checkpoint is the Summit's rest pad back up to it (SkySpringService checks that on the server;
+	-- anyone else gets a toast). Nearest open spot to the foot, west side first.
+	layout.summitRest = summitRest
+	do
+		local spots = {}
+		for _, b in layout.depositBoxes do
+			table.insert(spots, { b.x, b.z, 12 })
+		end
+		for _, zone in layout.zones do
+			for _, p in zone.wayDown.points do
+				table.insert(spots, { p.X, p.Z, 10 })
+			end
+			table.insert(spots, { zone.wayDown.dropTo.X, zone.wayDown.dropTo.Z, 14 })
+		end
+		local found
+		for _, d in { 18, 24, 30, 36, 44, 52 } do
+			for _, o in { { -1, 0 }, { -1, -0.5 }, { 1, 0 }, { 1, -0.5 }, { -0.7, -1 }, { 0.7, -1 } } do
+				local x = spurLedge.x + o[1] * (spurLedge.sx / 2 + d)
+				local z = spurLedge.z - spurLedge.sz / 2 + o[2] * d
+				local ok = openMeadow(x, z, TIERS.Shoulders, 10)
+				for _, sp in spots do
+					if ok and (x - sp[1]) ^ 2 + (z - sp[2]) ^ 2 < sp[3] ^ 2 then
+						ok = false
+					end
+				end
+				if ok then
+					found = { x, z }
+					break
+				end
+			end
+			if found then
+				break
+			end
+		end
+		assert(found, "no meadow for the Summit's lift cloud")
+		layout.liftCloud = {
+			name = "LiftCloud_Summit",
+			x = found[1],
+			z = found[2],
+			sx = 8,
+			sz = 8,
+			top = TIERS.Shoulders + 0.6,
+			to = summitRest.name,
+		}
+		table.insert(layout.keepClear, { found[1], found[2], 10 })
+	end
+	-- Course order of layer 2's checkpoints (the part attribute Progress): a Sticky checkpoint is
+	-- kept when a lower tier's checkpoint volume, or the checkpoint just before it, would replace it.
+	layout.checkpointProgress = {
+		[landing.name] = 0,
+		[loopLedge.name] = 1,
+		[spurRest.name] = 2,
+		[spurLedge.name] = 3,
+		[summitRest.name] = 4,
+		[summitLedge.name] = 5,
+	}
+	layout.stickyCheckpoints = { [summitRest.name] = true }
+
 	-- Houses: lower wings on the course's rooftops (so the streets' skyline steps instead of reading
 	-- as one staircase) and cosmetic clusters round the island. Solid scenery, placed so none can
 	-- skip a jump (GrayboxBuilder.auditTiers checks the same rules):
@@ -1130,6 +1204,7 @@ do
 	avoidAt(layout.crowsNest.x, layout.crowsNest.z, 16)
 	avoidAt(layout.sailLoft.x, layout.sailLoft.z, 30)
 	avoidAt(layout.kiteField.x, layout.kiteField.z, layout.kiteField.r * 0.4 + 8)
+	avoidAt(layout.liftCloud.x, layout.liftCloud.z, 14)
 	local function clearOfAvoid(x: number, z: number, hx: number, hz: number, spotScale: number?)
 		for _, a in avoid do
 			local r = a[3]

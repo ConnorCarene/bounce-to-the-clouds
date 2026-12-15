@@ -9,6 +9,9 @@
 	  floor was higher than the cloud's top minus Config.Carry.CatchGroundClearance) puts you back on
 	  your checkpoint, if it's on that layer. A carried critter still drops first, as the drop rule
 	  says; then you're back up on your checkpoint to try again.
+	- A checkpoint part with the attribute Sticky (layer 2's Summit rest pad) isn't replaced by an
+	  earlier one (attribute Progress) reached by landing on a lower tier, or by the one just before
+	  it; layer 2's lift cloud then carries you back up to it (SkySpringService).
 	- Your checkpoint clears when you leave the course: standing on the hub ground (a SafeZone that
 	  counts for you), dying, or leaving the game. So a walk home, the fast drop's exit, the Plot
 	  button and a respawn all clear it.
@@ -88,6 +91,25 @@ local function returnToCheckpoint(player: Player, checkpoint: BasePart)
 	end)
 end
 
+-- A Sticky checkpoint (layer 2's Summit rest pad) is kept against an earlier one on its layer
+-- (by the part attribute Progress) reached through a checkpoint volume, i.e. by landing on a lower
+-- tier after a fall, or against the checkpoint just before it (the Summit's foot, where a fall can
+-- land on the spawn ledge itself). Standing on any other earlier checkpoint pad, the hub, the Home
+-- deck, dying or leaving still replaces or clears it.
+local function outranks(current: BasePart?, new: BasePart, viaVolume: boolean): boolean
+	if not current or not current.Parent or current:GetAttribute("Sticky") ~= true then
+		return false
+	end
+	if new:GetAttribute("Layer") ~= current:GetAttribute("Layer") then
+		return false
+	end
+	local have, offered = current:GetAttribute("Progress"), new:GetAttribute("Progress")
+	if typeof(have) ~= "number" or typeof(offered) ~= "number" or offered >= have then
+		return false
+	end
+	return viaVolume or offered >= have - 1
+end
+
 local function checkPlayer(player: Player)
 	if returning[player] then
 		return
@@ -126,7 +148,7 @@ local function checkPlayer(player: Player)
 			part = anchor.Value
 		end
 		if CollectionService:HasTag(part, "Checkpoint") then
-			if part ~= checkpoint then
+			if part ~= checkpoint and not outranks(checkpoint, part :: BasePart, volume ~= nil) then
 				set(player, part :: BasePart)
 			end
 		elseif checkpoint and Zones.inSafeZone(position, hit.Position.Y) then

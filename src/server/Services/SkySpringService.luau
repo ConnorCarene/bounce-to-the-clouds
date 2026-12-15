@@ -38,6 +38,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CarryService = require(script.Parent.CarryService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local SkySpringService = {}
@@ -291,6 +292,52 @@ local function startReturn(player: Player, from: Vector3, cloud: BasePart)
 	})
 end
 
+-- Layer 2's lift cloud: back up to the Summit's rest pad, for a player whose checkpoint it is
+-- (they reached it and fell). Server-checked: the checkpoint must be the cloud's LiftTo part, on the
+-- same layer, and they mustn't be carrying a critter. Same path as a return ride (under, up past
+-- the pad's south edge, onto it).
+local liftWarnedAt: { [Player]: number } = {}
+local function startLift(player: Player, from: Vector3, cloud: BasePart, now: number)
+	local checkpoint = CheckpointService.get(player)
+	local wanted = cloud:GetAttribute("LiftTo")
+	local function warnOnce(text: string)
+		if not liftWarnedAt[player] or now - liftWarnedAt[player] > 3 then
+			liftWarnedAt[player] = now
+			toast(player, text)
+		end
+	end
+	if
+		not checkpoint
+		or not checkpoint.Parent
+		or checkpoint.Name ~= wanted
+		or checkpoint:GetAttribute("Layer") ~= cloud:GetAttribute("Layer")
+	then
+		warnOnce("The lift only goes to the Summit rest pad once you've reached it")
+		return
+	end
+	if CarryService.isCarrying(player) then
+		warnOnce("Drop your critter to ride the lift")
+		return
+	end
+	local target = Vector3.new(checkpoint.Position.X, topOf(checkpoint) + standHeight(player), checkpoint.Position.Z)
+	local peak = target.Y + Config.SkySpring.ReturnPeakAbove
+	flights[player] = true
+	streamAround(player, { target })
+	if flights[player] ~= true then
+		return
+	end
+	startFlight(player, {
+		kind = "lift",
+		start = from,
+		peak = peak,
+		target = target,
+		duration = Config.SkySpring.ReturnRideSeconds,
+		startedAt = os.clock(),
+		maxY = peak + 5,
+		approach = target + Vector3.new(0, 0, Config.SkySpring.ReturnApproachOffset),
+	})
+end
+
 local function finishFlight(player: Player)
 	local flight = flights[player]
 	if typeof(flight) ~= "table" then
@@ -315,6 +362,11 @@ local function finishFlight(player: Player)
 		endFlight(player)
 		player:SetAttribute("ReturnCount", (player:GetAttribute("ReturnCount") or 0) + 1)
 		print(string.format("[SkySpring] %s returned to the landing ledge", player.Name))
+		return
+	elseif flight.kind == "lift" then
+		endFlight(player)
+		player:SetAttribute("LiftCount", (player:GetAttribute("LiftCount") or 0) + 1)
+		print(string.format("[SkySpring] %s lifted to the rest pad", player.Name))
 		return
 	end
 	player:SetAttribute("LaunchOutcome", flight.outcome)
@@ -457,6 +509,12 @@ local function checkPlayer(player: Player, now: number)
 			return
 		end
 	end
+	for _, cloud in CollectionService:GetTagged("LiftCloud") do
+		if cloud:IsA("BasePart") and standingOn(cloud, position) then
+			task.spawn(startLift, player, position, cloud, now)
+			return
+		end
+	end
 	for _, cloud in CollectionService:GetTagged("ReturnCloud") do
 		if cloud:IsA("BasePart") and standingOn(cloud, position) then
 			task.spawn(startReturn, player, position, cloud)
@@ -522,6 +580,7 @@ function SkySpringService.start()
 		flights[player] = nil
 		cooldownUntil[player] = nil
 		carryWarnedAt[player] = nil
+		liftWarnedAt[player] = nil
 	end)
 
 	local interval = 1 / Config.SkySpring.CheckRate

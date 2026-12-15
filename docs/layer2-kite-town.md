@@ -41,7 +41,7 @@ Rooftops are plain blocks (storey 9, half-storey steps 4.5, footprints 12/16/20 
 
 ## Open points
 
-- No rest pad on the Summit (46 jumps). A fall lands on the shoulders / TerraceHigh, checkpoint Spur_Rest. Worth adding a rest pad mid-face.
+- ~~No rest pad on the Summit~~: done, see "Summit rest pad and lift cloud".
 - The Summit lanes are only ~13 studs in from the shoulders' lip.
 - The peak still reads a bit like a stacked cylinder despite the buttresses.
 - Graybox only: no filler houses between rooftops, no real kite-town buildings yet.
@@ -59,6 +59,17 @@ Connor found the town too uniform. Changes:
 - **Not done:** no yaw on the course rooftops themselves (the jump audits measure axis-aligned boxes). No Summit rest pad either: a fall from the Summit lands you on a lower tier alive, and that tier's checkpoint volume resets your checkpoint, so a rest pad there wouldn't save progress without a design change (for example a catch net or a "back to rest" cloud).
 
 ![Overview](screenshots/kite-town/v2-overview.jpg)
+
+## Summit rest pad and lift cloud (2026-12-15, place v167)
+
+Connor chose the lift-cloud option:
+
+- **Summit_Rest:** an 8×8 rest pad (a checkpoint) halfway up the Summit, after the 23rd rock, one flat Standard hop (6) on from the end of row 4. 23 rocks follow it. The lane turn off it is 2 studs longer than the others, so the upper rows sit 2 studs further south.
+- **Sticky checkpoint** (`CheckpointService`): checkpoint parts on layer 2 carry `Progress` (landing 0, Loop ledge 1, Spur rest 2, Spur ledge 3, Summit rest 4, Summit ledge 5), and Summit_Rest is `Sticky`. Once it's your checkpoint, landing on a lower tier (its checkpoint volume) doesn't replace it, and neither does landing on Spur_Ledge at the Summit's foot. Standing on an earlier checkpoint pad (the landing ledge, the Loop ledge, the Spur rest pad), the hub, the Home deck, dying or leaving still replaces or clears it, as before. A fall into the catch cloud now puts you back on the rest pad.
+- **Lift cloud** (`LiftCloud_Summit`, tag `LiftCloud`) on the shoulders, 32 studs west of the Spur ledge. `SkySpringService` checks on the server that your checkpoint is its `LiftTo` part (Summit_Rest, same layer) and that you aren't carrying a critter (toast "Drop your critter to ride the lift"; the Summit rule stays as it was: a fall that ends in the catch cloud drops the critter). Then it flies you up to the pad on the same path as a return ride (3.5 s). Anyone else gets a toast and stays put, so the lift can't skip the lower half.
+- **Tests:** lift refused before the rest pad; checkpoint kept after walking off the rest pad onto the shoulders, after drops onto TerraceHigh, and on Spur_Ledge; the lift carried the player onto the pad in 3.5 s; standing on the landing ledge replaced the checkpoint and the lift refused again; jump bot 9/9 onto, off and before the rest pad. Not tested in play: the carrying refusal.
+
+![Rest pad and lift cloud](screenshots/kite-town/v3-summit-rest-and-lift.jpg)
 
 ## Screenshots
 

@@ -1031,6 +1031,30 @@ local function buildLayer2(root)
 		folder = folder,
 	})
 
+	-- Checkpoint order and the Summit rest pad's stickiness (CheckpointService), and the lift cloud
+	-- on the shoulders that carries you back up to the rest pad (SkySpringService checks you've
+	-- reached it).
+	for name, progress in layout.checkpointProgress or {} do
+		local part = layer:FindFirstChild(name, true)
+		if part and CollectionService:HasTag(part, "Checkpoint") then
+			part:SetAttribute("Progress", progress)
+			part:SetAttribute("Sticky", (layout.stickyCheckpoints or {})[name] == true)
+		else
+			warn("[GrayboxBuilder] no checkpoint part " .. name)
+		end
+	end
+	if layout.liftCloud then
+		local spec = layout.liftCloud
+		local lift = buildPad(spec, layout, layer, COLORS.homeCloud)
+		lift.Size = Vector3.new(lift.Size.X, 0.6, lift.Size.Z)
+		lift.Position = Vector3.new(spec.x, spec.top - 0.3, spec.z)
+		lift.Material = Enum.Material.Neon
+		lift:SetAttribute("Layer", 2)
+		lift:SetAttribute("LiftTo", spec.to)
+		CollectionService:AddTag(lift, "LiftCloud")
+		label(lift, "☁ LIFT TO THE REST PAD", COLORS.sky)
+	end
+
 	-- SafeZones: the landing ledge and the Home deck (no drop rule there).
 	local safeZones = folder("SafeZones", layer)
 	for _, pad in { layout.landing, layout.deck } do
@@ -1340,6 +1364,10 @@ function GrayboxBuilder.auditTiers(layerIndex)
 	end
 	for _, box in layout.depositBoxes do
 		onMeadow("deposit box " .. box.zone, tierAt[box.top], box.x, box.z, 3)
+	end
+	if layout.liftCloud then
+		local lift = layout.liftCloud
+		onMeadow(lift.name, "Shoulders", lift.x, lift.z, 8)
 	end
 	-- Houses (Layouts.houses): on their tier's meadow, overlapping nothing, and unable to skip a
 	-- jump: a wing stays 4.5 below its rooftop (ridge 1.5 below) and 12+ from every pad a player on

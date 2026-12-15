@@ -53,9 +53,10 @@ function SkyFlight.positionAt(data, t: number): Vector3
 		local y = start.Y + (target.Y - start.Y) * smoothstep((t - 0.15) / 0.85)
 		local flat = Vector3.new(start.X, 0, start.Z):Lerp(Vector3.new(target.X, 0, target.Z), h)
 		return Vector3.new(flat.X, y, flat.Z)
-	elseif data.kind == "return" then
+	elseif data.kind == "return" or data.kind == "lift" then
 		-- From the return cloud under a layer: glide level to beside the landing ledge, rise past
-		-- its edge to above it, then move over onto it and settle.
+		-- its edge to above it, then move over onto it and settle. The Summit's lift cloud flies
+		-- the same way up to the rest pad.
 		local approach = data.approach or target
 		if t <= 0.4 then
 			local u = smoothstep(t / 0.4)

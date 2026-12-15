@@ -56,3 +56,21 @@ walked off Summit_Rock20 (y 1308): now y=1156.1 floor Enum.Material.Sandstone ch
 3/3  Spur_High15 -> Spur_High16  (Safe +4.5, staggered)
 3/3  Spur_High16 -> Spur_High17  (Standard +4.5, staggered)
 auditZones(2) pass 107 jumps; auditTiers(2) pass 0 problems 0 shortcuts (now also checks the 74 houses); auditZones(1) pass. Place v165.
+
+## Batch 5 (Summit rest pad + lift cloud): sticky checkpoint and lift, play mode, hard timeouts
+1 on Spur_Ledge: true Spur_Ledge
+1 lift without rest: InFlight nil LiftCount nil y 1228.0 checkpoint Spur_Ledge
+2 on Summit_Rest: true Summit_Rest
+3 walked off the rest pad: fell true landed true y 1226.6 floor Enum.Material.Grass after 2.9s, checkpoint Summit_Rest
+4 dropped at -80,-240: floor y 1155.4 checkpoint Summit_Rest
+4 dropped at 0,-260: floor y 1155.4 checkpoint Summit_Rest
+4 on Spur_Ledge pad: checkpoint Summit_Rest
+5 lift: started true arrived true in 3.5s, on rest true (dx -0.0 dz -0.0 dy 4.9) checkpoint Summit_Rest
+6 on LandingLedge: true LandingLedge
+6 lift after leaving: InFlight nil LiftCount 1 y 1228.0
+
+## Batch 6: jump bot round the rest pad
+3/3  Summit_Rock23 -> Summit_Rest  (Standard 6 flat onto the 8x8 rest pad)
+3/3  Summit_Rest -> Summit_Rock24  (Standard +4.5 lane turn off the rest pad)
+3/3  Spur_Ledge -> Summit_Rock01  (Standard +4.5 onto 4x4 rock)
+auditZones(2) pass 108 jumps (Summit Standard 46: the rest pad hop is the new one); auditTiers(2) pass 0 problems 0 shortcuts (checks the lift cloud's spot too); auditZones(1) pass. Place v167.
