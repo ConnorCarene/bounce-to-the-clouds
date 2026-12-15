@@ -128,6 +128,18 @@ Connor's hillside kite-maker's town kit (`roblox-research/ideas/bounce-to-the-cl
 ![Alley](screenshots/kite-town/v7-kit-alley.jpg)
 ![Terraces from below](screenshots/kite-town/v7-kit-terraces-from-below.jpg)
 
+## Hidden cave (2026-12-15, place v182)
+
+At the foot of the town's north-east cliff, the wall up to the lower terrace (entrance about (262, 1024, -471), from Connor's Studio view), a cluster of big rock boulders hugs the wall beside the cloud puffs. A slot between them leads into the cliff, jogs right, and opens into a small domed cave (about 26 across, 16 high) under the terrace: a kite-maker's hideaway with a kite rack, a reel, a crate stack, a bench, a cloud puff and a warm lamp, plus a dimmer glow at the bend. It's walk-in only, with no jumps.
+
+- Data: `Layouts.Layer2.cave` (entrance, forward/right, `path` + `bore`, centre/radius/height, boulders). Built by `IslandBuilder.buildCave` after the islands. The way in is a chain of terrain balls, because rotated FillBlock air leaves smooth rock creeping into narrow cuts.
+- A new stray nook, `Loop_CaveNook`, sits inside, so StrayService can put strays there.
+- `auditTiers` checks the cave stays sealed: every point of its wall is 4+ inside the lower terrace, its roof is 20+ under the terrace top, and no landing is within 14 of a boulder. The nook is exempt from the open-meadow check.
+
+![Entrance from the street](screenshots/kite-town/v8-cave-entrance-from-street.jpg)
+![The gap](screenshots/kite-town/v8-cave-gap.jpg)
+![Inside](screenshots/kite-town/v8-cave-inside.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)

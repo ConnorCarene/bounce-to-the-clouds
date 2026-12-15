@@ -1330,6 +1330,43 @@ do
 		Spur = { eastStreets[1] + 40, eastStreets[2] - 5 },
 		Summit = { peak[1] - 35, peak[2] - 25 },
 	}
+	-- The hidden cave (Connor, 2026-12-15): a gap behind big boulders at the foot of the town's
+	-- north-east cliff (the wall up to the lower terrace) leads through a dog-leg tunnel into a
+	-- little kite-maker's hideaway under the terrace, with a stray nook inside. `entrance` is the
+	-- foot of the wall where the tunnel goes in; `forward` points into the cliff, `right` along it.
+	-- Offsets below are (forward, right) from the entrance. The cave is sealed: its roof stays
+	-- 30+ under the terrace above (GrayboxBuilder.auditTiers checks it).
+	do
+		local f = Vector3.new(-1, 0, 1).Unit
+		local r = Vector3.new(1, 0, 1).Unit
+		local entrance = v(262, TIERS.Town, -471)
+		local function at(fwd: number, right: number): Vector3
+			return entrance + f * fwd + r * right
+		end
+		layout.cave = {
+			entrance = entrance,
+			forward = f,
+			right = r,
+			-- The way in: from the street through the slot between the boulders, into the cliff, a
+			-- jog to the right, then on into the cave. Carved as a chain of balls (smooth terrain
+			-- keeps a round bore whatever the angle), `bore` wide, floored at the town's level.
+			path = { { -17, 2.5 }, { -2, 2.5 }, { 3, 0.5 }, { 10, 0.5 }, { 13.5, 5 }, { 15, 9 }, { 24, 9 } },
+			bore = 4.5,
+			centre = at(29, 9),
+			radius = 13,
+			height = 16, -- floor to roof at the middle
+			-- Boulders outside: { (fwd, right), radius, y over the ground }. The middle one hides the
+			-- mouth; the slot to its right is the way in.
+			boulders = {
+				{ at = { -8, -2 }, r = 6.5, y = 3 },
+				{ at = { -8, -2 }, r = 4.5, y = 8 },
+				{ at = { -5, -12 }, r = 6, y = 2.5 },
+				{ at = { -7, 11.5 }, r = 6.5, y = 3 },
+				{ at = { -6, 13 }, r = 4.5, y = 8 },
+			},
+		}
+		layout.cave.nook = at(31, 11)
+	end
 	layout.crowsNest = { x = peak[1], z = peak[2] - 15, top = TIERS.Peak }
 	layout.kiteField = { x = kiteField[1], z = kiteField[2], r = kiteField[3], top = TIERS.Shoulders }
 	layout.sailLoft = { x = sailLoft[1], z = sailLoft[2], r = sailLoft[3], top = TIERS.Shoulders }
@@ -1518,7 +1555,19 @@ do
 			color = "loopArch",
 			pads = loop.pads,
 			ledge = loopLedge,
-			nooks = { nookAt("Loop", TIERS.Town) },
+			nooks = {
+				nookAt("Loop", TIERS.Town),
+				{
+					name = "Loop_CaveNook",
+					x = layout.cave.nook.X,
+					z = layout.cave.nook.Z,
+					sx = 6,
+					sz = 6,
+					top = TIERS.Town,
+					onIsland = true,
+					cave = true,
+				},
+			},
 			arch = archOn(landing),
 			wayDown = loopWay,
 			wayDownArch = wayArch(loopWay),
@@ -1738,6 +1787,7 @@ do
 		end
 	end
 	avoidAt(landing.x, landing.z, 30)
+	avoidAt(layout.cave.entrance.X - 4, layout.cave.entrance.Z - 4, 26)
 	avoidAt(layout.deck.x, layout.deck.z, 24)
 	avoidAt(layout.zoneBoard.x, layout.zoneBoard.z, 8)
 	avoidAt(layout.crowsNest.x, layout.crowsNest.z, 16)

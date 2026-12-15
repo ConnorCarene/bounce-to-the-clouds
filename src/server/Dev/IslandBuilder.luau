@@ -2979,6 +2979,97 @@ end
 -- under the route, a rock box per stretch, each a step of 12 higher than the one before, solid down
 -- into the shoulders and topped with a sandstone path; and broken ledges on the cliff above it.
 -- Every box is in the layout so GrayboxBuilder.auditTiers can check none lets you skip pads.
+-- The hidden cave (Layouts.Layer2.cave): boulders of rock terrain at the foot of the cliff hide a
+-- dog-leg tunnel into a small domed cave with a russet floor, lit by a warm wall lamp, with a
+-- kite-maker's bits (a kite rack, a reel, crates, a kite pinned to the wall) and a cloud puff.
+local function buildCave(layout, parent: Instance)
+	local cave = layout.cave
+	if not cave then
+		return nil
+	end
+	local f = folder("HiddenCave", parent)
+	local base = cave.entrance
+	local look = CFrame.lookAt(base, base + cave.forward)
+	local function at(fwd: number, right: number, y: number): CFrame
+		local p = base + cave.forward * fwd + cave.right * right + Vector3.new(0, y, 0)
+		return CFrame.lookAt(p, p + cave.forward)
+	end
+	-- The cave: a dome carved out, the floor filled back flat at the town's level.
+	local floorY = base.Y
+	local c = cave.centre
+	terrain:FillBall(Vector3.new(c.X, floorY + 2, c.Z), cave.radius, Enum.Material.Air)
+	terrain:FillBall(Vector3.new(c.X, floorY + 4, c.Z), cave.radius - 2, Enum.Material.Air)
+	terrain:FillBlock(
+		CFrame.new(c.X, floorY - 3.5, c.Z) * look.Rotation,
+		Vector3.new(cave.radius * 2 + 6, 6, cave.radius * 2 + 6),
+		Enum.Material.Ground
+	)
+	-- The boulders outside.
+	for _, b in cave.boulders do
+		local p = (at(b.at[1], b.at[2], b.y)).Position
+		terrain:FillBall(p, b.r, Enum.Material.Rock)
+	end
+	-- The way in, bored after the boulders so it cuts the slot between them: balls every 1.5
+	-- along the path, then the floor filled back flat.
+	for i = 1, #cave.path - 1 do
+		local a, b = cave.path[i], cave.path[i + 1]
+		local pa, pb = at(a[1], a[2], 0).Position, at(b[1], b[2], 0).Position
+		local n = math.max(1, math.ceil((pb - pa).Magnitude / 1.5))
+		for k = 0, n do
+			local q = pa:Lerp(pb, k / n)
+			terrain:FillBall(q + Vector3.new(0, cave.bore, 0), cave.bore, Enum.Material.Air)
+			terrain:FillBall(q + Vector3.new(0, cave.bore + 3, 0), cave.bore - 0.5, Enum.Material.Air)
+		end
+		local mid = (pa + pb) / 2
+		local cf = CFrame.lookAt(mid, pb + Vector3.new(0, 0, 0.001))
+		terrain:FillBlock(cf * CFrame.new(0, -3.5, 0), Vector3.new(cave.bore * 2 + 2, 6, (pb - pa).Magnitude + 4), Enum.Material.Ground)
+	end
+	-- Inside: dressing on the floor round the walls (kit pieces, visual only).
+	local inside = Instance.new("Model")
+	inside.Name = "Hideaway"
+	inside.Parent = f
+	local mid = CFrame.lookAt(Vector3.new(c.X, floorY, c.Z), Vector3.new(c.X, floorY, c.Z) - cave.forward)
+	local function put(name: string, cf: CFrame)
+		local ok, m = pcall(HillTown.piece, name, cf, inside)
+		return ok and m or nil
+	end
+	-- Back wall (deeper in): the kite rack and the reel; a crate stack to one side.
+	put("Hill_KiteRack_A", mid * CFrame.new(-3, 0, 9.5))
+	put("Hill_KiteReel_A", mid * CFrame.new(4, 0, 8.5) * CFrame.Angles(0, math.rad(20), 0))
+	put("Hill_CrateStack_4", mid * CFrame.new(-8.5, 0, 5) * CFrame.Angles(0, math.rad(12), 0))
+	put("Hill_FlyingKite_Single", mid * CFrame.new(1, 6, 10.5))
+	put("Hill_SmokePuff_A", mid * CFrame.new(7.5, 0.2, -3))
+	put("Hill_Bench_A", mid * CFrame.new(-7, 0, -4) * CFrame.Angles(0, math.rad(70), 0))
+	-- The lamp: a warm glow from a lantern on a post by the rack.
+	local lamp = put("Hill_StreetLamp_A", mid * CFrame.new(-1, 0, 6.5))
+	local glow = Instance.new("Part")
+	glow.Name = "LampGlow"
+	glow.Anchored = true
+	glow.CanCollide = false
+	glow.CanQuery = false
+	glow.CanTouch = false
+	glow.Transparency = 1
+	glow.Size = Vector3.new(1, 1, 1)
+	glow.CFrame = mid * CFrame.new(-1, 7.5, 6.5)
+	glow.Parent = inside
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 196, 120)
+	light.Range = 22
+	light.Brightness = 2.2
+	light.Shadows = true
+	light.Parent = glow
+	-- A dimmer glow at the tunnel's bend, so the way in isn't pitch black.
+	local bend = glow:Clone()
+	bend.Name = "BendGlow"
+	bend.CFrame = at(13.5, 5, 6)
+	bend.PointLight.Range = 12
+	bend.PointLight.Brightness = 1
+	bend.Parent = inside
+	inside.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	f:SetAttribute("Built", lamp ~= nil)
+	return f
+end
+
 local function buildPeakRock(layout)
 	local function box(rock, material)
 		local height = rock.top - rock.bottom
@@ -3053,6 +3144,7 @@ function IslandBuilder.buildLayer2()
 		end
 	end
 	layer:SetAttribute("AutumnLeaves", recoloured)
+	buildCave(layout, layer)
 	local props = folder("Props", layer)
 	local posts = folder("KitePosts", props)
 	local k = 0

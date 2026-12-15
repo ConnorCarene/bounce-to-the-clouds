@@ -1364,10 +1364,47 @@ function GrayboxBuilder.auditTiers(layerIndex)
 	end
 	for _, zone in layout.zones do
 		for _, nook in zone.nooks do
-			onMeadow(nook.name, tierAt[nook.top], nook.x, nook.z, 6)
+			if not nook.cave then
+				onMeadow(nook.name, tierAt[nook.top], nook.x, nook.z, 6)
+			end
 		end
 		local land = zone.wayDown.dropTo
 		onMeadow(zone.wayDown.name .. " landing", tierAt[land.Y], land.X, land.Z, 4)
+	end
+	-- The hidden cave (Layouts.Layer2.cave): sealed under the tier above. Every point of its roof
+	-- (and its tunnels' far ends) is 4+ inside the upper tier's rock and 20+ under its top, so it
+	-- never opens onto the terrace; and no pad a player could reach is near the boulders.
+	if layout.cave then
+		local cave = layout.cave
+		local own, above
+		for i, tier in tiers do
+			if tier.top == cave.entrance.Y then
+				own = tier
+				above = tiers[i + 1]
+			end
+		end
+		local roofY = cave.entrance.Y + cave.height
+		for a = 0, 330, 30 do
+			local x = cave.centre.X + math.cos(math.rad(a)) * cave.radius
+			local z = cave.centre.Z + math.sin(math.rad(a)) * cave.radius
+			if not (above and inside(above, x, z, 4)) then
+				table.insert(problems, string.format("cave wall at (%.0f, %.0f) not under %s", x, z, above and above.name or "?"))
+			end
+		end
+		if above and roofY > above.top - 20 then
+			table.insert(problems, string.format("cave roof %.0f within 20 of %s", roofY, above.name))
+		end
+		for _, b in cave.boulders do
+			local p = cave.entrance + cave.forward * b.at[1] + cave.right * b.at[2]
+			local topY = cave.entrance.Y + b.y + b.r
+			for _, pad in all do
+				local dx = math.max(math.abs(p.X - pad.x) - pad.sx / 2 - b.r, 0)
+				local dz = math.max(math.abs(p.Z - pad.z) - pad.sz / 2 - b.r, 0)
+				if pad.top <= topY + 7.5 and pad.top >= own.top and math.sqrt(dx * dx + dz * dz) < 14 then
+					table.insert(problems, string.format("cave boulder near %s", pad.name))
+				end
+			end
+		end
 	end
 	for _, box in layout.depositBoxes do
 		onMeadow("deposit box " .. box.zone, tierAt[box.top], box.x, box.z, 3)

@@ -120,3 +120,7 @@ Deposit: Loop, Spur, Summit kit mailboxes all deposited (1.5-2.6 s); way down ke
 Lift: refuses before the rest pad; rest pad checkpoint sticks through falls; lift arrives on the rest pad in 3.6 s; refuses again after LandingLedge.
 Counts: layer 2 4,251 parts (520 meshes) before -> 11,326 parts (9,003 meshes) after; kit triangles 386,574 (outlines 117,986).
 Alleys: 4 alleys (16 pieces), down from 5 (KiteField's no longer fits with taller houses). Scenery kites 29 (from 38).
+
+## Batch 11 (hidden cave, place v182)
+auditZones(2) pass 124 jumps; auditTiers(2) pass, 0 problems, 0 shortcuts (with the sealed-cave check); auditZones(1) pass.
+Bot walk (MoveTo only, 6 s per leg) from the street through the boulder slot, the jog and into the cave: 11/11 legs, 0 jumps, ended 1.3 from the cave nook.
