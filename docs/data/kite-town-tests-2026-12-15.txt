@@ -109,3 +109,4 @@ Lift test:
 6 on LandingLedge: true LandingLedge
 6 lift after leaving: InFlight nil LiftCount 1 y 1228.0
 Place v173.
+Connor (2026-12-15): the jump the bot keeps missing is fine in his own play; treated as a bot miss, not a course problem.
