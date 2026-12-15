@@ -2652,7 +2652,7 @@ local function buildAlleys(layout, parent: Instance)
 			Vector3.new(a.x - a.sx / 2, a.top - 4, a.z - a.sz / 2),
 			Vector3.new(a.x + a.sx / 2, a.top + 2, a.z + a.sz / 2)
 		):ExpandToGrid(4)
-		for _, grass in { Enum.Material.Grass, Enum.Material.LeafyGrass } do
+		for _, grass in { Enum.Material.Grass, Enum.Material.LeafyGrass, Enum.Material.Ground } do
 			terrain:ReplaceMaterial(region, 4, grass, Enum.Material.Cobblestone)
 		end
 		local alongX = a.axis == "x"
@@ -2781,6 +2781,66 @@ end
 
 -- Builds (or rebuilds) layer 2's tiers in Workspace.SkyIslands.Layer2_KiteCliffs, leaving layer 1
 -- alone. Needs Workspace.Graybox's layer 2 built first (for the course dressing).
+-- Layer 2's autumn ground (Connor, 2026-12-15: "more orange and yellow ... sort of fall colors").
+-- A terrain material's colour is global (Terrain:SetMaterialColor), and layer 1 and the hub are
+-- Grass, so layer 2's meadows are repainted in materials nothing else uses: LeafyGrass (lower town
+-- and terraces, warm amber-orange) and Ground (the shoulders and kite field, russet). Rock, the
+-- sandstone cliffs and the cobbled alleys keep their colours.
+local AUTUMN_GROUND = {
+	Town = Enum.Material.LeafyGrass,
+	TerraceLow = Enum.Material.LeafyGrass,
+	TerraceHigh = Enum.Material.LeafyGrass,
+	Shoulders = Enum.Material.Ground,
+}
+local AUTUMN_COLORS = {
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(201, 124, 52), -- amber-orange
+	[Enum.Material.Ground] = Color3.fromRGB(186, 98, 50), -- russet
+}
+-- Leaves on layer 2's trees and bushes: burnt orange, russet, red and amber, with a little wheat.
+local AUTUMN_LEAVES = {
+	Color3.fromRGB(214, 116, 44),
+	Color3.fromRGB(168, 72, 40),
+	Color3.fromRGB(190, 58, 42),
+	Color3.fromRGB(222, 150, 60),
+	Color3.fromRGB(204, 96, 36),
+	Color3.fromRGB(230, 196, 128),
+}
+local function autumnGround(placed)
+	for material, color in AUTUMN_COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+	for _, island in placed do
+		local material = AUTUMN_GROUND[island.name]
+		if material then
+			local minX, maxX, minZ, maxZ = bounds(island)
+			local region = Region3.new(
+				Vector3.new(minX - 8, island.top - 16, minZ - 8),
+				Vector3.new(maxX + 8, island.top + 24, maxZ + 8)
+			):ExpandToGrid(4)
+			terrain:ReplaceMaterial(region, 4, GRASS, material)
+		end
+	end
+end
+-- Green leaves on layer 2's trees, bushes and flowers' stems turn autumn colours (anything clearly
+-- green: more green than red and blue by 20).
+local function autumnLeaves(root: Instance)
+	local k = 0
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			local c = d.Color
+			local r, g, b = c.R * 255, c.G * 255, c.B * 255
+			if g > r + 20 and g > b + 20 then
+				k += 1
+				d.Color = AUTUMN_LEAVES[k % #AUTUMN_LEAVES + 1]
+				if d:IsA("MeshPart") then
+					d.TextureID = ""
+				end
+			end
+		end
+	end
+	return k
+end
+
 -- The Summit's rock round the peak (Layouts.Layer2.peakShelves, peakOutcrops): the spiral shelf
 -- under the route, a rock box per stretch, each a step of 12 higher than the one before, solid down
 -- into the shoulders and topped with a sandstone path; and broken ledges on the cliff above it.
@@ -2850,6 +2910,15 @@ function IslandBuilder.buildLayer2()
 		buildIsland(island.name, layer, "Layer2")
 	end
 	buildPeakRock(layout)
+	autumnGround(placed)
+	local recoloured = 0
+	for _, island in placed do
+		local root = layer:FindFirstChild(island.name)
+		if root then
+			recoloured += autumnLeaves(root)
+		end
+	end
+	layer:SetAttribute("AutumnLeaves", recoloured)
 	local props = folder("Props", layer)
 	local posts = folder("KitePosts", props)
 	local k = 0

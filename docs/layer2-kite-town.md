@@ -97,6 +97,19 @@ Connor: "Rather than this back and forth uniform parkour path. Can we make it wr
 ![The spiral from above](screenshots/kite-town/v5-spiral-overview.jpg)
 ![Stairs and shelf on the west side](screenshots/kite-town/v5-route-west-stairs.jpg)
 
+## Autumn ground (2026-12-15)
+
+Connor: "Can we make the grass more orange and yellow on this layer? sort of fall colors".
+
+- A terrain material's colour applies to the whole place, and layer 1 and the hub use Grass. A ray sample of terrain surfaces outside layer 2 found only Grass, Rock, Sandstone and Water. So after building, `IslandBuilder.autumnGround` repaints layer 2's Grass in materials nothing else uses:
+  - LeafyGrass, amber-orange `(201, 124, 52)`: the lower town and both terraces.
+  - Ground, russet `(186, 98, 50)`: the shoulders and kite field.
+- Grass stays `(120, 196, 92)`. Rock, the sandstone cliffs and the cobbled alleys are unchanged.
+- Green leaves on layer 2's trees, bushes and tufts (64 parts) turn burnt orange, russet, red or amber, with a little wheat (`autumnLeaves`).
+
+![Autumn overview](screenshots/kite-town/v6-autumn-overview.jpg)
+![Lower town ground](screenshots/kite-town/v6-autumn-town-ground.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)

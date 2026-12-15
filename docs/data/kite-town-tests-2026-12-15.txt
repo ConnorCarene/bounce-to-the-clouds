@@ -110,3 +110,5 @@ Lift test:
 6 lift after leaving: InFlight nil LiftCount 1 y 1228.0
 Place v173.
 Connor (2026-12-15): the jump the bot keeps missing is fine in his own play; treated as a bot miss, not a course problem.
+
+## Batch 9 (autumn ground): auditZones(2) pass 124, auditTiers(2) pass 0/0, auditZones(1) pass; Grass/Rock/Sandstone terrain colours unchanged after the layer 2 build; 64 leaf parts recoloured.
