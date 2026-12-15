@@ -212,7 +212,9 @@ local function buildTerrain(island)
 				r - 0.5,
 				if island.cap == "rock" then SPIRE else CLIFF
 			)
-			for _ = 1, math.floor(r / 9) do
+			-- (Not on the bare peak: the Summit spirals round it, and its rock is laid out in
+			-- Layouts.Layer2.peakShelves / peakOutcrops so the audit can check every ledge.)
+			for _ = 1, if island.cap == "rock" then 0 else math.floor(r / 9) do
 				local angle = rng:NextNumber(0, math.pi * 2)
 				local length = rng:NextNumber(0.4, 0.9) * down
 				local rib = rng:NextNumber(5, 10)
@@ -282,31 +284,6 @@ local function buildTerrain(island)
 	local cap = if island.cap == "rock" then SPIRE else GRASS
 	for _, lobe in island.lobes do
 		terrain:FillCylinder(CFrame.new(lobe[1], top - 4, lobe[2]), 8, lobe[3], cap)
-	end
-	-- A bare rock peak (cap "rock", layer 2): buttresses of rock round its back and sides, each
-	-- shorter than the peak, so it reads as a crag, not a column. The south face (the Summit's
-	-- ledges) stays sheer.
-	if island.cap == "rock" then
-		local main = island.lobes[1]
-		local down = main.down or island.depth
-		for k = 0, 9 do
-			local angle = math.rad(-150 + k * 33.3) -- from south-west round the north to south-east
-			local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
-			if dir.Z > 0.55 then
-				continue
-			end
-			local r = rng:NextNumber(18, 30)
-			local height = down * rng:NextNumber(0.35, 0.8)
-			local at = Vector3.new(main[1], 0, main[2]) + dir * (main[3] + r * 0.35)
-			terrain:FillCylinder(CFrame.new(at.X, top - down + height / 2 - 2, at.Z), height, r, SPIRE)
-			local cap = height * rng:NextNumber(0.25, 0.45)
-			terrain:FillCylinder(
-				CFrame.new(at.X + dir.X * 4, top - down + height + cap / 2 - 2, at.Z + dir.Z * 4),
-				cap,
-				r * 0.55,
-				SPIRE
-			)
-		end
 	end
 	-- Hills: nested grass cylinders, each a stud taller and narrower (a dome that stays inside the
 	-- island's outline).
@@ -2804,6 +2781,44 @@ end
 
 -- Builds (or rebuilds) layer 2's tiers in Workspace.SkyIslands.Layer2_KiteCliffs, leaving layer 1
 -- alone. Needs Workspace.Graybox's layer 2 built first (for the course dressing).
+-- The Summit's rock round the peak (Layouts.Layer2.peakShelves, peakOutcrops): the spiral shelf
+-- under the route, a rock box per stretch, each a step of 12 higher than the one before, solid down
+-- into the shoulders and topped with a sandstone path; and broken ledges on the cliff above it.
+-- Every box is in the layout so GrayboxBuilder.auditTiers can check none lets you skip pads.
+local function buildPeakRock(layout)
+	local function box(rock, material)
+		local height = rock.top - rock.bottom
+		terrain:FillBlock(
+			CFrame.new(rock.x, rock.bottom + height / 2, rock.z) * CFrame.Angles(0, rock.yaw, 0),
+			Vector3.new(rock.length, height, rock.width),
+			material
+		)
+	end
+	-- The skirt, then the shelves low to high, so each higher one's cliff stands on the one below.
+	for _, rock in layout.peakSkirt or {} do
+		box(rock, SPIRE)
+	end
+	local shelves = table.clone(layout.peakShelves or {})
+	table.sort(shelves, function(a, b)
+		return a.top < b.top
+	end)
+	for _, shelf in shelves do
+		box(shelf, SPIRE)
+		box({
+			x = shelf.x,
+			z = shelf.z,
+			yaw = shelf.yaw,
+			length = shelf.length,
+			width = shelf.width,
+			top = shelf.top,
+			bottom = shelf.top - 4,
+		}, CLIFF)
+	end
+	for _, rock in layout.peakOutcrops or {} do
+		box(rock, SPIRE)
+	end
+end
+
 function IslandBuilder.buildLayer2()
 	rng = Random.new(20261215)
 	local layout = Layouts.Layer2
@@ -2834,6 +2849,7 @@ function IslandBuilder.buildLayer2()
 	for _, island in placed do
 		buildIsland(island.name, layer, "Layer2")
 	end
+	buildPeakRock(layout)
 	local props = folder("Props", layer)
 	local posts = folder("KitePosts", props)
 	local k = 0

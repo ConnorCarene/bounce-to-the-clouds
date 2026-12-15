@@ -90,3 +90,22 @@ SailLoft lane at 170,-385 (33 long): walked through in 1.9s, y 3.4
 SailLoft lane at 164,-358 (22 long): walked through in 1.2s, y 3.4
 Kite sway update cost in Studio (KiteSwayMs, per 20 Hz update, 42 kites): 0.63-0.64 ms.
 auditZones(2) pass 108; auditTiers(2) pass 0 problems 0 shortcuts (covers alleys, alley houses and crates); auditZones(1) pass. Place v169.
+
+## Batch 8 (Summit spiral): audits, jump bot over every Summit jump, lift
+auditZones(2) pass 124 jumps (Summit 64: Standard 52, Safe 6, Beam 4, Tight 1, SprintStandard 1); auditTiers(2) pass, 0 problems, 0 shortcuts; Summit checks: 1953 pad pairs, 64 rock surfaces; auditZones(1) pass.
+Jump bot, every Summit jump, up to 2 tries each:
+Summit jumps made: 63/64 (up to 2 tries each)
+  missed Summit_Rock40 -> Summit_Step41 (Safe)
+Retry of the miss (4 tries each): Rock40 -> Step41 missed, Step41 -> Step42 missed (both Safe +4 over 2.5 onto 5x5; Rock40 is 4 deep along the jump, so the bot's run-up is 2.5). Not retried further.
+Lift test:
+1 on Spur_Ledge: true Spur_Ledge
+1 lift without rest: InFlight nil LiftCount nil y 1228.0 checkpoint Spur_Ledge
+2 on Summit_Rest: true Summit_Rest
+3 walked off the rest pad: fell true landed true y 1227.4 floor Enum.Material.Grass after 3.0s, checkpoint Summit_Rest
+4 dropped at -80,-240: floor y 1155.4 checkpoint Summit_Rest
+4 dropped at 0,-260: floor y 1155.4 checkpoint Summit_Rest
+4 on Spur_Ledge pad: checkpoint Summit_Rest
+5 lift: started true arrived true in 3.5s, on rest true (dx 0.0 dz 0.0 dy 4.9) checkpoint Summit_Rest
+6 on LandingLedge: true LandingLedge
+6 lift after leaving: InFlight nil LiftCount 1 y 1228.0
+Place v173.

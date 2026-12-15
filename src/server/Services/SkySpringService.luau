@@ -321,6 +321,11 @@ local function startLift(player: Player, from: Vector3, cloud: BasePart, now: nu
 	end
 	local target = Vector3.new(checkpoint.Position.X, topOf(checkpoint) + standHeight(player), checkpoint.Position.Z)
 	local peak = target.Y + Config.SkySpring.ReturnPeakAbove
+	-- It rises beside the pad on the cloud's side (LiftApproach, out from the peak), clear of the rock.
+	local side = cloud:GetAttribute("LiftApproach")
+	if typeof(side) ~= "Vector3" or side.Magnitude < 0.01 then
+		side = Vector3.new(0, 0, 1)
+	end
 	flights[player] = true
 	streamAround(player, { target })
 	if flights[player] ~= true then
@@ -334,7 +339,7 @@ local function startLift(player: Player, from: Vector3, cloud: BasePart, now: nu
 		duration = Config.SkySpring.ReturnRideSeconds,
 		startedAt = os.clock(),
 		maxY = peak + 5,
-		approach = target + Vector3.new(0, 0, Config.SkySpring.ReturnApproachOffset),
+		approach = target + side.Unit * Config.SkySpring.ReturnApproachOffset,
 	})
 end
 

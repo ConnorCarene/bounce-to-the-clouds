@@ -104,6 +104,7 @@ local COLORS = {
 	roof = Color3.fromRGB(214, 128, 96),
 	beam = Color3.fromRGB(236, 224, 196),
 	rock = Color3.fromRGB(150, 140, 134),
+	post = Color3.fromRGB(150, 104, 64), -- the Summit's kite-anchor posts
 }
 
 -- Back-compat names used by older tools.
@@ -1051,6 +1052,9 @@ local function buildLayer2(root)
 		lift.Material = Enum.Material.Neon
 		lift:SetAttribute("Layer", 2)
 		lift:SetAttribute("LiftTo", spec.to)
+		if spec.approach then
+			lift:SetAttribute("LiftApproach", spec.approach)
+		end
 		CollectionService:AddTag(lift, "LiftCloud")
 		label(lift, "☁ LIFT TO THE REST PAD", COLORS.sky)
 	end
@@ -1137,7 +1141,10 @@ end
 local function measure(a, b)
 	local aMin, aMax = a.Position - a.Size / 2, a.Position + a.Size / 2
 	local bMin, bMax = b.Position - b.Size / 2, b.Position + b.Size / 2
-	local gap = math.max(bMin.X - aMax.X, aMin.X - bMax.X, bMin.Z - aMax.Z, aMin.Z - bMax.Z)
+	local gx = math.max(bMin.X - aMax.X, aMin.X - bMax.X)
+	local gz = math.max(bMin.Z - aMax.Z, aMin.Z - bMax.Z)
+	-- Apart on both axes (a corner-to-corner jump): the real gap is the diagonal.
+	local gap = if gx > 0 and gz > 0 then math.sqrt(gx * gx + gz * gz) else math.max(gx, gz)
 	return gap, bMax.Y - aMax.Y, math.min(b.Size.X, b.Size.Z)
 end
 
@@ -1490,6 +1497,191 @@ function GrayboxBuilder.auditTiers(layerIndex)
 			end
 		end
 	end
+	-- The Summit's spiral round the peak (Layouts.Layer2.peakShelves, peakOutcrops): no pad in the
+	-- rock or under an outcrop, and no way to skip 2+ pads, either by jumping (or dropping) from a
+	-- pad to one 3+ further on (say from one lap to the next), or by getting onto a rock surface (a
+	-- shelf step, an outcrop, the shoulders or the peak top) from one pad and off it onto a pad 3+
+	-- further on. Reach is generous: SprintTight's 11.5 plus 2 on the flat, scaled by the time in
+	-- the air for a rise (up to the 7.2 jump height, plus 0.3) or a drop. Terrain comes out up to 2
+	-- studs above its fill, so a rock top counts 2 higher.
+	local summitZone
+	for _, zone in layout.zones do
+		if zone.name == "Summit" and layout.peakShelves then
+			summitZone = zone
+		end
+	end
+	local checked = { pairs = 0, surfaces = 0 }
+	if summitZone then
+		local V = math.sqrt(2 * Workspace.Gravity * 7.5)
+		local function air(rise: number): number?
+			local d = V * V - 2 * Workspace.Gravity * rise
+			return if d < 0 then nil else (V + math.sqrt(d)) / Workspace.Gravity
+		end
+		local AIR0 = air(0)
+		local function reach(rise: number): number?
+			local t = air(rise)
+			return t and 13.5 * t / AIR0
+		end
+		local function quad(cx, cz, yaw, hx, hz)
+			local ax, az = math.cos(yaw), -math.sin(yaw)
+			local bx, bz = math.sin(yaw), math.cos(yaw)
+			return {
+				{ cx + ax * hx + bx * hz, cz + az * hx + bz * hz },
+				{ cx - ax * hx + bx * hz, cz - az * hx + bz * hz },
+				{ cx - ax * hx - bx * hz, cz - az * hx - bz * hz },
+				{ cx + ax * hx - bx * hz, cz + az * hx - bz * hz },
+			}
+		end
+		local function segDist(px, pz, a, b)
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local t = math.clamp(((px - a[1]) * dx + (pz - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+			return math.sqrt((px - a[1] - t * dx) ^ 2 + (pz - a[2] - t * dz) ^ 2)
+		end
+		local function cross(o, a, b)
+			return (a[1] - o[1]) * (b[2] - o[2]) - (a[2] - o[2]) * (b[1] - o[1])
+		end
+		local function inQuad(p, q)
+			local sign = 0
+			for i = 1, 4 do
+				local c = cross(q[i], q[i % 4 + 1], p)
+				if c ~= 0 then
+					if sign == 0 then
+						sign = math.sign(c)
+					elseif math.sign(c) ~= sign then
+						return false
+					end
+				end
+			end
+			return true
+		end
+		local function quadDist(A, B): number
+			for _, p in A do
+				if inQuad(p, B) then
+					return 0
+				end
+			end
+			for _, p in B do
+				if inQuad(p, A) then
+					return 0
+				end
+			end
+			local best = math.huge
+			for i = 1, 4 do
+				local a1, a2 = A[i], A[i % 4 + 1]
+				for j = 1, 4 do
+					local b1, b2 = B[j], B[j % 4 + 1]
+					local d1, d2 = cross(a1, a2, b1), cross(a1, a2, b2)
+					local d3, d4 = cross(b1, b2, a1), cross(b1, b2, a2)
+					if d1 * d2 < 0 and d3 * d4 < 0 then
+						return 0
+					end
+					best = math.min(best, segDist(a1[1], a1[2], b1, b2), segDist(b1[1], b1[2], a1, a2))
+				end
+			end
+			return best
+		end
+		local function circleDist(A, cx, cz, r): number
+			local p = { cx, cz }
+			if inQuad(p, A) then
+				return 0
+			end
+			local best = math.huge
+			for i = 1, 4 do
+				best = math.min(best, segDist(cx, cz, A[i], A[i % 4 + 1]))
+			end
+			return math.max(best - r, 0)
+		end
+		local route = { byName[summitZone.pads[1].from] }
+		for _, pad in summitZone.pads do
+			table.insert(route, pad)
+		end
+		local padQuads = {}
+		for i, pad in route do
+			padQuads[i] = quad(pad.x, pad.z, 0, pad.sx / 2, pad.sz / 2)
+		end
+		-- Pad to pad.
+		for i = 1, #route do
+			for j = i + 3, #route do
+				checked.pairs += 1
+				local r = reach(route[j].top - route[i].top)
+				local d = quadDist(padQuads[i], padQuads[j])
+				if r and d <= r then
+					table.insert(
+						problems,
+						string.format(
+							"Summit skip: %s -> %s (skips %d): %.1f apart, rise %.1f (reach %.1f)",
+							route[i].name,
+							route[j].name,
+							j - i - 1,
+							d,
+							route[j].top - route[i].top,
+							r
+						)
+					)
+				end
+			end
+		end
+		-- Rock surfaces.
+		local surfaces = {}
+		for _, list in { layout.peakShelves, layout.peakOutcrops or {}, layout.peakSkirt or {} } do
+			for _, rock in list do
+				table.insert(surfaces, {
+					name = rock.name,
+					top = rock.top + 2,
+					bottom = rock.bottom,
+					quad = quad(rock.x, rock.z, rock.yaw, rock.length / 2, rock.width / 2),
+					outcrop = list == layout.peakOutcrops,
+				})
+			end
+		end
+		for _, tier in tiers do
+			if tier.name == "Shoulders" or tier.name == "Peak" then
+				table.insert(surfaces, { name = tier.name, top = tier.top, lobes = tier.lobes })
+			end
+		end
+		for _, surface in surfaces do
+			checked.surfaces += 1
+			local firstOn, lastOff
+			for i, pad in route do
+				local d
+				if surface.lobes then
+					d = math.huge
+					for _, lobe in surface.lobes do
+						d = math.min(d, circleDist(padQuads[i], lobe[1], lobe[2], lobe[3]))
+					end
+				else
+					d = quadDist(padQuads[i], surface.quad)
+					local low = pad.bottom or pad.top - 3
+					if d < 1 and low < surface.top and pad.top > surface.bottom then
+						table.insert(problems, string.format("%s: in the rock of %s", pad.name, surface.name))
+					end
+					if surface.outcrop and d < 2 and surface.bottom < pad.top + 14 then
+						table.insert(problems, string.format("%s: %s is over it", pad.name, surface.name))
+					end
+				end
+				local on = reach(surface.top - pad.top)
+				if on and d <= on and not firstOn then
+					firstOn = i
+				end
+				local off = reach(pad.top - surface.top)
+				if off and d <= off then
+					lastOff = i
+				end
+			end
+			if firstOn and lastOff and lastOff - firstOn >= 3 then
+				table.insert(
+					problems,
+					string.format(
+						"Summit skip via %s (top %.0f): on from %s, off onto %s",
+						surface.name,
+						surface.top,
+						route[firstOn].name,
+						route[lastOff].name
+					)
+				)
+			end
+		end
+	end
 	-- Shortcuts.
 	for i = 1, #all do
 		for j = i + 3, #all do
@@ -1509,7 +1701,7 @@ function GrayboxBuilder.auditTiers(layerIndex)
 			end
 		end
 	end
-	return { problems = problems, shortcuts = shortcuts }, #problems == 0
+	return { problems = problems, shortcuts = shortcuts, summitChecks = checked }, #problems == 0
 end
 
 -- The lake's Giant Cloud Mound can never skip the course: the top of a bounce (from the built

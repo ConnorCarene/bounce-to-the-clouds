@@ -83,6 +83,20 @@ Connor asked for "more kites and some alleys".
 ![Kites over the terraces](screenshots/kite-town/v4-kites-over-terraces.jpg)
 ![An alley on the lower town](screenshots/kite-town/v4-alley-east-skirt.jpg)
 
+## Summit spiral (2026-12-15, place v173)
+
+Connor: "Rather than this back and forth uniform parkour path. Can we make it wrap around the mountain?"
+
+- **Route:** the Summit now spirals about 1¼ turns anticlockwise round the peak. It starts at the Spur's ledge (south), runs east, round the back (north), west, then south again, and ends on a new lip ledge on the peak's east side. Layouts generates it: each pad picks the compass jump that best keeps it 1.5 studs off the cliff, and the height follows a steady climb to the lip. Where the second lap runs over the first (the south-east quarter, about 165 studs higher), the first lap runs 14 studs further out, round the second lap's rock.
+- **Pieces:** 64 jumps: 52 Standard (gaps 5 to just under the band's limit, rises 0.5 to 4.5 and a few hops down 1.5, rock ledges of 7 shapes), 2 sets of 3 Safe stairs, 2 string bridges between rock spurs, a ledge walk (14 long) with a sprint jump off its end, and 1 kite-anchor post (Tight). The rest pad is at the halfway height, round the back (north-west). The lift cloud sits on the shoulders under it, and the ride now rises on the cloud's side of the pad (`LiftApproach`).
+- **Rock:** the peak is one sheer column with a rock shelf spiralling under the route (`peakShelves`, a sandstone path on top). Each shelf step is 12 higher than the one before and 11+ studs below the pads over it, so it can't be climbed, and a fall onto it costs a few pads. There are also outcrops high on the cliff (`peakOutcrops`) and a two-step rock skirt round the back of the foot (`peakSkirt`). The old buttresses and random ribs are gone.
+- **No skips:** `auditTiers(2)` now checks the Summit. No pad may be in rock or under an outcrop. No pad may reach a pad 3+ further on. No rock surface (shelf, outcrop, skirt, the shoulders, the peak top) may be reachable from one pad and lead to a pad 3+ further on. Reach is generous: SprintTight's 11.5 plus 2 on the flat, scaled by air time for rises and drops. The jump audit now measures corner-to-corner jumps on the diagonal.
+- **Way down:** off the lip's outer (east) side, past the spiral, a long drop to the shoulders.
+- **Labels:** the lift cloud (and its label) moved round the back. The Spur's deposit box moved 26 studs off the Summit arch, and deposit boxes stay 8+ from every way down.
+
+![The spiral from above](screenshots/kite-town/v5-spiral-overview.jpg)
+![Stairs and shelf on the west side](screenshots/kite-town/v5-route-west-stairs.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)

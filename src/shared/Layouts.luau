@@ -680,61 +680,512 @@ do
 		{ size = { 16, 12 }, color = "terrace", gap = 5 }
 	)
 
-	-- The Summit (the bare peak): rock ledges floating in front of the peak's south face, a
-	-- switchback in two lanes (rows run east and west, each turn hops between the lanes). Standard
-	-- throughout (half-storey rises over 5-stud gaps onto 4x4 ledges), plus two Tight flat jumps (7.5
-	-- onto 3x3). Up to the crow's-nest lip.
-	local summit = ObbyKit.course(spurLedge, "Summit")
-	local ROW_RISES = { 5, 4, 5, 4, 5, 4, 5, 4 } -- with the first jump and 7 turns: 44 rises of 4.5
-	local TIGHT_AFTER = { [3] = 2, [6] = 3 } -- row -> in-row ledge the Tight flat jump follows
-	local n = 1
-	local function rock(dir: string, band: string, rise: number, opts)
-		local o = opts or {}
-		o.color = "rock"
-		o.gap = o.gap or gapFor(band, rise)
-		summit.jump(string.format("Summit_Rock%02d", n), dir, band, rise, o)
-		n += 1
+	-- The Summit (the bare peak): a spiral round the peak, about 1¼ turns, from the Spur's ledge on
+	-- the shoulders (south) anticlockwise seen from above (east, north round the back, west, south
+	-- again) up to the crow's-nest lip on the peak's east side, so the climb shows every side of the
+	-- island. The pieces vary: rock ledges of a few shapes on Standard jumps of varied gap and rise,
+	-- short Safe stairs, string bridges between rock spurs, ledge walks along the cliff with a sprint
+	-- jump off the end, a rare hop down, and two kite-anchor posts (the Summit's two Tight jumps).
+	-- Every pad hugs the peak's cliff (1.5 studs off it). Where the second lap runs over the first
+	-- (the south-east quarter), the first runs SPIRAL_OUT further out, round the rock shelf under the
+	-- second. A rock shelf runs under the whole route (layout.peakShelves, built by IslandBuilder):
+	-- 11+ studs under the pads above it and stepping up 12 at a time, so it can't be climbed, and a
+	-- fall onto it costs a few pads (walk back to its low end and hop on).
+	local PEAK = { x = spurLedge.x - 24, z = spurLedge.z - 91 }
+	local PEAK_LOBES = { { PEAK.x, PEAK.z, 55 }, { PEAK.x + 10, PEAK.z - 40, 40 } }
+	-- Angles are anticlockwise from east, seen from above (y = -z), in radians.
+	local function angleAt(x: number, z: number): number
+		return math.atan2(-(z - PEAK.z), x - PEAK.x)
 	end
-	rock("N", "Standard", 4.5)
-	-- Rows start west, so the switchback drifts toward the island's middle and the peak stands
-	-- north-centre.
-	local dir, lane = "W", "A"
-	-- Halfway up, after this row: a rest pad (a checkpoint) on the end of the row, a flat Standard
-	-- hop on. A fall from higher up lands on a lower tier; the lift cloud on the shoulders carries
-	-- you back up to it (Layouts.Layer2.liftCloud, SkySpringService), and the lower tiers' checkpoint
-	-- volumes don't take it from you (CheckpointService, "Sticky").
-	local REST_AFTER_ROW = 4
-	local summitRest
-	for row, count in ROW_RISES do
-		for k = 1, count do
-			rock(dir, "Standard", 4.5)
-			if TIGHT_AFTER[row] == k then
-				rock(dir, "Tight", 0, { size = { 3, 3 } })
+	local function unwrap(a: number, near: number): number
+		while a < near - math.pi do
+			a += 2 * math.pi
+		end
+		while a > near + math.pi do
+			a -= 2 * math.pi
+		end
+		return a
+	end
+	-- How far the peak's cliff is from PEAK along an angle.
+	local function rimRadius(phi: number): number
+		local dx, dz = math.cos(phi), -math.sin(phi)
+		local best = 0
+		for _, lobe in PEAK_LOBES do
+			local ox, oz = lobe[1] - PEAK.x, lobe[2] - PEAK.z
+			local b = ox * dx + oz * dz
+			local disc = b * b - (ox * ox + oz * oz - lobe[3] ^ 2)
+			if disc >= 0 then
+				best = math.max(best, b + math.sqrt(disc))
 			end
 		end
-		if row == REST_AFTER_ROW then
-			summitRest = summit.rest(
-				"Summit_Rest",
-				dir,
-				"Standard",
-				0,
-				{ size = { 8, 8 }, gap = gapFor("Standard", 0), color = "terrace", nook = false }
-			)
+		return best
+	end
+	-- The nearest any part of a pad comes to a point.
+	local function rectDistance(x: number, z: number, sx: number, sz: number, px: number, pz: number): number
+		local dx = math.max(math.abs(x - px) - sx / 2, 0)
+		local dz = math.max(math.abs(z - pz) - sz / 2, 0)
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	-- The nearest any part of a pad comes to PEAK.
+	local function innerRadius(x: number, z: number, sx: number, sz: number): number
+		local dx = math.max(math.abs(x - PEAK.x) - sx / 2, 0)
+		local dz = math.max(math.abs(z - PEAK.z) - sz / 2, 0)
+		return math.sqrt(dx * dx + dz * dz)
+	end
+
+	local summit = ObbyKit.course(spurLedge, "Summit")
+	local rng = Random.new(20261215)
+	local CLEAR = 1.5 -- pads stand this far off the cliff
+	local SPIRAL_OUT = 14
+	local phi0 = angleAt(spurLedge.x, spurLedge.z)
+	local PHI_STOP = 2 * math.pi - math.rad(14) -- the last pad before the lip
+	local LAP1_END = PHI_STOP - 2 * math.pi -- under here, lap 1 runs round lap 2's shelf
+	local function spiralOut(phi: number): number
+		local fade = math.rad(20)
+		return SPIRAL_OUT * math.clamp((LAP1_END + fade - phi) / fade, 0, 1)
+	end
+	local function wallRadius(phi: number): number
+		return rimRadius(phi) + spiralOut(phi)
+	end
+	-- Whether a pad at (x, z) would stand closer than CLEAR to the cliff (the peak's lobes, or on
+	-- lap 1 under lap 2, its shelf).
+	local function intoCliff(x: number, z: number, sx: number, sz: number, a: number): boolean
+		for _, lobe in PEAK_LOBES do
+			if rectDistance(x, z, sx, sz, lobe[1], lobe[2]) < lobe[3] + CLEAR - 0.01 then
+				return true
+			end
 		end
-		if row < #ROW_RISES then
-			rock(if lane == "A" then "N" else "S", "Standard", 4.5)
-			lane = if lane == "A" then "B" else "A"
-			dir = if dir == "W" then "E" else "W"
+		return spiralOut(a) > 0 and innerRadius(x, z, sx, sz) < wallRadius(a) + CLEAR - 0.01
+	end
+	-- The height the route should be at by `phi`: a steady climb that leaves a last hop to the lip.
+	local function heightAt(phi: number): number
+		-- (It starts a jump up, so the first pads leave the meadow at once.)
+		local f = math.clamp((phi - phi0) / (PHI_STOP - phi0), 0, 1)
+		return TIERS.Shoulders + 4.5 + (TIERS.Peak - 3.5 - TIERS.Shoulders - 4.5) * f
+	end
+	local phi = phi0
+	local n = 0
+	local tights = 0
+	local function tangent(a: number)
+		return Vector3.new(-math.sin(a), 0, -math.cos(a))
+	end
+	-- Where a jump in `dir` from the last pad lands (centre x, z), with the cross position steered
+	-- toward the spiral's radius. The cross shift keeps the two pads overlapping by 1.5 studs across
+	-- the jump, so the gap measured along it is the real gap. nil if it doesn't move round the peak.
+	local function landAt(dir: string, along: number, cross: number, gap: number, steer: boolean)
+		local from = summit.last
+		local d = ObbyKit.Dirs[dir]
+		local x, z, sx, sz
+		if d.X ~= 0 then
+			sx, sz = along, cross
+			x = from.x + d.X * (from.sx / 2 + gap + sx / 2)
+			z = from.z
+		else
+			sx, sz = cross, along
+			z = from.z + d.Z * (from.sz / 2 + gap + sz / 2)
+			x = from.x
+		end
+		local a = unwrap(angleAt(x, z), phi)
+		if a <= phi + 0.01 then
+			return nil
+		end
+		if steer then
+			local want = wallRadius(a) + CLEAR + cross / 2 + 0.5
+			local fromCross = if d.X ~= 0 then from.sz else from.sx
+			local shift = (fromCross + cross) / 2 - 1.5
+			local best, bestErr
+			for s = -shift, shift + 0.01, 0.25 do
+				local cx, cz = x, z
+				if d.X ~= 0 then
+					cz = z + s
+				else
+					cx = x + s
+				end
+				local r = math.sqrt((cx - PEAK.x) ^ 2 + (cz - PEAK.z) ^ 2)
+				local err = math.abs(r - want)
+				if intoCliff(cx, cz, sx, sz, unwrap(angleAt(cx, cz), phi)) then
+					err += 100
+				end
+				if not bestErr or err < bestErr then
+					best, bestErr = s, err
+				end
+			end
+			if d.X ~= 0 then
+				z += best
+			else
+				x += best
+			end
+		end
+		return x, z, sx, sz
+	end
+	-- The compass direction (and cross position) that best follows the spiral for a pad of this
+	-- size, or only directions that run along the cliff without turning into it when `straight`.
+	local function pick(along: number, cross: number, gap: number, straight: boolean?)
+		local t = tangent(phi)
+		local out = Vector3.new(math.cos(phi), 0, -math.sin(phi))
+		local best
+		for _, dir in { "N", "S", "E", "W" } do
+			local d = ObbyKit.Dirs[dir]
+			local dot = d:Dot(t)
+			if dot < 0.15 or (straight and (dot < 0.88 or d:Dot(out) < -0.05)) then
+				continue
+			end
+			local x, z, sx, sz = landAt(dir, along, cross, gap, not straight)
+			if not x then
+				continue
+			end
+			local a = unwrap(angleAt(x, z), phi)
+			local r = math.sqrt((x - PEAK.x) ^ 2 + (z - PEAK.z) ^ 2)
+			local err = math.abs(r - (wallRadius(a) + CLEAR + cross / 2 + 0.5)) + 2 * (1 - dot)
+			if intoCliff(x, z, sx, sz, a) then
+				err += 100
+			end
+			if not best or err < best.err then
+				best = { dir = dir, x = x, z = z, sx = sx, sz = sz, err = err }
+			end
+		end
+		return best
+	end
+	local function place(kind: string, choice, band: string, rise: number, gap: number, opts)
+		n += 1
+		local o = opts or {}
+		o.gap = gap
+		o.size = { choice.sx, choice.sz }
+		o.cross = if ObbyKit.Dirs[choice.dir].X ~= 0 then choice.z else choice.x
+		o.color = o.color or "rock"
+		local name = string.format("Summit_%s%02d", kind, n)
+		local pad
+		if kind == "Rest" then
+			name = "Summit_Rest"
+			o.nook = false
+			pad = summit.rest(name, choice.dir, band, rise, o)
+		else
+			pad = summit.jump(name, choice.dir, band, rise, o)
+		end
+		phi = unwrap(angleAt(pad.x, pad.z), phi)
+		return pad
+	end
+	-- After a bridge or a sprint jump, the next jump carries on the same way (no turning back toward
+	-- the pad before the bridge).
+	local carryOn: string? = nil
+	local SHAPES = { { 4, 4 }, { 4, 5 }, { 5, 4 }, { 5, 5 }, { 6, 4 }, { 4, 6 }, { 5, 6 } }
+	-- A rock ledge on a Standard jump: the rise keeps the route on its climb (0.5-4.5, varied a
+	-- little), the gap anywhere from 5 to just under the band's limit at that rise.
+	local function rock(down: boolean?, fixedRise: number?)
+		local shape = SHAPES[rng:NextInteger(1, #SHAPES)]
+		local estimate = pick(shape[1], shape[2], 5.5)
+		local ahead = unwrap(angleAt(estimate.x, estimate.z), phi)
+		local rise
+		if down then
+			rise = -1.5
+		else
+			-- Never past the lip: at most 2 under it until the last hop.
+			local room = TIERS.Peak - 2 - summit.last.top
+			rise = heightAt(ahead) - summit.last.top + rng:NextNumber(-0.75, 0.75)
+			rise = math.clamp(math.floor(rise * 2 + 0.5) / 2, math.min(0.5, room), math.min(4.5, room))
+			rise = math.max(rise, -1.5)
+		end
+		rise = fixedRise or rise
+		local limit = ObbyKit.maxGapFor("Standard", rise)
+		local gap = math.floor(rng:NextNumber(5, math.max(5, limit - 0.3)) * 4) / 4
+		local choice = pick(shape[1], shape[2], gap)
+		if carryOn then
+			local x, z, sx, sz = landAt(carryOn, shape[1], shape[2], gap, false)
+			if x and not intoCliff(x, z, sx, sz, unwrap(angleAt(x, z), phi)) then
+				choice = { dir = carryOn, x = x, z = z, sx = sx, sz = sz }
+			end
+			carryOn = nil
+		end
+		return place("Rock", choice, "Standard", rise, gap)
+	end
+	-- Three Safe steps up the cliff, 4 up each over 2.5 onto 5x5 treads.
+	local function stairs()
+		for _ = 1, 3 do
+			place("Step", pick(5, 5, 2.5), "Safe", 4, 2.5, { color = "terrace" })
 		end
 	end
-	assert(lane == "B", "the Summit's last row must be in the inner lane")
-	local summitLedge = summit.ledge(
-		"Summit_Ledge",
-		"N",
-		"Standard",
-		TIERS.Peak - summit.last.top,
-		{ size = { 16, 12 }, color = "terrace", gap = 5 }
-	)
+	-- A string bridge from a rock spur to the next: the spur (a Standard jump onto a 6-long rock),
+	-- a 2-stud plank 10-13 long, flush with it, and the rock spur at the far end.
+	local function bridge(): boolean
+		local length = rng:NextInteger(10, 13)
+		local spur = pick(6, 4, 5.25, true)
+		if not spur then
+			return false
+		end
+		place("Spur", spur, "Standard", math.clamp(heightAt(phi) - summit.last.top + 2, 0.5, 2), 5.25)
+		n += 1
+		summit.beam(string.format("Summit_Bridge%02d", n), spur.dir, length)
+		n += 1
+		summit.walk(string.format("Summit_Spur%02d", n), spur.dir, { size = if ObbyKit.Dirs[spur.dir].X ~= 0 then { 6, 4 } else { 4, 6 }, color = "rock" })
+		phi = unwrap(angleAt(summit.last.x, summit.last.z), phi)
+		carryOn = spur.dir
+		return true
+	end
+	-- A ledge walk: a Standard jump onto a long narrow ledge along the cliff, then a sprint jump off
+	-- its far end (its length is the run-up) onto a rock.
+	local function ledgeWalk(): boolean
+		local ledge = pick(14, 4, 5, true)
+		if not ledge then
+			return false
+		end
+		place("LedgeWalk", ledge, "Standard", math.clamp(heightAt(phi) - summit.last.top + 3, 0.5, 4.5), 5)
+		local x, z, sx, sz = landAt(ledge.dir, 5, 5, 8, false)
+		if x then
+			place("Rock", { dir = ledge.dir, x = x, z = z, sx = sx, sz = sz }, "SprintStandard", 0, 8)
+			carryOn = ledge.dir
+		end
+		return true
+	end
+	-- A kite-anchor post: a flat Tight jump onto a 3x3 post top.
+	local function post()
+		tights += 1
+		place("Post", pick(3, 3, 7.5), "Tight", 0, 7.5, { color = "post" })
+	end
+
+	rock(false, 4.5)
+	rock(false, 4.5)
+	rock()
+	local FEATURES = { "stairs", "bridge", "ledgeWalk", "post", "stairs", "bridge", "ledgeWalk", "stairs", "post", "bridge", "ledgeWalk", "stairs", "bridge" }
+	local nextFeature = 1
+	local untilFeature = rng:NextInteger(3, 4)
+	local summitRest
+	local guard = 0
+	while (phi < PHI_STOP or summit.last.top < TIERS.Peak - 4.5) and guard < 200 do
+		guard += 1
+		if not summitRest and summit.last.top >= TIERS.Shoulders + (TIERS.Peak - TIERS.Shoulders) / 2 - 2 then
+			-- Halfway up: the rest pad, a flat Standard hop on.
+			local choice = pick(8, 8, gapFor("Standard", 0))
+			summitRest = place("Rest", choice, "Standard", 0, gapFor("Standard", 0), { color = "terrace" })
+			untilFeature = rng:NextInteger(3, 5)
+			continue
+		end
+		local nearTop = phi > PHI_STOP - math.rad(35)
+		untilFeature -= 1
+		if untilFeature <= 0 and not nearTop and FEATURES[nextFeature] then
+			local feature = FEATURES[nextFeature]
+			local done = true
+			if feature == "stairs" then
+				if heightAt(phi + 0.5) - summit.last.top > 4 then
+					stairs()
+				else
+					done = false
+				end
+			elseif feature == "bridge" then
+				done = bridge()
+			elseif feature == "ledgeWalk" then
+				done = ledgeWalk()
+			elseif feature == "post" then
+				if tights < 2 then
+					post()
+				end
+			end
+			if done then
+				nextFeature += 1
+				untilFeature = rng:NextInteger(3, 5)
+			else
+				rock()
+			end
+		elseif not nearTop and summit.last.top > heightAt(phi) + 3 and rng:NextNumber() < 0.5 then
+			rock(true)
+		else
+			rock()
+		end
+	end
+	assert(summitRest, "no rest pad on the Summit")
+	assert(summit.last.top >= TIERS.Peak - 4.5, "the Summit spiral ran out before the lip")
+	-- The lip: a 14x12 ledge 4 studs onto the peak's rim, a last Standard hop up.
+	local last = summit.last
+	local final = pick(12, 14, 5) -- along, cross
+	local finalRise = TIERS.Peak - last.top
+	local summitLedge
+	do
+		local d = ObbyKit.Dirs[final.dir]
+		local along, cross = 12, 14
+		local gap = gapFor("Standard", finalRise)
+		local x, z = final.x, final.z
+		if d.X ~= 0 then
+			x = last.x + d.X * (last.sx / 2 + gap + along / 2)
+		else
+			z = last.z + d.Z * (last.sz / 2 + gap + along / 2)
+		end
+		-- Slide it across toward the peak until its inner edge is 4 studs onto the rim.
+		local inward = Vector3.new(PEAK.x - x, 0, PEAK.z - z)
+		local step = if d.X ~= 0 then Vector3.new(0, 0, math.sign(inward.Z)) else Vector3.new(math.sign(inward.X), 0, 0)
+		for _ = 1, 40 do
+			local sx, sz = if d.X ~= 0 then along else cross, if d.X ~= 0 then cross else along
+			local a = angleAt(x, z)
+			if innerRadius(x, z, sx, sz) <= rimRadius(a) - 4 then
+				break
+			end
+			x += step.X * 0.5
+			z += step.Z * 0.5
+		end
+		summitLedge = summit.ledge(
+			"Summit_Ledge",
+			final.dir,
+			"Standard",
+			finalRise,
+			{
+				size = if d.X ~= 0 then { along, cross } else { cross, along },
+				color = "terrace",
+				gap = gap,
+				cross = if d.X ~= 0 then z else x,
+			}
+		)
+	end
+
+	-- The rock under the route. Each pad belongs to a shelf step by its height: step k (top
+	-- Shoulders + 12k) runs under the pads 11 to 23 studs above it (terrain comes out up to 2 above
+	-- its fill). A run of pads on one step gets one shelf block per 14 studs of arc, a box along the
+	-- spiral from 2 studs into the cliff to 5 past the pads' outer edges, solid down into the
+	-- shoulders.
+	local SHELF_STEP = 12
+	local shelfOf = {}
+	local runs = {}
+	for _, pad in summit.pads do
+		if pad.checkpoint and pad ~= summitRest then
+			continue
+		end
+		local k = math.floor((pad.top - TIERS.Shoulders - 11) / SHELF_STEP)
+		if k < 1 then
+			continue
+		end
+		local run = runs[#runs]
+		if not run or run.k ~= k then
+			run = { k = k, pads = {} }
+			table.insert(runs, run)
+		end
+		table.insert(run.pads, pad)
+		shelfOf[pad.name] = k
+	end
+	layout.peakShelves = {}
+	local apex = phi0
+	local function corners(pad)
+		local hx, hz = pad.sx / 2, pad.sz / 2
+		return { { pad.x - hx, pad.z - hz }, { pad.x + hx, pad.z - hz }, { pad.x - hx, pad.z + hz }, { pad.x + hx, pad.z + hz } }
+	end
+	for _, run in runs do
+		local chunk = {}
+		local function flush()
+			if #chunk == 0 then
+				return
+			end
+			local lo, hi, rOut = math.huge, -math.huge, 0
+			for _, pad in chunk do
+				local c0 = unwrap(angleAt(pad.x, pad.z), apex)
+				for _, c in corners(pad) do
+					local a = unwrap(angleAt(c[1], c[2]), c0)
+					lo = math.min(lo, a)
+					hi = math.max(hi, a)
+					rOut = math.max(rOut, math.sqrt((c[1] - PEAK.x) ^ 2 + (c[2] - PEAK.z) ^ 2))
+				end
+			end
+			local mid = (lo + hi) / 2
+			local rIn = wallRadius(mid) - 2
+			-- Lap 1 under lap 2: its shelf starts at lap 2's shelf (the cliff it runs round).
+			if spiralOut(mid) > 0 then
+				rIn = rimRadius(mid) + spiralOut(mid) - 3
+			end
+			rOut += 5
+			-- Lap 2 over lap 1: its shelf (lap 1's cliff) stops 1.5 short of lap 1's pads' line.
+			if spiralOut(lo - 2 * math.pi) > 0 then
+				rOut = math.min(rOut, rimRadius(mid) + spiralOut(hi - 2 * math.pi + 0.05) - 1.5)
+			end
+			local half = (hi - lo) / 2 + 1.5 / rOut
+			local length = 2 * rOut * math.sin(half)
+			local rc = (rIn + rOut) / 2
+			table.insert(layout.peakShelves, {
+				name = string.format("Shelf%02d_%d", run.k, #layout.peakShelves + 1),
+				x = PEAK.x + math.cos(mid) * rc,
+				z = PEAK.z - math.sin(mid) * rc,
+				yaw = mid + math.pi / 2,
+				length = length,
+				width = rOut - rIn,
+				top = TIERS.Shoulders + SHELF_STEP * run.k,
+				bottom = TIERS.Shoulders - 8,
+				k = run.k,
+			})
+			chunk = {}
+		end
+		local startAt
+		for _, pad in run.pads do
+			local a = unwrap(angleAt(pad.x, pad.z), apex)
+			apex = a
+			if startAt and (a - startAt) * 60 > 14 then
+				flush()
+				startAt = nil
+			end
+			startAt = startAt or a
+			table.insert(chunk, pad)
+		end
+		flush()
+	end
+	-- Outcrops: broken rock ledges on the cliff, well above the route where it passes (28+) and
+	-- below the lip (16+), away from the stretch where the laps stack.
+	layout.peakOutcrops = {}
+	local routeAt = {}
+	local around = phi0
+	for _, pad in summit.pads do
+		around = unwrap(angleAt(pad.x, pad.z), around)
+		table.insert(routeAt, { around, pad.top })
+	end
+	for _, deg in { 25, 55, 85, 118, 150, 185, 215, 245 } do
+		local a = math.rad(deg)
+		local h
+		for _, p in routeAt do
+			if math.abs(p[1] - a) < math.rad(6) then
+				h = math.max(h or -math.huge, p[2])
+			end
+		end
+		if h then
+			local top = math.min(h + rng:NextNumber(30, 60), TIERS.Peak - 16)
+			top = math.floor(top / 4) * 4
+			if top >= h + 28 then
+				local r = rimRadius(a)
+				local out = rng:NextNumber(3, 5)
+				local rc = r + (out - 3) / 2
+				table.insert(layout.peakOutcrops, {
+					name = string.format("Outcrop%d", deg),
+					x = PEAK.x + math.cos(a) * rc,
+					z = PEAK.z - math.sin(a) * rc,
+					yaw = a + math.pi / 2,
+					length = rng:NextNumber(7, 11),
+					width = out + 3,
+					top = top,
+					bottom = top - rng:NextNumber(5, 9),
+				})
+			end
+		end
+	end
+	-- The foot: a broad rock skirt round the back of the peak (where the route is already high), in
+	-- two steps up from the shoulders (an outer one 12-24 up, an inner one 36-48), so the mountain
+	-- spreads out toward the bottom.
+	-- (Not under the rest pad: the lift cloud's ride rises there.)
+	layout.peakSkirt = {}
+	local restAt = angleAt(summitRest.x, summitRest.z)
+	for deg = 70, 255, 12 do
+		local a = math.rad(deg + rng:NextNumber(-3, 3))
+		if math.abs(unwrap(a, restAt) - restAt) < math.rad(22) then
+			continue
+		end
+		local r = rimRadius(a)
+		for step, spec in { { 24, 32, 1, 2 }, { 10, 16, 3, 4 } } do
+			local width = rng:NextNumber(spec[1], spec[2])
+			local rc = r - 2 + width / 2
+			table.insert(layout.peakSkirt, {
+				name = string.format("Skirt%d_%d", deg, step),
+				x = PEAK.x + math.cos(a) * rc,
+				z = PEAK.z - math.sin(a) * rc,
+				yaw = a + math.pi / 2,
+				length = 2 * (r + width) * math.sin(math.rad(8)),
+				width = width,
+				top = TIERS.Shoulders + 12 * rng:NextInteger(spec[3], spec[4]),
+				bottom = TIERS.Shoulders - 8,
+			})
+		end
+	end
+	layout.peakCenter = { x = PEAK.x, z = PEAK.z }
+	layout.summitWallRadius = wallRadius
 
 	-- Tier outlines (world x, z, r; `down` = studs of solid cliff down to the tier below). Each
 	-- tier's main lobe is centred straight north of the ledge on its lip, so its rim is furthest
@@ -784,10 +1235,11 @@ do
 		end
 		return lobes
 	end
-	local peakMain = through(summitLedge, 55)
+	-- The peak: a sheer rock column from the shoulders up, round PEAK (the Summit spirals round it).
+	local peakMain = table.clone(PEAK_LOBES[1])
 	local peakLobes = {
 		withDown(peakMain, TIERS.Peak - TIERS.Shoulders),
-		withDown({ peakMain[1] + 10, peakMain[2] - 40, 40 }, TIERS.Peak - TIERS.Shoulders),
+		withDown(table.clone(PEAK_LOBES[2]), TIERS.Peak - TIERS.Shoulders),
 	}
 	local shoulderMain = through(spurLedge, 110)
 	local shoulderDown = TIERS.Shoulders - TIERS.TerraceHigh
@@ -936,7 +1388,40 @@ do
 	-- stages.
 	local loopWay = wayDown("LoopWayDown", loopLedge, 1, loop.pads, TIERS.Town)
 	local spurWay = wayDown("SpurWayDown", spurLedge, 1, spur.pads, TIERS.TerraceHigh)
-	local summitWay = wayDown("SummitWayDown", summitLedge, 1, summit.pads, TIERS.Shoulders)
+	-- The Summit's way down: off the lip's outer side, out past the spiral, a long drop onto the
+	-- shoulders.
+	local summitWay
+	do
+		local out = Vector3.new(summitLedge.x - PEAK.x, 0, summitLedge.z - PEAK.z)
+		local alongX = math.abs(out.X) >= math.abs(out.Z)
+		local side = if alongX then math.sign(out.X) else math.sign(out.Z)
+		local reach = 0
+		for _, pad in summit.pads do
+			local r = math.sqrt((pad.x - PEAK.x) ^ 2 + (pad.z - PEAK.z) ^ 2) + math.max(pad.sx, pad.sz) / 2
+			reach = math.max(reach, r)
+		end
+		local a, b, drop
+		if alongX then
+			local edge = summitLedge.x + side * summitLedge.sx / 2
+			local endX = PEAK.x + side * (reach + 14)
+			local z = summitLedge.z + 1
+			a, b, drop = v(edge, TIERS.Peak, z), v(endX, TIERS.Peak, z), v(endX + side * 6, TIERS.Shoulders, z + 4)
+		else
+			local edge = summitLedge.z + side * summitLedge.sz / 2
+			local endZ = PEAK.z + side * (reach + 14)
+			local x = summitLedge.x + 1
+			a, b, drop = v(x, TIERS.Peak, edge), v(x, TIERS.Peak, endZ), v(x + 4, TIERS.Shoulders, endZ + side * 6)
+		end
+		summitWay = {
+			name = "SummitWayDown",
+			from = summitLedge.name,
+			top = summitLedge.top,
+			width = 6,
+			lipHeight = 1,
+			points = { a, b },
+			dropTo = drop,
+		}
+	end
 
 	-- A deposit box (Cloud Mailbox) on the meadow beside each spawn ledge: in from the lip, on the
 	-- side away from the way down.
@@ -949,6 +1434,18 @@ do
 	local function openMeadow(x: number, z: number, top: number, clear: number): boolean
 		if not insideAny(tierLobes[top], x, z, 4) then
 			return false
+		end
+		-- Off the Summit's rock round the peak, by 4.
+		for _, list in { layout.peakShelves or {}, layout.peakSkirt or {} } do
+			for _, rock in list do
+				local dx, dz = x - rock.x, z - rock.z
+				local ax, az = math.cos(rock.yaw), -math.sin(rock.yaw)
+				local along = math.abs(dx * ax + dz * az) - rock.length / 2
+				local across = math.abs(dx * math.sin(rock.yaw) + dz * math.cos(rock.yaw)) - rock.width / 2
+				if math.max(along, across) < 4 then
+					return false
+				end
+			end
 		end
 		for t, lobes in tierLobes do
 			if t > top and insideAny(lobes, x, z, -4) then
@@ -964,13 +1461,28 @@ do
 		end
 		return true
 	end
-	local function boxBeside(zone, ledge, side: number)
-		-- Try spots round the ledge on its meadow, nearest first, favouring `side`.
+	-- How close (x, z) comes to any way down's walkway.
+	local function wayDistance(x: number, z: number): number
+		local best = math.huge
+		for _, way in { loopWay, spurWay, summitWay } do
+			local a, b = way.points[1], way.points[2]
+			local dx, dz = b.X - a.X, b.Z - a.Z
+			local t = math.clamp(((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1)
+			best = math.min(best, math.sqrt((x - a.X - t * dx) ^ 2 + (z - a.Z - t * dz) ^ 2))
+		end
+		return best
+	end
+	local function boxBeside(zone, ledge, side: number, clear: number?, minD: number?)
+		-- Try spots round the ledge on its meadow, nearest first, favouring `side`, `clear` studs
+		-- from the course and 8 from every way down.
 		for _, d in { 8, 12, 16, 20, 26, 32 } do
+			if d < (minD or 0) then
+				continue
+			end
 			for _, o in { { side, -1 }, { side, -0.5 }, { -side, -1 }, { side, 0 }, { -side, -0.5 }, { 0, -1 } } do
 				local x = ledge.x + o[1] * (ledge.sx / 2 + d)
 				local z = ledge.z - ledge.sz / 2 + o[2] * d
-				if openMeadow(x, z, ledge.top, 5) then
+				if openMeadow(x, z, ledge.top, clear or 5) and wayDistance(x, z) >= 8 then
 					return {
 						zone = zone,
 						layer = 2,
@@ -986,7 +1498,8 @@ do
 	end
 	layout.depositBoxes = {
 		boxBeside("Loop", loopLedge, -1),
-		boxBeside("Spur", spurLedge, -1),
+		-- (The Spur's box: well off the Summit's start, so its sign doesn't sit on the Summit's.)
+		boxBeside("Spur", spurLedge, 1, 10, 16),
 		boxBeside("Summit", summitLedge, -1),
 	}
 
@@ -1041,7 +1554,7 @@ do
 			arch = archOn(spurLedge),
 			wayDown = summitWay,
 			wayDownArch = wayArch(summitWay),
-			wayDownText = "walk off the end: a long drop to the kite field",
+			wayDownText = "walk off the end: a long drop to the shoulders",
 		},
 	}
 
@@ -1063,13 +1576,18 @@ do
 	for _, box in layout.depositBoxes do
 		table.insert(layout.keepClear, { box.x, box.z, 8 })
 	end
+	for _, list in { layout.peakShelves, layout.peakSkirt } do
+		for _, rock in list do
+			table.insert(layout.keepClear, { rock.x, rock.z, math.sqrt(rock.length ^ 2 + rock.width ^ 2) / 2 + 2 })
+		end
+	end
 
 	-- The zone board, on the lower town's street just west of the first rooftop.
 	layout.zoneBoard = { x = landing.x - 18, z = landing.z - 16, top = L }
 
-	-- The lift cloud: on the shoulders' meadow near the foot of the Summit. It carries a player whose
-	-- checkpoint is the Summit's rest pad back up to it (SkySpringService checks that on the server;
-	-- anyone else gets a toast). Nearest open spot to the foot, west side first.
+	-- The lift cloud: on the shoulders' meadow under the Summit's rest pad (round the back of the
+	-- peak). It carries a player whose checkpoint is the rest pad back up to it (SkySpringService
+	-- checks that on the server; anyone else gets a toast).
 	layout.summitRest = summitRest
 	do
 		local spots = {}
@@ -1082,12 +1600,15 @@ do
 			end
 			table.insert(spots, { zone.wayDown.dropTo.X, zone.wayDown.dropTo.Z, 14 })
 		end
+		-- Out from the peak past the rest pad, on the shoulders' meadow, clear of the spiral's rock
+		-- shelf (so the ride rises clear of it), nearest first, then a little either side.
+		local restAngle = angleAt(summitRest.x, summitRest.z)
 		local found
-		for _, d in { 18, 24, 30, 36, 44, 52 } do
-			for _, o in { { -1, 0 }, { -1, -0.5 }, { 1, 0 }, { 1, -0.5 }, { -0.7, -1 }, { 0.7, -1 } } do
-				local x = spurLedge.x + o[1] * (spurLedge.sx / 2 + d)
-				local z = spurLedge.z - spurLedge.sz / 2 + o[2] * d
-				local ok = openMeadow(x, z, TIERS.Shoulders, 10)
+		for _, r in { 82, 86, 90, 94, 98, 102, 106 } do
+			for _, da in { 0, -6, 6, -12, 12, -18, 18 } do
+				local a = restAngle + math.rad(da)
+				local x, z = PEAK.x + math.cos(a) * r, PEAK.z - math.sin(a) * r
+				local ok = openMeadow(x, z, TIERS.Shoulders, 10) and r >= wallRadius(a) + 24
 				for _, sp in spots do
 					if ok and (x - sp[1]) ^ 2 + (z - sp[2]) ^ 2 < sp[3] ^ 2 then
 						ok = false
@@ -1111,6 +1632,8 @@ do
 			sz = 8,
 			top = TIERS.Shoulders + 0.6,
 			to = summitRest.name,
+			-- The ride rises beside the rest pad on this side (out from the peak), then over onto it.
+			approach = Vector3.new(math.cos(restAngle), 0, -math.sin(restAngle)),
 		}
 		table.insert(layout.keepClear, { found[1], found[2], 10 })
 	end
@@ -1206,6 +1729,11 @@ do
 	avoidAt(layout.sailLoft.x, layout.sailLoft.z, 30)
 	avoidAt(layout.kiteField.x, layout.kiteField.z, layout.kiteField.r * 0.4 + 8)
 	avoidAt(layout.liftCloud.x, layout.liftCloud.z, 14)
+	for _, list in { layout.peakShelves, layout.peakSkirt, layout.peakOutcrops } do
+		for _, rock in list do
+			avoidAt(rock.x, rock.z, math.sqrt(rock.length ^ 2 + rock.width ^ 2) / 2 + 4)
+		end
+	end
 	local function clearOfAvoid(x: number, z: number, hx: number, hz: number, spotScale: number?)
 		for _, a in avoid do
 			local r = a[3]
