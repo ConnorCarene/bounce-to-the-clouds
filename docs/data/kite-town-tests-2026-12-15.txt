@@ -37,3 +37,22 @@ on the lower town, checkpoint LandingLedge
 fell off the west rim after 4.4s
   back at -18, 1027.3631591796875, -22 after 1.4s (checkpoint LandingLedge)
 walked off Summit_Rock20 (y 1308): now y=1156.1 floor Enum.Material.Sandstone checkpoint Spur_Rest
+
+## Batch 4 (houses pass): jump bot on staggered rooftops, same method
+3/3  LandingLedge -> Loop_Roof01  (Safe +4.5 gap 3)
+3/3  Loop_Roof02 -> Loop_Roof03  (Safe +4.5, staggered)
+3/3  Loop_Roof03 -> Loop_Roof04  (Safe flat, staggered)
+3/3  Loop_Roof04 -> Loop_Roof05  (SprintSafe 6.5, staggered)
+3/3  Loop_Roof08 -> Loop_Roof09  (Safe flat, staggered)
+3/3  Loop_Roof13 -> Loop_Roof14  (SprintSafe 6.5, staggered)
+3/3  Loop_Roof14 -> Loop_Roof15  (Safe +4.5, staggered)
+3/3  Loop_Roof17 -> Loop_Ledge  (Safe +1.5 onto Loop ledge)
+3/3  Spur_Low05 -> Spur_Low06  (Standard +4.5 after bridge, staggered)
+3/3  Spur_Low14 -> Spur_Low15  (Safe +4.5 after bridge, staggered)
+3/3  Spur_Low15 -> Spur_Low16  (Standard +4.5, staggered)
+3/3  Spur_High04 -> Spur_High05  (Safe +4.5 after bridge, staggered)
+3/3  Spur_High05 -> Spur_High06  (Standard +4.5, staggered)
+3/3  Spur_High08 -> Spur_High09  (Standard flat, staggered)
+3/3  Spur_High15 -> Spur_High16  (Safe +4.5, staggered)
+3/3  Spur_High16 -> Spur_High17  (Standard +4.5, staggered)
+auditZones(2) pass 107 jumps; auditTiers(2) pass 0 problems 0 shortcuts (now also checks the 74 houses); auditZones(1) pass. Place v165.

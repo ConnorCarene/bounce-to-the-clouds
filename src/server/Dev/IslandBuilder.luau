@@ -2080,7 +2080,8 @@ end
 -- posts at every hiding spot, drying lines on the lower town's greens, kites over the kite field,
 -- the sail loft on the east shoulder and the crow's nest on the peak, cloud banks over every tier's
 -- edge, and the course pieces' dressing (rock ledges, rope bridges, stone ledges, wooden ways down).
--- The rooftops stay plain blocks until the kite-workshop kit replaces them.
+-- The rooftops stay plain blocks (in a few tones, with windows) until the kite-workshop kit
+-- replaces them; lower wings and cosmetic house clusters (Layouts.houses) stagger the town.
 
 local KITE_COLORS = {
 	Color3.fromRGB(255, 110, 100),
@@ -2303,6 +2304,252 @@ local function dressLayer2(layout, parent: Instance)
 	end
 end
 
+-- Graybox houses (Layouts.Layer2.houses): plaster block, gable or flat roof, door and windows,
+-- sometimes a chimney. Wings hang off the course's rooftops; the rest stand in the clusters.
+local PLASTER = {
+	Color3.fromRGB(246, 238, 220),
+	Color3.fromRGB(250, 228, 190),
+	Color3.fromRGB(220, 232, 244),
+	Color3.fromRGB(244, 214, 210),
+	Color3.fromRGB(226, 236, 206),
+}
+local ROOFS = {
+	COLORS.roof,
+	COLORS.roofBlue,
+	Color3.fromRGB(110, 100, 98),
+	COLORS.gazeboRoof,
+	Color3.fromRGB(196, 132, 74),
+}
+local ROOFTOP_TONES = {
+	Color3.fromRGB(214, 104, 82),
+	Color3.fromRGB(200, 92, 74),
+	Color3.fromRGB(226, 128, 92),
+	Color3.fromRGB(190, 110, 90),
+}
+
+local function pick(list, k: number)
+	return list[(k - 1) % #list + 1]
+end
+
+-- Windows (and a door, at street level) on a block's two long faces: ghost panes just proud of the
+-- wall, one row per storey.
+local function windows(base: CFrame, sx: number, height: number, sz: number, parent: Instance, door: boolean)
+	local long, short = sx, sz
+	local turn = CFrame.new()
+	if sz > sx then
+		long, short = sz, sx
+		turn = CFrame.Angles(0, math.rad(90), 0)
+	end
+	local frame = base * turn
+	local rows = math.max(1, math.floor((height - 2) / 9 + 0.5))
+	local cols = math.max(1, math.floor(long / 6))
+	for _, side in { -1, 1 } do
+		for row = 1, rows do
+			local y = -height / 2 + (row - 1) * 9 + 5
+			if y + 1.5 > height / 2 - 0.5 then
+				break
+			end
+			for col = 1, cols do
+				local x = -long / 2 + (col - 0.5) * long / cols
+				local isDoor = door and side == 1 and row == 1 and col == math.ceil(cols / 2)
+				ghost({
+					Name = if isDoor then "Door" else "Window",
+					Size = if isDoor then Vector3.new(3, 6, 0.2) else Vector3.new(2.4, 3, 0.2),
+					CFrame = frame * CFrame.new(x, if isDoor then -height / 2 + 3 else y, side * (short / 2 + 0.1)),
+					Color = if isDoor then COLORS.door else COLORS.window,
+					Parent = parent,
+				})
+			end
+		end
+	end
+end
+
+local function house(h, parent: Instance, k: number)
+	local m = model(h.name, parent)
+	local height = h.top - h.bottom
+	local base = CFrame.new(h.x, h.bottom + height / 2, h.z) * CFrame.Angles(0, math.rad(h.yaw), 0)
+	part({
+		Name = "Body",
+		Size = Vector3.new(h.sx, height, h.sz),
+		CFrame = base,
+		Color = pick(PLASTER, k),
+		Material = Enum.Material.Plaster,
+		Parent = m,
+	})
+	windows(base, h.sx, height, h.sz, m, h.kind == "house")
+	local roofColor = pick(ROOFS, k * 7 + 3)
+	if h.roof == "gable" then
+		-- Two wedges meeting on a ridge along the long side, a stud of eave all round.
+		local long, short = h.sx, h.sz
+		local turn = CFrame.new()
+		if h.sz > h.sx then
+			long, short = h.sz, h.sx
+			turn = CFrame.Angles(0, math.rad(90), 0)
+		end
+		local rise = h.ridge - h.top
+		local top = base * CFrame.new(0, height / 2 + rise / 2, 0) * turn
+		local half = short / 2 + 0.5
+		for _, side in { -1, 1 } do
+			part({
+				Name = "Roof",
+				ClassName = "WedgePart",
+				Size = Vector3.new(long + 1, rise, half),
+				CFrame = top * CFrame.new(0, 0, side * half / 2) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0),
+				Color = roofColor,
+				Parent = m,
+			})
+		end
+		if h.kind == "house" and k % 3 == 0 then
+			part({
+				Name = "Chimney",
+				Size = Vector3.new(1.6, rise + 2, 1.6),
+				CFrame = top * CFrame.new(long / 4, 1, short / 4),
+				Color = COLORS.stone,
+				Material = Enum.Material.Brick,
+				Parent = m,
+			})
+		end
+	else
+		part({
+			Name = "Cap",
+			Size = Vector3.new(h.sx + 0.6, 0.6, h.sz + 0.6),
+			CFrame = base * CFrame.new(0, height / 2 + 0.3, 0),
+			Color = roofColor,
+			Parent = m,
+		})
+	end
+	return m
+end
+
+-- Bunting: a rope between two points with little pennants hanging off it.
+local function bunting(a: Vector3, b: Vector3, parent: Instance, k: number)
+	local m = model("Bunting", parent)
+	rope(a, b, m)
+	local n = math.max(2, math.floor((b - a).Magnitude / 2.2))
+	local along = (b - a).Unit
+	local face = along:Cross(Vector3.yAxis)
+	for i = 1, n - 1 do
+		local p = a:Lerp(b, i / n) - Vector3.new(0, 0.6, 0)
+		ghost({
+			Name = "Pennant",
+			ClassName = "WedgePart",
+			Size = Vector3.new(0.1, 1.2, 1),
+			CFrame = CFrame.lookAt(p, p + face) * CFrame.Angles(0, math.rad(90), math.rad(180)),
+			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	return m
+end
+
+-- The houses, bunting between near neighbours in each cluster (eave to eave) and across the
+-- course's streets (rooftop to rooftop, well over head height, never solid), and a couple of drying
+-- lines per cluster.
+local function buildHouses(layout, parent: Instance)
+	local f = folder("Houses", parent)
+	local wings = folder("RooftopWings", f)
+	local byCluster = {}
+	for k, h in layout.houses or {} do
+		if h.kind == "wing" then
+			house(h, wings, k)
+		else
+			local cf = byCluster[h.cluster] or folder(h.cluster, f)
+			byCluster[h.cluster] = cf
+			house(h, cf, k)
+		end
+	end
+	local deco = folder("Bunting", f)
+	local lines = folder("DryingLines", f)
+	local k = 0
+	for _, cl in layout.houseClusters or {} do
+		local list = {}
+		for _, h in layout.houses do
+			if h.cluster == cl.name then
+				table.insert(list, h)
+			end
+		end
+		local dried = 0
+		for i, a in list do
+			local best, bestD = nil, math.huge
+			for j, b in list do
+				local d = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+				if j ~= i and d < bestD then
+					best, bestD = b, d
+				end
+			end
+			if best and bestD < 36 and (i % 2 == 1 or bestD < 24) then
+				k += 1
+				local pa = Vector3.new(a.x, a.top + 0.5, a.z)
+				local pb = Vector3.new(best.x, best.top + 0.5, best.z)
+				bunting(pa, pb, deco, k)
+				-- A drying line in the street between them, wall to wall.
+				local dir = Vector3.new(best.x - a.x, 0, best.z - a.z)
+				local reachA = if math.abs(dir.X) > math.abs(dir.Z) then a.sx / 2 else a.sz / 2
+				local reachB = if math.abs(dir.X) > math.abs(dir.Z) then best.sx / 2 else best.sz / 2
+				local streetGap = bestD - reachA - reachB
+				if dried < 2 and streetGap > 7 and streetGap < 22 then
+					local u = dir.Unit
+					local base = layout.tiers[a.tier]
+					local la = Vector3.new(a.x, base, a.z) + u * (reachA + 2)
+					local lb = Vector3.new(best.x, base, best.z) - u * (reachB + 2)
+					if (lb - la).Magnitude > 4 then
+						dryingLine(la, lb, lines, k)
+						dried += 1
+					end
+				end
+			end
+		end
+	end
+	-- Across the course's streets: rooftops in neighbouring streets, joined high over the deck.
+	local roofs = {}
+	for _, zone in layout.zones do
+		for _, pad in zone.pads do
+			if pad.bottom and not pad.beam then
+				table.insert(roofs, pad)
+			end
+		end
+	end
+	local n = 0
+	for i, a in roofs do
+		for j = i + 2, #roofs do
+			local b = roofs[j]
+			if a.bottom == b.bottom and math.abs(a.x - b.x) < 6 and math.abs(a.z - b.z) > 12 and math.abs(a.z - b.z) < 24 then
+				n += 1
+				if n % 2 == 1 then
+					k += 1
+					bunting(
+						Vector3.new(a.x, a.top + 9, a.z),
+						Vector3.new(b.x, b.top + 9, b.z),
+						deco,
+						k
+					)
+				end
+				break
+			end
+		end
+	end
+end
+
+-- The course's rooftops in a few terracotta tones, with ghost windows on their walls.
+local function dressRooftops(layout, layer: Instance)
+	local k = 0
+	for _, zone in layout.zones do
+		local f = layer:FindFirstChild(zone.name)
+		for _, pad in zone.pads do
+			if not pad.bottom or pad.beam then
+				continue
+			end
+			local p = f and f:FindFirstChild(pad.name)
+			if p and p:IsA("BasePart") then
+				k += 1
+				p.Color = pick(ROOFTOP_TONES, k * 3)
+				p.Material = Enum.Material.Plaster
+				windows(p.CFrame, p.Size.X, p.Size.Y - 3, p.Size.Z, p, false)
+			end
+		end
+	end
+end
+
 -- Layer 2's sky, above layer 1's region: cleared in chunks before a rebuild.
 local function clearRegion(lo: Vector3, hi: Vector3)
 	local CHUNK = 256
@@ -2379,6 +2626,12 @@ function IslandBuilder.buildLayer2()
 	sailLoft(layout.sailLoft, props)
 	kiteField(layout.kiteField, props)
 	dressLayer2(layout, layer)
+	buildHouses(layout, layer)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local course = graybox and graybox:FindFirstChild(layout.folder)
+	if course then
+		dressRooftops(layout, course)
+	end
 	return layer
 end
 

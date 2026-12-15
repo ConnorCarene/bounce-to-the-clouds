@@ -741,10 +741,12 @@ local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart, isl
 	local volumes = layer:FindFirstChild("CheckpointVolumes") or folder("CheckpointVolumes", layer)
 	for i, lobe in island.lobes do
 		local x, z, r = lobe[1], lobe[2], lobe[3]
+		-- Over layer 2's houses too (Layouts.houseHeadroom), so a carried critter stays on a roof.
+		local houseTop = if layout.houseHeadroom then layout.houseHeadroom[island.name] or 0 else 0
 		boxVolume(
 			string.format("RouteZone_%sIsland%d", island.name, i),
 			Vector3.new(x - r, floorY - ROUTE_FLOOR_MARGIN, z - r),
-			Vector3.new(x + r, floorY + hillTop + ROUTE_HEADROOM, z + r),
+			Vector3.new(x + r, floorY + math.max(hillTop, houseTop) + ROUTE_HEADROOM, z + r),
 			"RouteZone",
 			routeZones,
 			index
@@ -1338,6 +1340,89 @@ function GrayboxBuilder.auditTiers(layerIndex)
 	end
 	for _, box in layout.depositBoxes do
 		onMeadow("deposit box " .. box.zone, tierAt[box.top], box.x, box.z, 3)
+	end
+	-- Houses (Layouts.houses): on their tier's meadow, overlapping nothing, and unable to skip a
+	-- jump: a wing stays 4.5 below its rooftop (ridge 1.5 below) and 12+ from every pad a player on
+	-- it could reach (bar its rooftop and that rooftop's two neighbours, which it may not touch); a
+	-- cluster house stays 14+ from every such pad. Hiding spots keep 10+ studs of open floor.
+	local byName = { [layout.landing.name] = layout.landing }
+	for _, pad in all do
+		byName[pad.name] = pad
+	end
+	local function halfExtents(h)
+		local c, s = math.abs(math.cos(math.rad(h.yaw))), math.abs(math.sin(math.rad(h.yaw)))
+		return c * h.sx / 2 + s * h.sz / 2, s * h.sx / 2 + c * h.sz / 2
+	end
+	local pads = table.clone(all)
+	table.insert(pads, layout.landing)
+	local houses = layout.houses or {}
+	for i, h in houses do
+		local hx, hz = halfExtents(h)
+		local own
+		for _, tier in tiers do
+			if tier.name == h.tier then
+				own = tier
+			end
+		end
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { 0, 0 } } do
+			local px, pz = h.x + c[1] * hx, h.z + c[2] * hz
+			if not inside(own, px, pz, 0.5) then
+				table.insert(problems, string.format("%s: off %s", h.name, h.tier))
+				break
+			end
+			local hit = false
+			for _, tier in tiers do
+				if tier.top > own.top and inside(tier, px, pz, -0.5) then
+					table.insert(problems, string.format("%s: inside %s's rock", h.name, tier.name))
+					hit = true
+				end
+			end
+			if hit then
+				break
+			end
+		end
+		local near = {}
+		for _, name in h.near or {} do
+			near[name] = true
+		end
+		if h.kind == "wing" then
+			local roof = byName[h.of]
+			if h.top > roof.top - 4.5 + 0.01 or h.ridge > roof.top - 1.5 + 0.01 then
+				table.insert(problems, string.format("%s: too tall for %s", h.name, h.of))
+			end
+		end
+		local clear = if h.kind == "wing" then layout.houseClear.wing else layout.houseClear.house
+		for _, pad in pads do
+			if pad.name == h.of then
+				continue
+			end
+			local dx = math.max(math.abs(h.x - pad.x) - hx - pad.sx / 2, 0)
+			local dz = math.max(math.abs(h.z - pad.z) - hz - pad.sz / 2, 0)
+			local gap = math.sqrt(dx * dx + dz * dz)
+			if near[pad.name] then
+				if gap < 1.5 - 0.01 then
+					table.insert(problems, string.format("%s: touches %s", h.name, pad.name))
+				end
+			elseif pad.top <= h.ridge + 7.5 and pad.top >= h.bottom and gap < clear - 0.01 then
+				table.insert(problems, string.format("%s: %.1f from %s (needs %d)", h.name, gap, pad.name, clear))
+			end
+		end
+		for j = i + 1, #houses do
+			local o = houses[j]
+			local ox, oz = halfExtents(o)
+			if math.abs(h.x - o.x) < hx + ox and math.abs(h.z - o.z) < hz + oz then
+				table.insert(problems, string.format("%s overlaps %s", h.name, o.name))
+			end
+		end
+		for name, spots in layout.hideSpots do
+			for k, spot in spots do
+				local dx = math.max(math.abs(spot[1] - h.x) - hx, 0)
+				local dz = math.max(math.abs(spot[2] - h.z) - hz, 0)
+				if name == h.tier and dx * dx + dz * dz < 100 then
+					table.insert(problems, string.format("%s: on hide spot %s%d", h.name, name, k))
+				end
+			end
+		end
 	end
 	-- Shortcuts.
 	for i = 1, #all do

@@ -47,6 +47,21 @@ Rooftops are plain blocks (storey 9, half-storey steps 4.5, footprints 12/16/20 
 - Graybox only: no filler houses between rooftops, no real kite-town buildings yet.
 - Older dev tests (LayerTests, SkySpringTests, CarryTests, SpawnTeleportTests) still name the old layer 2 parts.
 
+## Houses pass (2026-12-15, place v165)
+
+Connor found the town too uniform. Changes:
+
+- **Staggered streets:** rooftops along an east-west street now sit up to 3 studs off the street line, always away from the next street up (so they never crowd it). The roof a street turns onto sets the line. Gaps along the street are unchanged. Each roof still overlaps the next by 8+ studs of its 14-stud depth, so every jump stays straight.
+- **Lower wings:** 35 one- to three-half-storey annexes on the course's rooftops (`Layouts.Layer2.houses`, kind `wing`), so the skyline steps instead of reading as one staircase. A wing is at least 4.5 below its rooftop (gable ridge 1.5 below). It doesn't touch the roofs it's jumped from or to, and it stays 12+ studs (past Tight sprint reach) from every other pad a player on it could jump onto. The rooftops themselves now come in four terracotta tones with windows.
+- **Cosmetic clusters:** 39 houses in 8 clusters (footprints 10-20, some turned 90°, yaw jitter ±6°, 1 to 3 storeys, gable or flat roofs, doors, windows, chimneys): EastSkirt 4 and WestSkirt 6 on the lower town, TerraceWest 2 and TerraceEast 5 on the lower terrace, UpperWest 4 on the upper terrace, KiteField 8 and SailLoft 6 on the shoulders, and PeakHamlet 4 on the peak's north shelf. Each is 14+ studs from every pad it could reach, and clear of the hunt spots (22 studs; 13 on the peak), nooks, boxes, ways down, the landing and the deck. The two terrace clusters are small because the terraces are narrow there.
+- **Bunting and drying lines:** 38 bunting lines (between neighbours in the clusters, and high across the course's streets; never solid) and 11 drying lines in the clusters' streets.
+- `GrayboxBuilder.auditTiers(2)` now checks every house against these rules. Each tier's route zone now reaches over its houses (`houseHeadroom`), so a critter carried across a roof isn't dropped. Checkpoint volumes are unchanged.
+- **Not done:** no yaw on the course rooftops themselves (the jump audits measure axis-aligned boxes). No Summit rest pad either: a fall from the Summit lands you on a lower tier alive, and that tier's checkpoint volume resets your checkpoint, so a rest pad there wouldn't save progress without a design change (for example a catch net or a "back to rest" cloud).
+
+![Overview](screenshots/kite-town/v2-overview.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)
+
+Houses pass: [overview](screenshots/kite-town/v2-overview.jpg) · [overview west](screenshots/kite-town/v2-overview-west.jpg) · [Loop](screenshots/kite-town/v2-loop-lower-town.jpg) · [Spur](screenshots/kite-town/v2-spur-rooftops.jpg) · [Summit](screenshots/kite-town/v2-summit-face.jpg) · [east skirt](screenshots/kite-town/v2-east-skirt-houses.jpg) · [kite field](screenshots/kite-town/v2-kitefield-houses.jpg) · [sail loft](screenshots/kite-town/v2-sailloft-houses.jpg) · [peak hamlet](screenshots/kite-town/v2-peak-hamlet.jpg)

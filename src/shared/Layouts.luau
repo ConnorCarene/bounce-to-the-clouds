@@ -509,10 +509,61 @@ do
 	-- Lays a stage's rooftops. Each step is { band, dir, rise, width } (a rooftop, `width` along the
 	-- street by ROOF_DEPTH), { "beam", dir, length } (a string bridge) or { "walk", dir, width } (the
 	-- rooftop at the far end of a bridge, level with it).
+	-- Rooftops along an east-west street are staggered off the street line by up to 3 studs (the
+	-- next roof still overlaps by 8+ of its 14-stud depth, so every jump stays straight; gaps along
+	-- the street are unchanged). The roof a street turns onto sets the line.
+	local STAGGER = { 2.5, -2, 1.5, -3, 3, -1, 2, -2.5, 0.5, -1.5, 3, -0.5 }
+	local staggerAt = 0
+	local streetRoofs = {}
 	local function roofs(c, prefix: string, ground: number, steps)
+		local lastDir, line = nil, nil
 		for i, step in steps do
 			local name = string.format("%s%02d", prefix, i)
 			local kind, dir = step[1], step[2]
+			local cross = nil
+			if kind ~= "beam" and dir == lastDir and (dir == "E" or dir == "W") and line then
+				-- Streets stack 3 studs apart, so a stagger that would crowd the street before (closer
+				-- than 1.5) is halved or dropped.
+				staggerAt += 1
+				local want = STAGGER[(staggerAt - 1) % #STAGGER + 1]
+				local width = if kind == "walk" then step[3] else step[4]
+				local from = c.last
+				local gap = if kind == "walk" then 0 else gapFor(kind, step[3]) or ObbyKit.Bands[kind].gap
+				local x = from.x + ObbyKit.Dirs[dir].X * (from.sx / 2 + gap + width / 2)
+				-- Away from the street the course turns onto next (it is built after this roof).
+				local away = 0
+				for k = i + 1, #steps do
+					if steps[k][2] == "N" then
+						away = 1
+						break
+					elseif steps[k][2] == "S" then
+						away = -1
+						break
+					end
+				end
+				local tries = if away == 0
+					then { want, -want, want / 2, -want / 2, 0 }
+					else { away * math.abs(want), away * math.abs(want) / 2, 0 }
+				for _, try in tries do
+					local z = line + try
+					local clear = true
+					for _, other in streetRoofs do
+						if
+							other.bottom == ground
+							and math.abs(other.x - x) < (other.sx + width) / 2 + 1.5
+							and math.abs(other.z - z) < (other.sz + ROOF_DEPTH) / 2 + 1.5
+							and other ~= from
+						then
+							clear = false
+							break
+						end
+					end
+					if clear or try == 0 then
+						cross = z
+						break
+					end
+				end
+			end
 			if kind == "beam" then
 				c.beam(name .. "_String", dir, step[3])
 			elseif kind == "walk" then
@@ -523,7 +574,13 @@ do
 					gap = gapFor(kind, step[3]),
 					bottom = ground,
 					color = "roof",
+					cross = cross,
 				})
+			end
+			table.insert(streetRoofs, c.last)
+			if dir ~= lastDir then
+				lastDir = dir
+				line = c.last.z
 			end
 		end
 	end
@@ -994,6 +1051,297 @@ do
 
 	-- The zone board, on the lower town's street just west of the first rooftop.
 	layout.zoneBoard = { x = landing.x - 18, z = landing.z - 16, top = L }
+
+	-- Houses: lower wings on the course's rooftops (so the streets' skyline steps instead of reading
+	-- as one staircase) and cosmetic clusters round the island. Solid scenery, placed so none can
+	-- skip a jump (GrayboxBuilder.auditTiers checks the same rules):
+	--   - a wing is 4.5+ below its rooftop (its gable ridge 1.5+ below), touches no other pad, and
+	--     is 12+ studs (past Tight sprint reach) from every pad a player on it could jump onto,
+	--     except its own rooftop and the two it is jumped from and to
+	--   - a cluster house is 14+ studs from every such pad
+	--   - all stand on their tier's meadow, clear of the tier above, the hunt spots (with their
+	--     kite posts and drying lines), nooks, boxes, ways down, the landing and the deck
+	-- Each house: { name, kind = "wing" | "house", tier, x, z, sx, sz, yaw (degrees), bottom, top,
+	-- roof = "gable" | "flat", ridge, of = rooftop name (wings), near = { pad names }, cluster }.
+	-- IslandBuilder builds them, with bunting between neighbours and a few drying lines.
+	local STOREY = 9
+	local WING_CLEAR = 12
+	local HOUSE_CLEAR = 14
+	local houseRng = Random.new(20261215)
+	local houses = {}
+	local coursePads = { landing }
+	for _, zone in layout.zones do
+		for _, pad in zone.pads do
+			table.insert(coursePads, pad)
+		end
+	end
+	local tierIndex = {}
+	for i, name in layout.tierOrder do
+		tierIndex[name] = i
+	end
+	local tierAtTop = {}
+	for name, top in TIERS do
+		tierAtTop[top] = name
+	end
+	local function extents(h)
+		local c, s = math.abs(math.cos(math.rad(h.yaw))), math.abs(math.sin(math.rad(h.yaw)))
+		return c * h.sx / 2 + s * h.sz / 2, s * h.sx / 2 + c * h.sz / 2
+	end
+	local function onTier(tierName: string, x: number, z: number, hx: number, hz: number, margin: number)
+		local above = layout.tierOrder[tierIndex[tierName] + 1]
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } } do
+			local px, pz = x + c[1] * hx, z + c[2] * hz
+			if not insideAny(layout.islandLobes[tierName], px, pz, margin) then
+				return false
+			end
+			if above and insideAny(layout.islandLobes[above], px, pz, -margin) then
+				return false
+			end
+		end
+		return true
+	end
+	local avoid = {}
+	local function avoidAt(x: number, z: number, r: number)
+		table.insert(avoid, { x, z, r })
+	end
+	for _, spots in layout.hideSpots do
+		for _, s in spots do
+			avoidAt(s[1], s[2], 22)
+		end
+	end
+	for _, n in layout.strayNooks do
+		avoidAt(n[1], n[2], 12)
+	end
+	for _, b in layout.depositBoxes do
+		avoidAt(b.x, b.z, 10)
+	end
+	for _, zone in layout.zones do
+		for _, p in zone.wayDown.points do
+			avoidAt(p.X, p.Z, 8)
+		end
+		avoidAt(zone.wayDown.dropTo.X, zone.wayDown.dropTo.Z, 14)
+		for _, nook in zone.nooks do
+			avoidAt(nook.x, nook.z, 12)
+		end
+	end
+	avoidAt(landing.x, landing.z, 30)
+	avoidAt(layout.deck.x, layout.deck.z, 24)
+	avoidAt(layout.zoneBoard.x, layout.zoneBoard.z, 8)
+	avoidAt(layout.crowsNest.x, layout.crowsNest.z, 16)
+	avoidAt(layout.sailLoft.x, layout.sailLoft.z, 30)
+	avoidAt(layout.kiteField.x, layout.kiteField.z, layout.kiteField.r * 0.4 + 8)
+	local function clearOfAvoid(x: number, z: number, hx: number, hz: number, spotScale: number?)
+		for _, a in avoid do
+			local r = a[3]
+			if spotScale and r == 22 then
+				r *= spotScale
+			end
+			local dx = math.max(math.abs(x - a[1]) - hx, 0)
+			local dz = math.max(math.abs(z - a[2]) - hz, 0)
+			if dx * dx + dz * dz < r * r then
+				return false
+			end
+		end
+		return true
+	end
+	local function clearOfHouses(x: number, z: number, hx: number, hz: number, street: number)
+		for _, h in houses do
+			local bhx, bhz = extents(h)
+			if math.abs(x - h.x) < hx + bhx + street and math.abs(z - h.z) < hz + bhz + street then
+				return false
+			end
+		end
+		return true
+	end
+	-- Pads a player standing on (x, z, top..ridge) could reach: anything up to 7.5 above the ridge
+	-- and not below the house's street.
+	local function clearOfPads(x: number, z: number, hx: number, hz: number, bottom: number, ridge: number, clear: number, near)
+		for _, pad in coursePads do
+			local dx = math.max(math.abs(x - pad.x) - hx - pad.sx / 2, 0)
+			local dz = math.max(math.abs(z - pad.z) - hz - pad.sz / 2, 0)
+			local gap = math.sqrt(dx * dx + dz * dz)
+			if near and near[pad.name] then
+				if near[pad.name] == "own" then
+					continue
+				end
+				if gap < 1.5 then
+					return false
+				end
+			elseif pad.top <= ridge + 7.5 and pad.top >= bottom and gap < clear then
+				return false
+			end
+		end
+		return true
+	end
+	local byFrom = {}
+	for _, pad in coursePads do
+		if pad.from then
+			byFrom[pad.from] = pad
+		end
+	end
+	local byName = {}
+	for _, pad in coursePads do
+		byName[pad.name] = pad
+	end
+
+	-- Wings on the rooftops: up to two each, on sides that face neither neighbour.
+	local SIDES = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
+	for _, pad in coursePads do
+		if not pad.bottom or pad.beam or not tierAtTop[pad.bottom] then
+			continue
+		end
+		local near = { [pad.name] = "own" }
+		local blocked = {}
+		local neighbours = {}
+		table.insert(neighbours, byName[pad.from or ""])
+		table.insert(neighbours, byFrom[pad.name])
+		for _, other in neighbours do
+			near[other.name] = "neighbour"
+			local ox, oz = other.x - pad.x, other.z - pad.z
+			if math.abs(ox) > math.abs(oz) then
+				blocked[if ox > 0 then "E" else "W"] = true
+			else
+				blocked[if oz > 0 then "S" else "N"] = true
+			end
+		end
+		local sides = {}
+		for name in SIDES do
+			if not blocked[name] then
+				table.insert(sides, name)
+			end
+		end
+		table.sort(sides)
+		houseRng:Shuffle(sides)
+		local wings = 0
+		local want = if houseRng:NextNumber() < 0.8 then (if houseRng:NextNumber() < 0.4 then 2 else 1) else 0
+		for _, side in sides do
+			if wings >= want then
+				break
+			end
+			local s = SIDES[side]
+			local along = if s[1] ~= 0 then pad.sz else pad.sx
+			for _ = 1, 6 do
+				local a = ({ 6, 8, 10 })[houseRng:NextInteger(1, 3)]
+				if a > along - 2 then
+					continue
+				end
+				local d = ({ 6, 7, 9 })[houseRng:NextInteger(1, 3)]
+				local off = houseRng:NextNumber(-(along - a) / 2, (along - a) / 2)
+				local drop = ({ 4.5, 9, 9, 13.5 })[houseRng:NextInteger(1, 4)]
+				local top = pad.top - drop
+				if top - pad.bottom < 5 then
+					drop, top = 4.5, pad.top - 4.5
+					if top - pad.bottom < 5 then
+						break
+					end
+				end
+				local h = {
+					kind = "wing",
+					of = pad.name,
+					tier = tierAtTop[pad.bottom],
+					yaw = 0,
+					bottom = pad.bottom,
+					top = top,
+				}
+				if s[1] ~= 0 then
+					h.sx, h.sz = d, a
+					h.x = pad.x + s[1] * (pad.sx / 2 + d / 2 - 1)
+					h.z = pad.z + off
+				else
+					h.sx, h.sz = a, d
+					h.x = pad.x + off
+					h.z = pad.z + s[2] * (pad.sz / 2 + d / 2 - 1)
+				end
+				h.roof = if houseRng:NextNumber() < 0.6 then "gable" else "flat"
+				h.ridge = if h.roof == "gable" then top + 3 else top
+				local hx, hz = h.sx / 2, h.sz / 2
+				if
+					onTier(h.tier, h.x, h.z, hx, hz, 1)
+					and clearOfAvoid(h.x, h.z, hx, hz, 0.6)
+					and clearOfHouses(h.x, h.z, hx, hz, 1)
+					and clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, WING_CLEAR, near)
+				then
+					h.near = {}
+					for name in near do
+						table.insert(h.near, name)
+					end
+					table.sort(h.near)
+					h.name = string.format("%s_Wing%d", pad.name, wings + 1)
+					table.insert(houses, h)
+					wings += 1
+					break
+				end
+			end
+		end
+	end
+
+	-- Cosmetic clusters (world x, z, radius; `inner` keeps a middle free).
+	local peakShelf = peakLobes[2]
+	local CLUSTERS = {
+		{ name = "EastSkirt", tier = "Town", x = 155, z = -80, r = 42, count = 9 },
+		{ name = "WestSkirt", tier = "Town", x = -85, z = -75, r = 34, count = 7 },
+		{ name = "TerraceWest", tier = "TerraceLow", x = -60, z = -150, r = 28, count = 6 },
+		{ name = "TerraceEast", tier = "TerraceLow", x = 130, z = -145, r = 30, count = 7 },
+		{ name = "UpperWest", tier = "TerraceHigh", x = -80, z = -250, r = 32, count = 7 },
+		{ name = "KiteField", tier = "Shoulders", x = kiteField[1], z = kiteField[2], r = 66, inner = 36, count = 8 },
+		{ name = "SailLoft", tier = "Shoulders", x = sailLoft[1], z = sailLoft[2], r = 56, inner = 30, count = 6 },
+		{ name = "PeakHamlet", tier = "Peak", x = peakShelf[1], z = peakShelf[2] - 10, r = 30, count = 4, small = true },
+	}
+	layout.houseClusters = {}
+	for _, cl in CLUSTERS do
+		local placed = 0
+		for _ = 1, 400 do
+			if placed >= cl.count then
+				break
+			end
+			local angle = houseRng:NextNumber(0, 2 * math.pi)
+			local inner = (cl.inner or 0) / cl.r
+			local rr = math.sqrt(houseRng:NextNumber(inner * inner, 1)) * cl.r
+			local w = if cl.small then ({ 10, 12 })[houseRng:NextInteger(1, 2)] else ({ 12, 16, 20 })[houseRng:NextInteger(1, 3)]
+			local d = if cl.small then 10 else 14
+			local turned = houseRng:NextNumber() < 0.5
+			local storeys = if cl.small
+				then ({ 1, 1.5 })[houseRng:NextInteger(1, 2)]
+				else ({ 1, 1.5, 2, 2, 2.5, 3 })[houseRng:NextInteger(1, 6)]
+			local h = {
+				kind = "house",
+				cluster = cl.name,
+				tier = cl.tier,
+				x = cl.x + math.cos(angle) * rr,
+				z = cl.z + math.sin(angle) * rr,
+				sx = if turned then d else w,
+				sz = if turned then w else d,
+				yaw = houseRng:NextNumber(-6, 6),
+				bottom = TIERS[cl.tier],
+			}
+			h.top = h.bottom + STOREY * storeys
+			h.roof = if houseRng:NextNumber() < 0.75 then "gable" else "flat"
+			h.ridge = if h.roof == "gable" then h.top + math.min(h.sx, h.sz) * 0.4 else h.top
+			local hx, hz = extents(h)
+			if
+				onTier(h.tier, h.x, h.z, hx, hz, 3)
+				and clearOfAvoid(h.x, h.z, hx, hz, if cl.small then 0.6 else nil)
+				and clearOfHouses(h.x, h.z, hx, hz, 4)
+				and clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+			then
+				placed += 1
+				h.name = string.format("%s_House%d", cl.name, placed)
+				table.insert(houses, h)
+			end
+		end
+		table.insert(layout.houseClusters, { name = cl.name, tier = cl.tier, x = cl.x, z = cl.z, houses = placed })
+	end
+	layout.houses = houses
+	layout.houseClear = { wing = WING_CLEAR, house = HOUSE_CLEAR }
+	-- How tall the houses stand above each tier (GrayboxBuilder raises the tier's route zone over
+	-- them, so a player carrying a critter across a roof keeps it).
+	layout.houseHeadroom = {}
+	for _, h in houses do
+		local above = h.ridge - h.bottom
+		layout.houseHeadroom[h.tier] = math.max(layout.houseHeadroom[h.tier] or 0, above)
+		local hx, hz = extents(h)
+		table.insert(layout.keepClear, { h.x, h.z, math.sqrt(hx * hx + hz * hz) + 3 })
+	end
 
 	-- Catch clouds: the CatchCloud volume (drop rule) from 60 to 8 below the town, round the whole
 	-- island and 150 studs past it, and a soft cloud floor 50 below that returns you to the landing
