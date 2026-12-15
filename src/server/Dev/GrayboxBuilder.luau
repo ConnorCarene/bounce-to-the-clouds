@@ -1128,7 +1128,31 @@ function GrayboxBuilder.buildLayer(layerIndex: number)
 	if old then
 		old:Destroy()
 	end
-	return buildLayer2(root)
+	local layer = buildLayer2(root)
+	-- If the islands already carry the hillside kit's course dressing (IslandBuilder.kitCourse:
+	-- kit houses, string bridges and rest pads built round these pads), the new pads must be
+	-- invisible like the ones they replace. A visible pad top sits exactly on the kit deck it is
+	-- dressed as, and the two flicker against each other (z-fighting) as the camera moves.
+	local islands = Workspace:FindFirstChild("SkyIslands")
+	local dressed = islands
+		and islands:FindFirstChild(Layouts.Layer2.folder)
+		and islands[Layouts.Layer2.folder]:FindFirstChild("CourseHouses")
+	if dressed then
+		for _, zone in Layouts.Layer2.zones do
+			local zf = layer:FindFirstChild(zone.name)
+			for _, pad in zone.pads do
+				local part = zf and zf:FindFirstChild(pad.name)
+				if
+					part
+					and part:IsA("BasePart")
+					and (pad.beam or pad.bottom or pad.name == "Summit_Rest" or pad.name == "Spur_Rest")
+				then
+					part.Transparency = 1
+				end
+			end
+		end
+	end
+	return layer
 end
 
 local function layerFolder(layout)

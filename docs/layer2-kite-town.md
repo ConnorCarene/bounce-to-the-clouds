@@ -140,6 +140,13 @@ At the foot of the town's north-east cliff, the wall up to the lower terrace (en
 ![The gap](screenshots/kite-town/v8-cave-gap.jpg)
 ![Inside](screenshots/kite-town/v8-cave-inside.jpg)
 
+## Rooftop colour flicker fix (2026-12-15, place v183)
+
+The course pads stay as invisible collision inside the kit houses. `GrayboxBuilder.buildLayer(2)` rebuilt them visible (Transparency 0) whenever the graybox was rebuilt after the islands, which happened for the v182 save. Their faces then sat exactly on the kit houses' walls and decks, so the terracotta pad and the plaster wall flickered through each other (z-fighting) as the camera moved. `buildLayer(2)` now hides the rooftop, beam and rest pads again whenever the islands carry the kit's course dressing, so the build order no longer matters.
+
+![Before](screenshots/kite-town/v9-before-rooftop-close.jpg)
+![After](screenshots/kite-town/v9-after-rooftop-close.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)
