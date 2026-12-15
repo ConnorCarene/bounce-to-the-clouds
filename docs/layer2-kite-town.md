@@ -71,6 +71,18 @@ Connor chose the lift-cloud option:
 
 ![Rest pad and lift cloud](screenshots/kite-town/v3-summit-rest-and-lift.jpg)
 
+## Kites and alleys (2026-12-15, place v169)
+
+Connor asked for "more kites and some alleys".
+
+- **Alleys** (`Layouts.Layer2.alleys`): one in each of six clusters (lower town east and west, lower terrace east, upper terrace west, kite field, sail loft). Each is a 5-stud lane between two facing rows of houses, about 50 studs long, with a 6-stud dog-leg halfway and a 4×7 dead-end nook holding two crates and a cloth line (a good spot for a future stray nook). The lanes are cobbles in the terrain itself. Bunting and laundry are strung across them every 7 studs, 11-12.5 studs up. 39 alley houses and 6 crates go through the same checks as the cluster houses (14+ studs from any reachable pad, clear of hunts, boxes, ways down, landing, deck and lift cloud). `auditTiers(2)` also checks every lane is on its tier with nothing standing on it. The peak hamlet and the narrow west terrace have no alley. There are no steps, because the tiers are flat where the alleys are.
+- **Kites:** 42 new scenery kites in four shapes (diamond, delta, box, long-tail), 4-6 parts each. They fly from masts on every other cluster house (18-33 up), 8 higher ones over the kite field, and big show kites (10-13 studs, 70-110 up) from the sail loft's lookout, the crow's nest and the clusters. All fly downwind (`WIND`) and stay 25+ studs from the hunt spots and 20+ (show kites 30+) from the course. They're never on short posts, so they don't look like the hunt's kite posts. Bunting lines got two kite tails each, and every fourth cloth on a drying line is a little hung kite.
+- **Sway:** each kite is a `Sway` model pivoted on its tether. `Spinners` bobs it on the player's device at 20 Hz within 450 studs of the camera. Cost in Studio: about 0.64 ms per update for 42 kites.
+- **Parts:** the layer 2 island scenery went from 3013 to 3915 instances (3377 BaseParts).
+
+![Kites over the terraces](screenshots/kite-town/v4-kites-over-terraces.jpg)
+![An alley on the lower town](screenshots/kite-town/v4-alley-east-skirt.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)

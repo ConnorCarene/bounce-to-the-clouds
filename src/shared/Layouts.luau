@@ -1158,7 +1158,8 @@ do
 		tierAtTop[top] = name
 	end
 	local function extents(h)
-		local c, s = math.abs(math.cos(math.rad(h.yaw))), math.abs(math.sin(math.rad(h.yaw)))
+		local yaw = math.rad(h.yaw or 0)
+		local c, s = math.abs(math.cos(yaw)), math.abs(math.sin(yaw))
 		return c * h.sx / 2 + s * h.sz / 2, s * h.sx / 2 + c * h.sz / 2
 	end
 	local function onTier(tierName: string, x: number, z: number, hx: number, hz: number, margin: number)
@@ -1362,11 +1363,200 @@ do
 		{ name = "SailLoft", tier = "Shoulders", x = sailLoft[1], z = sailLoft[2], r = 56, inner = 30, count = 6 },
 		{ name = "PeakHamlet", tier = "Peak", x = peakShelf[1], z = peakShelf[2] - 10, r = 30, count = 4, small = true },
 	}
+	-- Alleys: in each cluster (not the peak's hamlet), a 5-stud lane between two facing rows of
+	-- houses, with a dog-leg (the lane jogs sideways 6 studs halfway) and a dead-end nook off it
+	-- with crates and a drying line. Ground-level walking space only: the pavers are flat, and the
+	-- houses and crates follow the cluster rules (14+ studs from any reachable pad). Each alley
+	-- piece: { kind = "lane" | "jog" | "nook", cluster, tier, x, z, sx, sz, axis = "x" | "z", top }.
+	local ALLEY = 5
+	layout.alleys = {}
+	local function overlapsList(list, x, z, hx, hz, street)
+		for _, o in list do
+			local ox, oz = extents(o)
+			if math.abs(x - o.x) < hx + ox + street and math.abs(z - o.z) < hz + oz + street then
+				return true
+			end
+		end
+		return false
+	end
+	local function placeAlley(cl)
+		local bottom = TIERS[cl.tier]
+		for _ = 1, 60 do
+			local alongX = houseRng:NextNumber() < 0.5
+			local ux, uz = if alongX then 1 else 0, if alongX then 0 else 1
+			local nx, nz = -uz, ux
+			local angle = houseRng:NextNumber(0, 2 * math.pi)
+			local rr = if cl.inner then (cl.inner + cl.r) / 2 else houseRng:NextNumber(0, cl.r * 0.35)
+			local cx, cz = cl.x + math.cos(angle) * rr, cl.z + math.sin(angle) * rr
+			local l1, l2 = houseRng:NextInteger(26, 34), houseRng:NextInteger(16, 22)
+			local jog = if houseRng:NextNumber() < 0.5 then -6 else 6
+			local sx0, sz0 = cx - ux * (l1 + l2) / 2, cz - uz * (l1 + l2) / 2
+			local segs = {
+				{ x = sx0, z = sz0, len = l1 },
+				{ x = sx0 + ux * l1 + nx * jog, z = sz0 + uz * l1 + nz * jog, len = l2 },
+			}
+			local nookT, nookSide, nookDepth = l1 * 0.5, if houseRng:NextNumber() < 0.5 then -1 else 1, 7
+			local pieces, cand = {}, {}
+			local function rect(kind, x, z, along, across)
+				table.insert(pieces, {
+					kind = kind,
+					cluster = cl.name,
+					tier = cl.tier,
+					x = x,
+					z = z,
+					sx = if alongX then along else across,
+					sz = if alongX then across else along,
+					axis = if alongX then "x" else "z",
+					top = bottom,
+				})
+			end
+			for _, seg in segs do
+				rect("lane", seg.x + ux * seg.len / 2, seg.z + uz * seg.len / 2, seg.len, ALLEY)
+			end
+			-- The jog: a square of lane across the step between the two segments.
+			local jx, jz = sx0 + ux * l1 + nx * jog / 2, sz0 + uz * l1 + nz * jog / 2
+			table.insert(pieces, {
+				kind = "jog",
+				cluster = cl.name,
+				tier = cl.tier,
+				x = jx,
+				z = jz,
+				sx = ALLEY + math.abs(jog) * math.abs(nx),
+				sz = ALLEY + math.abs(jog) * math.abs(nz),
+				axis = if alongX then "x" else "z",
+				top = bottom,
+			})
+			local nookX = sx0 + ux * nookT + nx * nookSide * (ALLEY / 2 + nookDepth / 2)
+			local nookZ = sz0 + uz * nookT + nz * nookSide * (ALLEY / 2 + nookDepth / 2)
+			rect("nook", nookX, nookZ, 4, nookDepth)
+			pieces[#pieces].side = nookSide
+			-- Houses lining both sides of each segment (a gap left for the nook).
+			for si, seg in segs do
+				for _, side in { -1, 1 } do
+					local t = 0
+					while t < seg.len - 6 do
+						local w = ({ 8, 10, 12 })[houseRng:NextInteger(1, 3)]
+						if t + w > seg.len then
+							w = seg.len - t
+						end
+						if si == 1 and side == nookSide and t < nookT + 2.5 and t + w > nookT - 2.5 then
+							t = nookT + 2.5
+							continue
+						end
+						local d = ({ 10, 12 })[houseRng:NextInteger(1, 2)]
+						local off = ALLEY / 2 + d / 2
+						local storeys = ({ 1, 1.5, 2, 2, 2.5 })[houseRng:NextInteger(1, 5)]
+						local h = {
+							kind = "house",
+							cluster = cl.name,
+							tier = cl.tier,
+							x = seg.x + ux * (t + w / 2) + nx * side * off,
+							z = seg.z + uz * (t + w / 2) + nz * side * off,
+							sx = if alongX then w else d,
+							sz = if alongX then d else w,
+							yaw = 0,
+							bottom = bottom,
+							alley = true,
+						}
+						h.top = bottom + STOREY * storeys
+						h.roof = if houseRng:NextNumber() < 0.7 then "gable" else "flat"
+						h.ridge = if h.roof == "gable" then h.top + math.min(h.sx, h.sz) * 0.4 else h.top
+						table.insert(cand, h)
+						t += w + houseRng:NextNumber(0.5, 2)
+					end
+				end
+			end
+			-- Crates at the nook's dead end.
+			for k, o in { -0.9, 1 } do
+				local size = if k == 1 then 3 else 2.5
+				local c = {
+					kind = "crate",
+					cluster = cl.name,
+					tier = cl.tier,
+					x = sx0 + ux * (nookT + o) + nx * nookSide * (ALLEY / 2 + nookDepth - size / 2 - 0.3),
+					z = sz0 + uz * (nookT + o) + nz * nookSide * (ALLEY / 2 + nookDepth - size / 2 - 0.3),
+					sx = size,
+					sz = size,
+					yaw = 0,
+					bottom = bottom,
+				}
+				c.top = bottom + size
+				c.ridge = c.top
+				c.roof = "flat"
+				table.insert(cand, c)
+			end
+			-- Keep the houses that fit; the lanes must all fit.
+			local ok = true
+			for _, piece in pieces do
+				local hx, hz = piece.sx / 2, piece.sz / 2
+				if
+					not onTier(cl.tier, piece.x, piece.z, hx, hz, 2)
+					or not clearOfAvoid(piece.x, piece.z, hx, hz, 0.6)
+					or overlapsList(houses, piece.x, piece.z, hx, hz, 0.5)
+				then
+					ok = false
+					break
+				end
+			end
+			if not ok then
+				continue
+			end
+			local keep = {}
+			for _, h in cand do
+				local hx, hz = extents(h)
+				local hitsLane = false
+				for _, piece in pieces do
+					if
+						math.abs(h.x - piece.x) < hx + piece.sx / 2 - 0.01
+						and math.abs(h.z - piece.z) < hz + piece.sz / 2 - 0.01
+						and not (h.kind == "crate" and piece.kind == "nook")
+					then
+						hitsLane = true
+					end
+				end
+				if
+					not hitsLane
+					and onTier(h.tier, h.x, h.z, hx, hz, 2)
+					and clearOfAvoid(h.x, h.z, hx, hz, 0.6)
+					and not overlapsList(houses, h.x, h.z, hx, hz, 1)
+					and not overlapsList(keep, h.x, h.z, hx, hz, 0.2)
+					and clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+				then
+					table.insert(keep, h)
+				end
+			end
+			local houseCount = 0
+			for _, h in keep do
+				if h.kind == "house" then
+					houseCount += 1
+				end
+			end
+			if houseCount >= 6 then
+				local n, crates = 0, 0
+				for _, h in keep do
+					if h.kind == "house" then
+						n += 1
+						h.name = string.format("%s_AlleyHouse%d", cl.name, n)
+					else
+						crates += 1
+						h.name = string.format("%s_Crate%d", cl.name, crates)
+					end
+					table.insert(houses, h)
+				end
+				for _, piece in pieces do
+					table.insert(layout.alleys, piece)
+				end
+				return houseCount
+			end
+		end
+		return 0
+	end
 	layout.houseClusters = {}
 	for _, cl in CLUSTERS do
+		local alleyHouses = if cl.small then 0 else placeAlley(cl)
 		local placed = 0
 		for _ = 1, 400 do
-			if placed >= cl.count then
+			if placed >= cl.count - math.floor(alleyHouses / 2) then
 				break
 			end
 			local angle = houseRng:NextNumber(0, 2 * math.pi)
@@ -1397,6 +1587,7 @@ do
 				onTier(h.tier, h.x, h.z, hx, hz, 3)
 				and clearOfAvoid(h.x, h.z, hx, hz, if cl.small then 0.6 else nil)
 				and clearOfHouses(h.x, h.z, hx, hz, 4)
+				and not overlapsList(layout.alleys, h.x, h.z, hx, hz, 3)
 				and clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
 			then
 				placed += 1
@@ -1404,7 +1595,10 @@ do
 				table.insert(houses, h)
 			end
 		end
-		table.insert(layout.houseClusters, { name = cl.name, tier = cl.tier, x = cl.x, z = cl.z, houses = placed })
+		table.insert(
+			layout.houseClusters,
+			{ name = cl.name, tier = cl.tier, x = cl.x, z = cl.z, houses = placed + alleyHouses, alleyHouses = alleyHouses }
+		)
 	end
 	layout.houses = houses
 	layout.houseClear = { wing = WING_CLEAR, house = HOUSE_CLEAR }

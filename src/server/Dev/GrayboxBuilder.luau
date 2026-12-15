@@ -1452,6 +1452,44 @@ function GrayboxBuilder.auditTiers(layerIndex)
 			end
 		end
 	end
+	-- Alleys (Layouts.alleys): flat pavers on their tier, clear of the tier above, and no house on
+	-- them (crates only in their nook). Crates are in layout.houses, so they had the house checks.
+	for _, piece in layout.alleys or {} do
+		local label = string.format("%s alley %s at (%.0f, %.0f)", piece.cluster, piece.kind, piece.x, piece.z)
+		local own
+		for _, tier in tiers do
+			if tier.name == piece.tier then
+				own = tier
+			end
+		end
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { 0, 0 } } do
+			local px, pz = piece.x + c[1] * piece.sx / 2, piece.z + c[2] * piece.sz / 2
+			if not inside(own, px, pz, 0.5) then
+				table.insert(problems, label .. ": off " .. piece.tier)
+				break
+			end
+			local hit = false
+			for _, tier in tiers do
+				if tier.top > own.top and inside(tier, px, pz, -0.5) then
+					table.insert(problems, string.format("%s: inside %s's rock", label, tier.name))
+					hit = true
+				end
+			end
+			if hit then
+				break
+			end
+		end
+		for _, h in houses do
+			local hx, hz = halfExtents(h)
+			if
+				math.abs(h.x - piece.x) < hx + piece.sx / 2 - 0.01
+				and math.abs(h.z - piece.z) < hz + piece.sz / 2 - 0.01
+				and not (h.kind == "crate" and piece.kind == "nook")
+			then
+				table.insert(problems, string.format("%s: %s stands on it", label, h.name))
+			end
+		end
+	end
 	-- Shortcuts.
 	for i = 1, #all do
 		for j = i + 3, #all do

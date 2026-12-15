@@ -2151,10 +2151,101 @@ local function dryingLine(a: Vector3, b: Vector3, parent: Instance, k: number)
 	local n = math.floor((b - a).Magnitude / 3)
 	for i = 1, n - 1 do
 		local p = ta:Lerp(tb, i / n) - Vector3.new(0, 1.1, 0)
+		local hungKite = (i + k) % 4 == 0
+		ghost({
+			Name = if hungKite then "HungKite" else "Cloth",
+			Size = if hungKite then Vector3.new(1.7, 1.7, 0.1) else Vector3.new(1.8, 2, 0.1),
+			CFrame = CFrame.lookAt(p, p + (tb - ta):Cross(Vector3.yAxis))
+				* (if hungKite then CFrame.Angles(0, 0, math.rad(45)) else CFrame.new()),
+			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	return m
+end
+
+-- Scenery kites (Connor, 2026-12-15: "more kites"). They fly high on long strings from rooftop
+-- masts, the kite field, the sail loft and the crow's nest, never from a short post at ledge
+-- height (that's the hunt's hiding-spot marker), and keep away from the hunt clusters and the
+-- course. Few parts each (string, sail, two to four tail bits), ghosts, all downwind. Each is a
+-- Sway model pivoted on its tether; Spinners bobs it on players' devices.
+local WIND = Vector3.new(0.8, 0, -0.6).Unit
+local KITE_SHAPES = { "diamond", "delta", "box", "tail" }
+
+local function sceneryKite(tether: Vector3, height: number, out: number, size: number, shape: string, k: number, parent: Instance)
+	local m = model("SceneryKite", parent)
+	local at = tether + WIND * out + Vector3.new(0, height, 0)
+	local color = KITE_COLORS[(k % #KITE_COLORS) + 1]
+	local accent = KITE_COLORS[((k + 2) % #KITE_COLORS) + 1]
+	local face = CFrame.lookAt(at, at - WIND)
+	rope(tether, at, m)
+	local tails = 2
+	if shape == "delta" then
+		for _, side in { -1, 1 } do
+			ghost({
+				Name = "Sail",
+				ClassName = "WedgePart",
+				Size = Vector3.new(0.15, size, size * 0.55),
+				CFrame = face * CFrame.new(side * size * 0.27, 0, 0) * CFrame.Angles(0, math.rad(if side == 1 then 90 else -90), 0),
+				Color = if side == 1 then color else accent,
+				Parent = m,
+			})
+		end
+		tails = 1
+	elseif shape == "box" then
+		for i, dy in { size * 0.3, -size * 0.3 } do
+			ghost({
+				Name = "Cell",
+				Size = Vector3.new(size * 0.5, size * 0.32, size * 0.5),
+				CFrame = face * CFrame.new(0, dy, 0),
+				Color = if i == 1 then color else accent,
+				Transparency = 0.15,
+				Parent = m,
+			})
+		end
+		tails = 1
+	else
+		ghost({
+			Name = "Sail",
+			Size = Vector3.new(size, size, 0.15),
+			CFrame = face * CFrame.Angles(0, 0, math.rad(45)),
+			Color = color,
+			Parent = m,
+		})
+		tails = if shape == "tail" then 4 else 2
+	end
+	for i = 1, tails do
+		ghost({
+			Name = "Tail",
+			Size = Vector3.new(size * 0.18, size * 0.5, 0.1),
+			CFrame = face * CFrame.new(0, -size * 0.75 - (i - 0.5) * size * 0.5, 0) * CFrame.Angles(
+				0,
+				0,
+				math.rad(if i % 2 == 0 then 20 else -20)
+			),
+			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	m.WorldPivot = CFrame.lookAt(tether, tether + WIND)
+	m:SetAttribute("SwayAngle", 1.5 + (k % 3) * 0.75)
+	m:SetAttribute("SwayPhase", k * 1.37)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	CollectionService:AddTag(m, "Sway")
+	return m
+end
+
+-- Laundry or cloth on a line between two points (no posts): across alleys and nooks.
+local function clothLine(a: Vector3, b: Vector3, parent: Instance, k: number)
+	local m = model("ClothLine", parent)
+	rope(a, b, m)
+	local n = math.max(2, math.floor((b - a).Magnitude / 2.4))
+	for i = 1, n - 1 do
+		local p = a:Lerp(b, i / n) - Vector3.new(0, 1, 0)
 		ghost({
 			Name = "Cloth",
-			Size = Vector3.new(1.8, 2, 0.1),
-			CFrame = CFrame.lookAt(p, p + (tb - ta):Cross(Vector3.yAxis)),
+			Size = Vector3.new(1.4, 1.8, 0.1),
+			CFrame = CFrame.lookAt(p, p + (b - a):Cross(Vector3.yAxis)),
 			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
 			Parent = m,
 		})
@@ -2366,6 +2457,17 @@ end
 
 local function house(h, parent: Instance, k: number)
 	local m = model(h.name, parent)
+	if h.kind == "crate" then
+		part({
+			Name = "Crate",
+			Size = Vector3.new(h.sx, h.top - h.bottom, h.sz),
+			CFrame = CFrame.new(h.x, (h.top + h.bottom) / 2, h.z) * CFrame.Angles(0, math.rad(k * 17 % 20), 0),
+			Color = Color3.fromRGB(176, 128, 84),
+			Material = Enum.Material.WoodPlanks,
+			Parent = m,
+		})
+		return m
+	end
 	local height = h.top - h.bottom
 	local base = CFrame.new(h.x, h.bottom + height / 2, h.z) * CFrame.Angles(0, math.rad(h.yaw), 0)
 	part({
@@ -2436,6 +2538,17 @@ local function bunting(a: Vector3, b: Vector3, parent: Instance, k: number)
 			Size = Vector3.new(0.1, 1.2, 1),
 			CFrame = CFrame.lookAt(p, p + face) * CFrame.Angles(0, math.rad(90), math.rad(180)),
 			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
+			Parent = m,
+		})
+	end
+	-- Two kite tails streaming off the line.
+	for _, u in { 1 / 3, 2 / 3 } do
+		local p = a:Lerp(b, u) - Vector3.new(0, 1.4, 0)
+		ghost({
+			Name = "KiteTail",
+			Size = Vector3.new(0.3, 2, 0.1),
+			CFrame = CFrame.lookAt(p, p + face) * CFrame.Angles(0, 0, math.rad(12)),
+			Color = KITE_COLORS[((k + 3) % #KITE_COLORS) + 1],
 			Parent = m,
 		})
 	end
@@ -2550,6 +2663,125 @@ local function dressRooftops(layout, layer: Instance)
 	end
 end
 
+-- Alleys (Layouts.Layer2.alleys): cobbles in the ground, with bunting and laundry strung across
+-- the lanes overhead (ghosts, well over head height) and a cloth line across each nook.
+local function buildAlleys(layout, parent: Instance)
+	local f = folder("Alleys", parent)
+	local k = 0
+	for _, a in layout.alleys or {} do
+		local m = model(string.format("%s_%s", a.cluster, a.kind), f)
+		-- Cobbles in the terrain itself (a paver part would have the meadow's grass poking through).
+		local region = Region3.new(
+			Vector3.new(a.x - a.sx / 2, a.top - 4, a.z - a.sz / 2),
+			Vector3.new(a.x + a.sx / 2, a.top + 2, a.z + a.sz / 2)
+		):ExpandToGrid(4)
+		for _, grass in { Enum.Material.Grass, Enum.Material.LeafyGrass } do
+			terrain:ReplaceMaterial(region, 4, grass, Enum.Material.Cobblestone)
+		end
+		local alongX = a.axis == "x"
+		if a.kind == "lane" then
+			local len = if alongX then a.sx else a.sz
+			local width = if alongX then a.sz else a.sx
+			local t = -len / 2 + 4
+			while t < len / 2 - 2 do
+				k += 1
+				local mid = Vector3.new(a.x, a.top + 11 + (k % 2) * 1.5, a.z)
+					+ (if alongX then Vector3.new(t, 0, 0) else Vector3.new(0, 0, t))
+				local across = if alongX then Vector3.new(0, 0, width / 2 + 0.6) else Vector3.new(width / 2 + 0.6, 0, 0)
+				if k % 2 == 0 then
+					bunting(mid - across, mid + across, m, k)
+				else
+					clothLine(mid - across, mid + across, m, k)
+				end
+				t += 7
+			end
+		elseif a.kind == "nook" then
+			local width = if alongX then a.sx else a.sz
+			local mid = Vector3.new(a.x, a.top + 7.5, a.z)
+			local across = if alongX then Vector3.new(width / 2 + 0.6, 0, 0) else Vector3.new(0, 0, width / 2 + 0.6)
+			k += 1
+			clothLine(mid - across, mid + across, m, k)
+		end
+	end
+	return f
+end
+
+-- Kites everywhere but the hunt clusters and the course: from masts on every other cluster house,
+-- more over the kite field, and big show kites high over the terraces and the peak.
+local function buildSceneryKites(layout, parent: Instance)
+	local f = folder("SceneryKites", parent)
+	local spots = {}
+	for _, list in layout.hideSpots do
+		for _, s in list do
+			table.insert(spots, s)
+		end
+	end
+	local pads = { layout.landing }
+	for _, zone in layout.zones do
+		for _, pad in zone.pads do
+			table.insert(pads, pad)
+		end
+	end
+	local function clear(p: Vector3, fromSpots: number, fromPads: number): boolean
+		for _, s in spots do
+			if (p.X - s[1]) ^ 2 + (p.Z - s[2]) ^ 2 < fromSpots * fromSpots then
+				return false
+			end
+		end
+		for _, pad in pads do
+			local dx = math.max(math.abs(p.X - pad.x) - pad.sx / 2, 0)
+			local dz = math.max(math.abs(p.Z - pad.z) - pad.sz / 2, 0)
+			if dx * dx + dz * dz < fromPads * fromPads then
+				return false
+			end
+		end
+		return true
+	end
+	local count = 0
+	local function fly(tether: Vector3, height: number, out: number, size: number, k: number, padClear: number?)
+		local at = tether + WIND * out + Vector3.new(0, height, 0)
+		if not clear(tether, 25, padClear or 20) or not clear(at, 25, padClear or 20) then
+			return
+		end
+		count += 1
+		sceneryKite(tether, height, out, size, KITE_SHAPES[(k % #KITE_SHAPES) + 1], k, f)
+	end
+	-- Masts on every other cluster house (not the crates or the rooftop wings beside the course).
+	local k = 0
+	for i, h in layout.houses or {} do
+		if h.kind == "house" and i % 2 == 0 then
+			k += 1
+			local base = Vector3.new(h.x, h.ridge, h.z)
+			column(base - Vector3.new(0, 0.5, 0), 4.5, 0.35, COLORS.timber, f, false).Name = "KiteMast"
+			fly(base + Vector3.new(0, 4, 0), 18 + (k % 4) * 5, 10 + (k % 3) * 3, 2.6 + (k % 3) * 0.6, k)
+		end
+	end
+	-- More over the kite field, higher than its own.
+	local field = layout.kiteField
+	for j = 1, 8 do
+		local a = j * 0.79 + 0.3
+		local stake = Vector3.new(field.x + math.cos(a) * field.r * 0.55, field.top, field.z + math.sin(a) * field.r * 0.55)
+		fly(stake, 40 + (j % 4) * 8, 18, 4.5 + (j % 2) * 1.5, j + 20)
+	end
+	-- Show kites: big, high over the terraces and the peak, from the sail loft's lookout, the crow's
+	-- nest and the clusters.
+	local loft = layout.sailLoft
+	local nest = layout.crowsNest
+	local tethers = {
+		Vector3.new(loft.x + 16, loft.top + 12.5, loft.z),
+		Vector3.new(nest.x, nest.top + 26, nest.z),
+	}
+	for _, c in layout.houseClusters or {} do
+		if c.houses > 0 then
+			table.insert(tethers, Vector3.new(c.x, layout.tiers[c.tier], c.z))
+		end
+	end
+	for j, t in tethers do
+		fly(t, 70 + (j % 3) * 20, 30, 10 + (j % 3) * 1.5, j + 40, 30)
+	end
+	return f, count
+end
+
 -- Layer 2's sky, above layer 1's region: cleared in chunks before a rebuild.
 local function clearRegion(lo: Vector3, hi: Vector3)
 	local CHUNK = 256
@@ -2627,6 +2859,9 @@ function IslandBuilder.buildLayer2()
 	kiteField(layout.kiteField, props)
 	dressLayer2(layout, layer)
 	buildHouses(layout, layer)
+	buildAlleys(layout, layer)
+	local _, kites = buildSceneryKites(layout, layer)
+	layer:SetAttribute("SceneryKites", kites)
 	local graybox = Workspace:FindFirstChild("Graybox")
 	local course = graybox and graybox:FindFirstChild(layout.folder)
 	if course then
