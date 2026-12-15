@@ -1,0 +1,51 @@
+# Springboard training
+
+Connor's design (2026-12-15): train Bounce on a springboard with a timing mini game, and pay Coins to upgrade the board into new tiers with new looks. First pass: the Wooden Board with the full training loop and a working Coins upgrade path.
+
+## Where things are
+
+| What | File |
+|---|---|
+| Every number (speed-up, max multiplier, zone sizes, miss penalty, board tiers, placement) | `src/shared/TrainingConfig.luau` |
+| Boards on the plots, sessions, Bounce gains, Coins upgrades, server checks | `src/server/Services/TrainingService.luau` |
+| The ring mini game UI, input, character bob | `src/client/Ui/TrainingGame.luau` |
+| Saved tier | `data.boardTier` in `PlayerData` (default 1, no schema bump) |
+
+## How it plays
+
+- Every nest plot has a springboard at its back-left corner (`Placement.Offset`). An empty plot shows the Wooden Board; your plot shows your tier.
+- Walk onto it and press **Train** (only shows on your own board). You're held on the deck and bob up and down. The phone's thumbstick and jump button hide, and Space stops jumping.
+- A ring with a green zone and a gold **Perfect** zone in its middle. A white hand spins from 12 o'clock, clockwise first.
+- **Tap anywhere** (phone), **Space** (PC), a click, or gamepad A while the hand is in the zone:
+  - Good or Perfect: +Bounce, streak +1, the hand speeds up ×1.07 (max 360°/s, from 140°/s), turns round, and the zone jumps 100–230° ahead. The zone narrows 0.5° a hit (26° to 16° half-width). From a streak of 5 it also creeps towards the hand at 25°/s.
+  - Miss (tapped outside the zone, or the hand swept right past it): streak, speed and zone width reset, and taps are ignored for 0.5 s.
+- Bounce per hit = 1 × board multiplier × streak multiplier (1 + 0.1 per hit in a row, max ×3) × (Perfect ? 2 : 1), rounded.
+- **Upgrade** button (in the training panel) buys the next tier with Coins; the board is rebuilt in the new look under you. **Stop** ends training. Walking/teleporting away, dying, carrying a critter or a Sky Spring flight also stop it.
+
+## Board tiers
+
+Multipliers from design-plan.md §4; costs rescaled to the ×50-a-floor economy (first guesses). Only the Wooden Board has its intended look; the rest are placeholder looks built from three shapes (Plank, Coil, Trampoline) until the art pass.
+
+| Tier | Name | Cost | Multiplier |
+|---|---|---|---|
+| 1 | Wooden Board | free | ×1 |
+| 2 | Coil Spring | 250 | ×3 |
+| 3 | Trampoline | 50K | ×10 |
+| 4 | Spring Stack | 3M | ×35 |
+| 5 | Jet Spring | 150M | ×120 |
+| 6 | Comet Coil | 7.5B | ×400 |
+| 7 | Star Spring | 400B | ×1,500 |
+
+## Anti-cheat
+
+The game state runs on both sides from the server's seed, so the zone jumps to the same place without a round trip. The client sends each tap with the hand's angle. The server keeps its own copy moving on its own clock and only believes a tap within 0.3 s of travel of where its hand is; it owns the streak and Bounce, ignores taps in the miss lockout, refuses hits under 0.12 s apart, and counts a sweep-past it detects itself as a miss. A cheat can at best claim Perfect on every honest pass (bounded by the real hand speed).
+
+## Studio testing
+
+- Workspace attribute `TrainStart` (any value): starts every player training.
+- Workspace attribute `TrainAutoplay` = `perfect` / `good` / `miss` / `none`: the client taps for you.
+- Workspace attribute `BoardTier` (number): sets every player's tier (saved).
+
+Tested 2026-12-15 in Studio: perfect autoplay held a 29-hit streak to ×3.0 and max speed; good hits gave the expected rounded gains; misses reset the streak; upgrade to Coil Spring spent 250 Coins, rebuilt the board, and the tier survived a stop/replay. Not yet tried on a real phone.
+
+![Training](screenshots/training/w_train.jpg)

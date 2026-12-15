@@ -76,6 +76,7 @@ export type Data = {
 	nextCritterId: number,
 	pen: { number }, -- critter id per pen slot, 0 = empty
 	penTier: number, -- pen size/look/slots tier (Config.Pen.Tiers); upgrades will raise it
+	boardTier: number, -- springboard tier (TrainingConfig.Boards), bought with Coins (TrainingService)
 	bounce: number,
 	highestLayerReached: number,
 	abilities: { [string]: boolean }, -- unlocked movement abilities, e.g. Sprint = true (AbilityService)
@@ -96,6 +97,7 @@ local function template(): Data
 		nextCritterId = 1,
 		pen = {},
 		penTier = 1,
+		boardTier = 1,
 		bounce = 0,
 		highestLayerReached = 1,
 		abilities = {},

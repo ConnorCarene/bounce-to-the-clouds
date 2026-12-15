@@ -17,6 +17,7 @@ local PlotTeleportService = require(Services.PlotTeleportService)
 local SkySpringService = require(Services.SkySpringService)
 local SpawnTeleportService = require(Services.SpawnTeleportService)
 local StrayService = require(Services.StrayService)
+local TrainingService = require(Services.TrainingService)
 
 PlotService.start()
 CritterInventory.start()
@@ -34,6 +35,8 @@ SpawnTeleportService.start()
 CheckpointService.start()
 CloudEdgeService.start()
 StrayService.start()
+-- After SkySpringService (Bounce) and EconomyService (Coins).
+TrainingService.start()
 -- Last: every service has registered PlayerData.onLoaded by now, so none misses a player's load.
 PlayerData.start()
 
