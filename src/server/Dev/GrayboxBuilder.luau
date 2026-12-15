@@ -49,6 +49,8 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
+local Layer1Pois = require(script.Parent.Layer1Pois)
+
 local GrayboxBuilder = {}
 
 GrayboxBuilder.Layouts = Layouts
@@ -369,8 +371,12 @@ local function buildArches(layout, parent)
 		-- Different label heights so the two signs never overlap on screen.
 		label(beam, text, color, Vector3.new(0, labelHeight, 0))
 	end
-	arch("SafeArch", COLORS.safeArch, "🛡 SAFE PATH", layout.safeArch, 2.5)
-	arch("FastArch", COLORS.fastArch, "⚡ FAST DROP", layout.fastArch, 6)
+	if layout.safeArch then
+		arch("SafeArch", COLORS.safeArch, "🛡 SAFE PATH", layout.safeArch, 2.5)
+	end
+	if layout.fastArch then
+		arch("FastArch", COLORS.fastArch, "⚡ FAST DROP", layout.fastArch, 6)
+	end
 end
 
 local function spawnMarker(name, position, layout, parent, zone)
@@ -512,9 +518,13 @@ local function buildRoutes(layout, layer)
 		)
 	end
 
-	buildPath("SafePath", layout.safePath, layout, layer)
+	-- Layer 1's layout B has no safe path or fast drop (deposit boxes, the lake and the slide
+	-- replaced them); layer 2 still has both.
+	if layout.safePath then
+		buildPath("SafePath", layout.safePath, layout, layer)
+	end
 	local fast = folder("FastDrop", layer)
-	for _, pad in layout.fastDrop do
+	for _, pad in layout.fastDrop or {} do
 		buildPad(pad, layout, fast, COLORS.fast)
 	end
 	buildArches(layout, layer)
@@ -524,14 +534,19 @@ local function buildRoutes(layout, layer)
 		jumpZone(string.format("RouteZone_Climb%02d", i), layout.climb[i], layout.climb[i + 1], routeZones, index)
 	end
 	padZone("RouteZone_CritterLedge", ledge, routeZones, index)
-	pathZones("RouteZone_SafePath", layout.safePath, routeZones, index)
+	if layout.safePath then
+		pathZones("RouteZone_SafePath", layout.safePath, routeZones, index)
+	end
+	for _, box in layout.routeBoxes or {} do
+		boxVolume("RouteZone_" .. box.name, box.min, box.max, "RouteZone", routeZones, index)
+	end
 	-- Drops home (layer 1, whose island is too high to ramp down from): the air from the safe
 	-- path's end and the fast drop's exit pad down to the hub ground.
 	for _, drop in layout.homeDrops or {} do
 		boxVolume("RouteZone_" .. drop.name, drop.min, drop.max, "RouteZone", routeZones, index)
 	end
 	local fastChain = { gates[layout.fastStart] or ledge }
-	for _, pad in layout.fastDrop do
+	for _, pad in layout.fastDrop or {} do
 		table.insert(fastChain, pad)
 	end
 	for i = 1, #fastChain - 1 do
@@ -895,8 +910,21 @@ local function buildLayer1(root)
 	layer:SetAttribute("BaseY", layout.base)
 	local routeZones, fast = buildRoutes(layout, layer)
 	buildZones(layout, layer, routeZones)
-	buildLane("SafeLane", layout.safeLane, layer.SafePath)
-	buildLane("FastLane", layout.fastLane, fast)
+	if layout.safeLane then
+		buildLane("SafeLane", layout.safeLane, layer.SafePath)
+	end
+	if layout.fastLane then
+		buildLane("FastLane", layout.fastLane, fast)
+	end
+	-- Layout B's pieces: deposit boxes, the lake's mound and hop lanes, the Lake Leap, the Hill
+	-- Slide and the Sky Swing.
+	Layer1Pois.build(layout, layer, routeZones, {
+		makePart = makePart,
+		helperVolume = helperVolume,
+		boxVolume = boxVolume,
+		label = label,
+		folder = folder,
+	})
 
 	-- Catch clouds: the CatchCloud volume plus a visible soft-cloud floor on the ground. Their tops
 	-- are below the root height of a character standing on the start pad (1 + ~3.4), but above one
@@ -1154,6 +1182,47 @@ function GrayboxBuilder.auditZones(layerIndex)
 	return jumps, allOk
 end
 
+-- The lake's Giant Cloud Mound can never skip the course: the top of a bounce (from the built
+-- trampoline, plus how high a character's feet already are) stays under the lowest plateau's meadow
+-- minus a margin, and the nearest plateau rim is farther than any drift in the air at sprint speed
+-- (Config.Abilities.Sprint, or 30 if that is lower) for the whole bounce. Returns a report and whether both hold.
+function GrayboxBuilder.auditLake(layerIndex)
+	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	if not layout.mound then
+		return {}, true
+	end
+	local layer = layerFolder(layout)
+	local trampoline = layer:FindFirstChild("MoundTrampoline", true)
+	assert(trampoline, "no MoundTrampoline built")
+	local g = Workspace.Gravity
+	local top = trampoline:GetAttribute("TopY")
+	local rise = trampoline:GetAttribute("BounceHeight")
+	local apex = top + rise
+	local airTime = 2 * math.sqrt(2 * rise / g)
+	local speed = math.max(Config.Abilities.Sprint.Speed, 30)
+	local drift = speed * airTime
+	local lowestTop, nearestRim = math.huge, math.huge
+	for _, name in Islands.Order.Layer1 do
+		local island = Islands.placed("Layer1", name)
+		lowestTop = math.min(lowestTop, island.top)
+		for _, lobe in island.lobes do
+			local d = math.sqrt((lobe[1] - trampoline.Position.X) ^ 2 + (lobe[2] - trampoline.Position.Z) ^ 2) - lobe[3]
+			nearestRim = math.min(nearestRim, d)
+		end
+	end
+	local heightOk = apex < lowestTop - 6
+	local reachOk = nearestRim > drift + trampoline.Size.Y
+	return {
+		apex = apex,
+		lowestPlateau = lowestTop,
+		nearestRim = nearestRim,
+		drift = drift,
+		heightOk = heightOk,
+		reachOk = reachOk,
+	},
+		heightOk and reachOk
+end
+
 -- Distance (horizontal) from a point to a polyline (segments first..last), and its height there.
 local function nearestOnPath(points, p, first, last)
 	local best, bestY = math.huge, nil
@@ -1180,6 +1249,9 @@ GrayboxBuilder.StandardBand = { minGap = 5, maxGap = 7, minLanding = 4 }
 
 function GrayboxBuilder.auditFastDrop(layerIndex)
 	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	if not layout.fastDrop or not layout.safePath then
+		return {}, true -- layout B: no fast drop
+	end
 	local layer = layerFolder(layout)
 	local parts = {
 		if layout.fastStart

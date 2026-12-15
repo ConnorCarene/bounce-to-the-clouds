@@ -9,6 +9,7 @@
 	A carried critter is dropped: landing out on the clouds is a fall.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -70,8 +71,10 @@ local function checkPlayer(player: Player, now: number)
 		outsideSince[player] = nil
 		return
 	end
-	-- Standing (not mid-fall) out on the clouds?
-	if not CloudEdgeService.isOutside(root.Position) or not Zones.floorHit(character, root) then
+	-- Standing (not mid-fall) out on the clouds? The lake's hop clouds and mound (tag LakePlay) are
+	-- meant to be stood on, out past the wall.
+	local hit = CloudEdgeService.isOutside(root.Position) and Zones.floorHit(character, root)
+	if not hit or CollectionService:HasTag(hit.Instance, "LakePlay") then
 		outsideSince[player] = nil
 		return
 	end

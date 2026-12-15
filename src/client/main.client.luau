@@ -1,5 +1,6 @@
 -- Client entry point. Runs once per player in StarterPlayerScripts.
 
+local Bouncers = require(script.Parent.Movement.Bouncers)
 local JumpAssist = require(script.Parent.Movement.JumpAssist)
 local SkyFlight = require(script.Parent.Movement.SkyFlight)
 local Sprint = require(script.Parent.Movement.Sprint)
@@ -17,6 +18,7 @@ local SkyThemes = require(script.Parent.Visuals.SkyThemes)
 local Spinners = require(script.Parent.Visuals.Spinners)
 
 JumpAssist.start()
+Bouncers.start()
 SkyThemes.start()
 Spinners.start()
 task.spawn(Sprint.start)

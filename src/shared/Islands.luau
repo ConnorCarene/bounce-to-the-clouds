@@ -1,6 +1,7 @@
 --[[
-	Islands: the big sky islands as data (docs/sky-islands-layer1.md). One main island per zone, each
-	at least 500 studs across; the obby stages in Layouts join them. IslandBuilder (server,
+	Islands: the big sky islands as data (docs/sky-islands-layer1.md). One plateau per zone, each
+	at least 500 studs across; Layouts places them in a crescent round the cloud lake and joins them
+	with cliffs (layout B). IslandBuilder (server,
 	Studio-only) builds the terrain and props from this table, and GrayboxBuilder reads the hiding
 	spots and the island outlines for the gameplay pieces (spawn markers, hiding spots, route zones,
 	checkpoint volumes).
@@ -40,6 +41,7 @@
 	              random free spot whenever it rolls a new critter. Each is on flat meadow (off every
 	              hill) with ~10 studs of open floor around it for the decoy clouds.
 	  spawns      how many critters hide on the island at once (the zone's spawn count).
+	  cave        (Daisy) the Waterfall Cave: room, mouth and stairs rectangles, floor depth.
 	  subIslands  { x, z, r, dy }: small floating islands round the main one, r studs across the
 	              middle and dy studs above (or below, negative) its meadow. Scenery for now: a
 	              tree or two and some cloud shrubs; later they can hold secrets or rare spawns.
@@ -57,10 +59,11 @@ local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local Islands = {}
 
 Islands.Layer1 = {
-	-- Daisy island (Loop): a meadow village round a big hill with the giant tree on top.
-	-- Course spots on the rim: the Loop's terrace (-46, 249) south; the fast drop's gate (100, 232)
-	-- and the safe path (160, 192) south-east; the Spur's gate (252, 0) east; the bridge down from
-	-- Windmill lands at (228, 60).
+	-- Daisy plateau (Loop): the crescent's south-west leg. A meadow village round a big hill with the
+	-- giant tree on top, and an arm running north to the foot of Windmill's cliff (Layouts.cliffs).
+	-- The lake is north-east. Course spots: the Loop's terrace (-46, 249) south; the deposit box
+	-- (-14, 234); the Lake Leap dock (203, 128) east; the Spur's gate (-24, -450) at the cliff's foot;
+	-- the drop from Windmill lands at (-108, -532); the Waterfall Cave in the west cliff (`cave`).
 	Daisy = {
 		zone = "Loop",
 		title = "Daisy Loop",
@@ -71,13 +74,16 @@ Islands.Layer1 = {
 			{ 40, -250, 70 },
 			{ -260, 40, 70 },
 			{ -150, 200, 60 },
+			{ -60, -289, 190 }, -- the north arm
+			{ -10, -479, 150 }, -- under Windmill's cliff
 		},
 		hills = {
 			{ 0, -20, 110, 40 }, -- the big tree's hill
 			{ -150, -80, 60, 18 },
 			{ 120, -150, 60, 22 },
 			{ -60, -190, 36, 10 },
-			{ 200, 150, 40, 14 },
+			{ -40, -330, 55, 14 },
+			{ -90, -440, 35, 8 },
 		},
 		ponds = {
 			{ -180, 60, 28, fall = { -330, 60 } },
@@ -86,13 +92,12 @@ Islands.Layer1 = {
 		paths = {
 			-- the Loop's terrace up to the village green, then on to the big hill
 			{ { -46, 240 }, { -30, 212 }, { 10, 208 }, { 40, 192 }, { 40, 160 }, { 20, 90 }, { 0, 92 } },
-			-- the east road: green to the Spur's gate
-			{ { 40, 160 }, { 110, 120 }, { 180, 60 }, { 230, 10 }, { 247, 0 } },
-			-- off the east road to the fast drop and the safe path
-			{ { 110, 120 }, { 120, 180 }, { 100, 226 } },
-			{ { 120, 180 }, { 160, 186 } },
-			-- the west road to the pond
-			{ { 20, 90 }, { -80, 80 }, { -145, 66 } },
+			-- the east road: green to the Lake Leap dock
+			{ { 40, 160 }, { 110, 120 }, { 196, 124 } },
+			-- the west road past the pond to the Waterfall Cave's stairs
+			{ { 20, 90 }, { -80, 80 }, { -145, 66 }, { -140, 20 }, { -240, 24 }, { -262, 36 } },
+			-- the north road up the arm to the Spur's gate
+			{ { -110, -140 }, { -70, -250 }, { -40, -380 }, { -26, -440 } },
 			-- the ring road round the big hill
 			{
 				{ -80, 80 },
@@ -104,8 +109,7 @@ Islands.Layer1 = {
 				{ 200, -30 },
 				{ 180, 60 },
 			},
-			-- the Windmill bridge's landing
-			{ { 224, 60 }, { 180, 60 } },
+			{ { 180, 60 }, { 196, 124 } },
 		},
 		steps = {
 			{ from = { 0, 92 }, to = { 0, -8 } },
@@ -251,6 +255,9 @@ Islands.Layer1 = {
 			{ -60, -110, 30, 12 }, -- the cloud meadow north-west of the hill
 			{ 150, 60, 20, 6 },
 			{ -120, 150, 20, 6 },
+			{ -120, -290, 32, 12 }, -- a cloud meadow on the north arm
+			{ -120, -460, 22, 8 },
+			{ 80, -320, 24, 8 },
 		},
 		flowers = {
 			{ -34, 150, 12, 16 }, -- west of the village (the green is paved now)
@@ -260,31 +267,32 @@ Islands.Layer1 = {
 		scatterFlowers = 24,
 		hideSpots = {
 			{ -40, 200, note = "south-west edge of the village" },
-			{ 90, 195, note = "by the fast-drop road" },
 			{ -110, 115, note = "on the west road" },
-			{ -200, 120, note = "south-west meadow" },
 			{ -210, -40, note = "west grove's edge" },
-			{ -100, -160, note = "north-west, past the cloud meadow" },
 			{ -60, -120, note = "in the cloud meadow" },
 			{ 0, -150, note = "north of the big hill" },
-			{ 60, -215, note = "north rim" },
 			{ 170, -90, note = "north-east meadow" },
-			{ 205, 95, note = "where the Windmill bridge lands" },
-			{ 150, 30, note = "east road" },
-			{ -120, 20, note = "west of the big hill" },
 			{ 130, 20, note = "east foot of the big hill" },
+			{ -130, -330, note = "north arm" },
 		},
-		-- Small floating islands round Daisy (kept off the south side, where the Loop and the ways home
-		-- are, and the east side, where the Spur will climb to Windmill).
+		-- Small floating islands round Daisy, all off its outer (west) side: the Loop and the plaza
+		-- are south, the lake and its hop lanes east.
 		subIslands = {
 			{ -330, -120, 30, 40 },
 			{ -300, 150, 22, -30 },
-			{ -220, -330, 35, 60 },
-			{ 60, -360, 25, -20 },
-			{ 200, -300, 40, 30 },
-			{ 330, -200, 20, 70 },
-			{ -380, 30, 18, 10 },
-			{ -120, -380, 18, -40 },
+			{ -300, -420, 35, 60 },
+			{ -400, -40, 18, 10 },
+			{ -230, -560, 25, 20 },
+			{ -420, -250, 25, -25 },
+		},
+		-- The Waterfall Cave (the Loop's stray nook): a room dug into the west cliff behind the pond's
+		-- waterfall, its floor `floor` under the meadow, reached by stone stairs from the meadow.
+		cave = {
+			room = { x0 = -324, z0 = 32, x1 = -304, z1 = 68 },
+			floor = -20,
+			height = 12,
+			mouth = { z0 = 52, z1 = 68 },
+			stairs = { x0 = -304, x1 = -262, z0 = 32, z1 = 40 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -308,43 +316,43 @@ Islands.Layer1 = {
 		},
 	},
 
-	-- Windmill island (Spur): farmland, a big windmill on its hill, a barnyard, an orchard and a
-	-- patchwork of wheat fields. Course spots on the rim: the Spur's terrace (-253, 0) west; the
-	-- bridge down to Daisy starts at (-233, 60); the Summit's gate (0, -252) north; the bridge down
-	-- from Hilltop lands at (60, -235).
+	-- Windmill plateau (Spur): the north arc. Farmland: a big windmill on its hill, a barnyard, an
+	-- orchard and a patchwork of wheat fields, with arms running south-west (to its cliff over
+	-- Daisy, Layouts.cliffs) and south-east (to Hilltop's cliff). The lake is south. Course spots: the
+	-- Spur's terrace (-483, 407) on the cliff's lip; the Summit's gate (424, 163) at the foot of
+	-- Hilltop's cliff; the Sky Swing (0, -228) on the north rim; the deposit box (-445, 395).
 	Windmill = {
 		zone = "Spur",
 		title = "Windmill Spur",
 		depth = 110,
 		lobes = {
 			{ 0, 0, 250 },
-			{ 250, 40, 90 },
-			{ 150, 200, 80 },
-			{ -60, 250, 70 },
-			{ 200, -170, 60 },
+			{ -245, 80, 190 },
+			{ 290, 80, 190 },
+			{ 460, 220, 150 },
+			{ 120, -230, 70 },
 		},
 		hills = {
 			{ 40, -20, 100, 34 }, -- windmill hill
 			{ -140, 140, 50, 16 },
 			{ 215, -115, 45, 18 },
+			{ -250, 90, 60, 14 },
+			{ 330, 90, 50, 12 },
+			{ 470, 240, 36, 10 },
 		},
 		ponds = {
-			{ 200, -5, 22, fall = { 360, 30 } },
+			{ 200, -5, 22, fall = { 320, -300 } },
 			{ -150, 60, 14 },
 		},
 		paths = {
-			-- the Spur's terrace to the barnyard and the windmill hill
-			{ { -240, 0 }, { -160, 10 }, { -90, 20 }, { -62, -20 } },
-			-- north to the Summit's gate
-			{ { -90, 20 }, { -40, -110 }, { -10, -200 }, { 0, -246 } },
-			-- out to the fields
-			{ { -62, -20 }, { -20, 60 }, { 40, 82 }, { 112, 140 }, { 200, 140 } },
-			-- the bridge down to Daisy
-			{ { -160, 10 }, { -200, 55 }, { -226, 60 } },
-			-- the Hilltop bridge's landing
-			{ { 60, -228 }, { 30, -180 }, { -10, -200 } },
-			-- the ring road east
-			{ { 200, 140 }, { 240, 60 }, { 230, -60 }, { 130, -150 }, { 30, -180 } },
+			-- the Spur's terrace along the south-west arm to the barnyard and the windmill hill
+			{ { -470, 385 }, { -410, 250 }, { -245, 80 }, { -160, 10 }, { -90, 20 }, { -62, -20 } },
+			-- out to the fields, then east along the arm to the Summit's gate
+			{ { -62, -20 }, { -20, 60 }, { 40, 82 }, { 112, 140 }, { 200, 140 }, { 290, 80 }, { 418, 160 } },
+			-- north to the Sky Swing
+			{ { -90, 20 }, { -40, -110 }, { 0, -215 } },
+			-- where the drop from Hilltop lands, on the east arm
+			{ { 530, 150 }, { 418, 160 } },
 		},
 		steps = {
 			{ from = { -62, -20 }, to = { 20, -20 } },
@@ -376,44 +384,41 @@ Islands.Layer1 = {
 		groves = {
 			{ 200, -150, 40, 8 },
 			{ -80, 230, 40, 8 },
-			{ 260, 60, 40, 8, kind = "mixed" },
+			{ 300, 40, 40, 8, kind = "mixed" },
+			{ -330, 230, 40, 8, kind = "mixed" },
 		},
-		scatterTrees = 22,
+		scatterTrees = 30,
 		shrubFields = {
 			{ -190, -60, 24, 9 },
 			{ 230, 120, 20, 6 },
+			{ -300, 140, 30, 10 },
+			{ 400, 120, 24, 8 },
+			{ 0, 210, 26, 8 },
 		},
 		flowers = {
 			{ -170, 110, 20, 16 },
 			{ 20, 120, 16, 12 },
+			{ -380, 300, 18, 12 },
 		},
-		scatterFlowers = 20,
+		scatterFlowers = 26,
 		hideSpots = {
-			{ -200, -30, note = "by the landing terrace" },
-			{ -170, 90, note = "west meadow by the duck pond" },
-			{ -60, 150, note = "south meadow" },
+			{ -330, 170, note = "south-west arm, near the landing" },
+			{ -185, 85, note = "west meadow by the duck pond" },
 			{ 20, 125, note = "beside the first field" },
 			{ 110, 215, note = "south of the fields" },
-			{ 200, 100, note = "east of the fields" },
-			{ 240, -20, note = "past the pond" },
-			{ 150, -140, note = "north-east" },
 			{ 60, -160, note = "north of the windmill hill" },
-			{ 0, -140, note = "between the orchard and the windmill" },
 			{ -170, -130, note = "west of the orchard" },
-			{ -40, -130, note = "orchard corner" },
-			{ -120, 40, note = "farmyard" },
-			{ 110, 70, note = "below the windmill hill" },
+			{ 240, -20, note = "past the pond" },
+			{ 350, 190, note = "south-east arm" },
 		},
-		-- Small floating islands round Windmill (kept off the west side, where the Spur will land, and
-		-- the north side, where the Summit will leave).
+		-- Small floating islands round Windmill, all off its outer (north) side.
 		subIslands = {
 			{ -300, -200, 30, 50 },
-			{ -330, 200, 25, -40 },
-			{ 150, -340, 30, 40 },
-			{ 360, -120, 22, -30 },
-			{ 380, 180, 28, 60 },
-			{ 120, 360, 35, 20 },
-			{ -180, 360, 20, -20 },
+			{ 150, -360, 30, 40 },
+			{ 380, -130, 22, -30 },
+			{ -460, 0, 28, 40 },
+			{ 560, 30, 25, 30 },
+			{ -120, -360, 25, -20 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -427,54 +432,51 @@ Islands.Layer1 = {
 			{ name = "BarnLoft", x = -90, z = -40, y = 14, note = "a loft parkour inside the barn" },
 			{ name = "HayBaleHop", x = 110, z = 140, note = "a hay-bale hop across the fields" },
 			{ name = "OrchardMaze", x = -80, z = -170, note = "a hedge maze or fruit hunt in the orchard" },
-			{ name = "WaterfallCave", x = 300, z = 20, y = -10, note = "a nook behind the waterfall" },
 		},
 	},
 
-	-- Hilltop island (Summit): the top of the layer. A tall summit hill with a pavilion on it, a
-	-- lake, twin waterfalls off the north point and pine woods. Course spots on the rim: the
-	-- Summit's terrace (0, 253) south; the bridge down to Windmill starts at (60, 235).
+	-- Hilltop plateau (Summit): the east leg and the top of the layer. A tall summit hill with a
+	-- pavilion on it, a lake, twin waterfalls off the east rim and pine woods, with an arm running
+	-- north to its cliff over Windmill (Layouts.cliffs). The cloud lake is west. Course spots: the
+	-- Summit's terrace (-173, -506) on the cliff's lip; the deposit box (-145, -484); the Hill Slide
+	-- off the south tip (0, 238).
 	Hilltop = {
 		zone = "Summit",
 		title = "Hilltop Summit",
 		depth = 130,
 		lobes = {
 			{ 0, 0, 250 },
-			{ 0, -260, 90 },
-			{ -200, -150, 80 },
+			{ -20, -210, 190 },
 			{ 190, -170, 70 },
-			{ -260, 60, 70 },
 			{ 250, 80, 70 },
 		},
 		hills = {
 			{ 0, -40, 120, 60 }, -- the summit hill, pavilion on top
 			{ -170, 120, 50, 20 },
-			{ 150, -60, 40, 16 },
+			{ 60, -280, 45, 14 },
+			{ -10, -430, 35, 10 },
 		},
 		ponds = {
 			{ 110, 110, 40, fall = { 260, 230 } }, -- the lake
-			{ -60, -235, 22, fall = { -60, -400 } }, -- twin falls off the north point
-			{ 60, -235, 20, fall = { 80, -400 } },
+			{ 150, -150, 18, fall = { 330, -250 } }, -- twin falls off the east rim
+			{ 200, -90, 16, fall = { 360, -120 } },
 		},
 		paths = {
-			-- the Summit's terrace to the summit steps
-			{ { 0, 245 }, { 0, 150 }, { 0, 82 } },
-			-- the ring road
+			-- the Summit's terrace along the north arm to the ring road
+			{ { -160, -490 }, { -80, -360 }, { -20, -210 }, { 0, -175 } },
+			-- the ring road round the summit hill
 			{
-				{ 0, 150 },
-				{ 70, 165 },
-				{ 160, 160 },
-				{ 200, 60 },
-				{ 180, -100 },
-				{ 60, -175 },
-				{ -60, -175 },
-				{ -170, -90 },
-				{ -200, 40 },
-				{ -120, 150 },
-				{ 0, 150 },
+				{ -130, 60 },
+				{ -90, -130 },
+				{ 0, -175 },
+				{ 120, -140 },
+				{ 200, 40 },
+				{ 170, 190 },
+				{ 0, 190 },
+				{ -130, 60 },
 			},
-			-- the bridge down to Windmill
-			{ { 0, 200 }, { 55, 228 } },
+			-- the summit steps' foot, and on south to the Hill Slide
+			{ { 0, 82 }, { 0, 190 }, { 0, 232 } },
 		},
 		steps = {
 			{ from = { 0, 82 }, to = { 0, -22 } },
@@ -484,51 +486,44 @@ Islands.Layer1 = {
 			{ -180, -20, 70, 22, kind = "pine" },
 			{ -190, -160, 50, 12, kind = "pine" },
 			{ 200, -170, 40, 8, kind = "pine" },
-			{ -250, 70, 40, 7, kind = "mixed" },
+			{ 120, -280, 40, 8, kind = "mixed" },
 			{ 120, 200, 30, 5 },
+			{ -120, -330, 40, 8, kind = "pine" },
 		},
-		scatterTrees = 24,
+		scatterTrees = 26,
 		buildings = {
 			{ kind = "gazebo", x = 0, z = -40, scale = 2 },
-			{ kind = "cottage", x = -120, z = 175, rot = 135 },
-			{ kind = "cottage", x = 210, z = 30, rot = 90, scale = 0.9 },
+			{ kind = "cottage", x = -60, z = 210, rot = 160 },
 		},
 		shrubFields = {
-			{ -40, 180, 22, 8 },
-			{ 150, -150, 22, 7 },
+			{ -40, 160, 22, 8 },
+			{ 150, -40, 22, 7 },
+			{ 40, -370, 26, 9 },
+			{ -150, -230, 20, 6 },
 		},
 		flowers = {
-			{ 60, 190, 20, 14 },
+			{ 60, 160, 20, 14 },
 			{ -130, 40, 20, 14 },
-			{ 0, -190, 18, 12 },
+			{ 0, -330, 18, 12 },
 		},
-		scatterFlowers = 18,
+		scatterFlowers = 20,
 		hideSpots = {
-			{ -60, 200, note = "by the landing" },
-			{ 60, 185, note = "between the landing and the lake" },
-			{ 170, 40, note = "east of the lake" },
-			{ 225, -20, note = "east rim" },
-			{ 100, -150, note = "north-east" },
-			{ 0, -190, note = "between the twin falls" },
-			{ -120, -130, note = "edge of the north-west pines" },
+			{ -125, -470, note = "by the landing" },
+			{ -90, -280, note = "north arm" },
+			{ 60, 140, note = "west shore of the lake" },
+			{ 230, -20, note = "east rim" },
+			{ 100, -210, note = "between the falls" },
 			{ -200, -60, note = "a clearing in the west pines" },
-			{ -130, 40, note = "west meadow" },
-			{ -95, 140, note = "by the old cottage" },
-			{ 50, 115, note = "west shore of the lake" },
-			{ -30, 110, note = "south foot of the summit" },
-			{ 235, 90, note = "east point" },
-			{ 165, -165, note = "north-east point" },
+			{ -40, 90, note = "south foot of the summit" },
+			{ 130, -60, note = "east foot of the summit" },
 		},
-		-- Small floating islands round Hilltop (kept off the south side, where the Summit will land).
+		-- Small floating islands round Hilltop, all off its outer (east and south) side.
 		subIslands = {
-			{ -330, -150, 30, 40 },
-			{ -200, -340, 25, -30 },
-			{ 200, -330, 30, 50 },
-			{ 360, -50, 25, 30 },
-			{ -360, 200, 22, -40 },
-			{ -200, 330, 30, 20 },
-			{ 230, 300, 25, -20 },
-			{ 380, 200, 18, 70 },
+			{ 330, -160, 25, 30 },
+			{ 400, 40, 30, 40 },
+			{ 200, -380, 30, 50 },
+			{ 150, 330, 25, -20 },
+			{ 320, 250, 20, 60 },
 		},
 		spawns = 3,
 		featureSlots = {
@@ -539,9 +534,8 @@ Islands.Layer1 = {
 				y = 85,
 				note = "a jump to the pavilion roof for a rare-spawn perch",
 			},
-			{ name = "CliffSteps", x = -320, z = 60, y = -8, note = "hidden stepping stones down the west cliff" },
 			{ name = "LakeIsland", x = 110, z = 110, note = "stepping stones across the lake" },
-			{ name = "TwinFallsCave", x = 0, z = -300, y = -12, note = "a cave between the twin falls" },
+			{ name = "TwinFallsCave", x = 300, z = -180, y = -12, note = "a cave behind the twin falls" },
 			{ name = "PineWoodsObby", x = -180, z = -20, note = "a log-and-stump run through the pines" },
 		},
 	},
@@ -656,6 +650,36 @@ function Islands.placed(layerKey: string, name: string)
 	list("steps", function(s)
 		return { from = moved(s.from, cx, cz), to = moved(s.to, cx, cz) }
 	end)
+	-- The cliffs this island ends in (Layouts.Layer<n>.cliffs, world coordinates): lobes of solid
+	-- rock down to the lower plateau's meadow, `down` studs.
+	local layout = Layouts[layerKey]
+	for _, cliff in layout.cliffs or {} do
+		if cliff.upper == name then
+			table.insert(out.lobes, { cliff.x, cliff.z, cliff.r, down = cliff.down, cliff = true })
+		end
+	end
+	if island.cave then
+		local function rect(r)
+			local copy = table.clone(r)
+			for _, k in { "x0", "x1" } do
+				if copy[k] then
+					copy[k] += cx
+				end
+			end
+			for _, k in { "z0", "z1" } do
+				if copy[k] then
+					copy[k] += cz
+				end
+			end
+			return copy
+		end
+		local cave = table.clone(island.cave)
+		cave.room = rect(cave.room)
+		cave.mouth = rect(cave.mouth)
+		cave.stairs = rect(cave.stairs)
+		out.cave = cave
+	end
+	out.keepClear = layout.keepClear or {}
 	-- A sub-island's meadow height, on the 4-stud grid like every island top.
 	for _, sub in out.subIslands or {} do
 		sub.top = math.floor((top + sub[4]) / 4 + 0.5) * 4

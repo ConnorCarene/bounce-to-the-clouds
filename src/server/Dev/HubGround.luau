@@ -134,10 +134,21 @@ function HubGround.build()
 	local segments = cfg.WallSegments
 	local step = 2 * math.pi / segments
 	local length = 2 * cfg.WallRadius * math.tan(step / 2) + 0.5
+	-- Gaps where layer 1's hop lanes and Hill Slide come in (Layouts.Layer1.wallGaps).
+	local gaps = Layouts.Layer1.wallGaps or {}
 	for i = 0, segments - 1 do
 		local angle = i * step
 		local x, z = math.cos(angle) * cfg.WallRadius, math.sin(angle) * cfg.WallRadius
 		local at = Vector3.new(x, cfg.WallHeight / 2, z)
+		local open = false
+		for _, gap in gaps do
+			if math.sqrt((x - gap.x) ^ 2 + (z - gap.z) ^ 2) < gap.width / 2 + length / 2 then
+				open = true
+			end
+		end
+		if open then
+			continue
+		end
 		part({
 			Name = "Wall",
 			Size = Vector3.new(length, cfg.WallHeight, 2),

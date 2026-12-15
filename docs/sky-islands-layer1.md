@@ -1,5 +1,75 @@
 # Layer 1 sky islands
 
+**Latest: layout B, "Crescent Hills round a Cloud Lake" (2026-12-14).** Branch `week6-crescent-hills` (off `week6-critter-inventory`). Connor picked option B of the top-down proposals and asked for a drop-off on each big island so the trip home goes away. Everything from "Second pass" down is the history of the earlier three-island layout; where it disagrees with this section, this section wins.
+
+## Layout B: Crescent Hills
+
+![Overview: Daisy (front left), Windmill (back), Hilltop (right), the cloud lake in the middle](screenshots/crescent-hills/overview.jpg)
+
+Floor 1 is one horseshoe of hills round a cloud lake, open to the south where the plaza is. The three plateaus climb in a spiral round it, each joined to the next by a sandstone cliff:
+
+| Plateau (zone) | Top | Where | On it |
+|---|---|---|---|
+| **Daisy** (Loop) | y 100 | south-west leg, center (0, −451), where the Loop lands | canal village, well, giant tree hill, the Loop ledge, a north arm that runs up to the Windmill cliff, a dock out over the lake, the Waterfall Cave in its west cliff |
+| **Windmill** (Spur) | y 300 | north arc, center (470, −1330) | windmill hill, barn, wheat, ponds with falls off the outer rim, Spur ledge on the cliff lip above Daisy, the Sky Swing on the north rim |
+| **Hilltop** (Summit) | y 500 | east leg, center (1080, −640) | the summit hill and pavilion, pines, a lake, Summit ledge on the cliff lip above Windmill, the Hill Slide start on the south tip |
+
+- **Cliffs** (`Layouts.Layer1.cliffs`): a solid rock column where each upper plateau overhangs the one below (Windmill over Daisy's north arm, Hilltop over Windmill's east end). The Spur and Summit ledges sit on the lip, with the lower plateau's gate 28 studs out from the cliff foot, where Connor's stages will climb.
+- **Inner rims face the lake; sub-islands float off the outer rims.** Each plateau has 8 flat hiding spots (`hideSpots`), and the spawn markers still hop between them (HideGroup).
+- **Clouds everywhere:** cloud shrubs and meadows on every plateau, cloud banks that roll along the lip and spill down the outer cliffs and the cliff faces (`IslandBuilder` `cloudBanks`), and a dense puff lake.
+- **Ways down:** the old safe path and fast drop are gone on floor 1. Off each upper plateau a short walkway ends over the plateau below ("walk off the end: a long drop to Daisy/Windmill"); it's a route zone, so a carried critter rides down with you. Off Daisy, the Lake Leap dock and the cloud hops, or the Loop stones.
+
+## Deposit boxes (the trip home is gone)
+
+![Daisy's deposit box by the Loop ledge](screenshots/crescent-hills/deposit_loop.jpg)
+
+Each plateau has a **Cloud Mailbox** next to its checkpoint terrace (tag `DepositBox`, attributes `Zone`, `Layer`, `BaseY`; built by `Layer1Pois`). Walk into it, or use its **Deposit critter** prompt, while carrying a critter and it is banked exactly like a nest delivery: same server path (`CarryService.deliver`, logged as `deposit:<Zone>`), same pen placement, and with a full pen it goes to the inventory just as at the nest. You stay where you are and keep hunting. The server checks you're within `Config.Carry.DepositRange` (7 studs across, 9 up) of the box. The drop rule now only matters on the climb up and on the ways down.
+
+## New places to play
+
+| | What | Notes |
+|---|---|---|
+| **Giant Cloud Mound** | a big trampoline in the middle of the lake | apex 85 to 89 studs, always below Daisy's 100, so it can never reach a plateau (`auditLake`) |
+| **Cloud hops** | two lanes of bounce pads between the plaza edge and the mound, one out, one back | each pad throws you onto the next (client arcs in `Bouncers.luau`, tags `Bouncer` + `HopTo`). The lake is `LakePlay`, so falling in doesn't trigger the edge rescue |
+| **Lake Leap** | a dock off Daisy's east rim | step off, land on the back lane, hop home |
+| **Hill Slide** | Hilltop's south tip down to the plaza edge | tag `Slide`, `SlideSpeed` 85; about 14 seconds top to bottom |
+| **Waterfall Cave** | in Daisy's west outer cliff | stairs down from the west road to a lit room 20 under the meadow, a mouth out over the waterfall; the Loop's stray nook |
+| **Sky Swing** | on Windmill's north rim | cosmetic swing (tag `Swing`) |
+
+![Lake and mound](screenshots/crescent-hills/lake_mound.jpg)
+![Hill Slide](screenshots/crescent-hills/hill_slide.jpg)
+![Daisy](screenshots/crescent-hills/daisy.jpg)
+![Windmill](screenshots/crescent-hills/windmill.jpg)
+![Hilltop](screenshots/crescent-hills/hilltop.jpg)
+![Waterfall Cave side of Daisy](screenshots/crescent-hills/waterfall_cave.jpg)
+![Sky Swing](screenshots/crescent-hills/sky_swing.jpg)
+![Low overview from the south](screenshots/crescent-hills/overview_low.jpg)
+
+## Checks (2026-12-14, Studio)
+
+- `IslandBuilder.buildAll()` then `audit(1)` true, `auditZones(1)` true (no Spur/Summit jumps yet: the stages are Connor's), `auditFastDrop(1)` true (no fast drop on floor 1), `auditLake(1)` true (apex 85, lowest plateau 100, drift 51, nearest rim 322 away).
+- **Deposits, one per plateau:** caught a critter on each, walked into that plateau's box, banked in about 2 seconds. Daisy: pen 3→4, owned 61→62, Coins/sec +1. Windmill: pen 3→4, owned 62→63, +2. Hilltop: pen 3→4, owned 63→64, +1. Full pen: owned 64→65, pen stays 4/4, same as the nest.
+- **Drop rule:** carrying on the Loop's row-2 rest pad, stepped off: dropped (catchcloud) in 2.1 s and returned to the rest pad.
+- **Mound:** highest point reached 89 (< 100). **Hops:** out lane 11 hops in ~10 s to the mound; back lane 12 hops to the plaza. **Lake Leap:** 3 hops to the plaza in 5.7 s. **Cave:** stairs 2.9 s to the room, mouth reached. **Way down off Windmill:** landed on Daisy after 4 s, checkpoint switched. **Hill Slide:** 14 s to the plaza edge.
+- Place saved (version 154).
+
+## Data
+
+- `Layouts.Layer1`: plateau centers, `cliffs`, `gates`, `nooks`, `depositBoxes`, `mound`, `hops`, `lakeLeap`, `slide`, `skySwing`, `wallGaps` (where the hub's invisible wall opens for the hop lanes and the slide), `keepClear` (circles the terrain and scatter stay off), the catch clouds and route zones, `wayDown`.
+- `Islands.luau`: each plateau in local coordinates as before, plus Daisy's `cave`. `Islands.placed` adds the cliff lobes from the layout.
+- New code: `src/server/Dev/Layer1Pois.luau` (boxes and POIs), `src/client/Movement/Bouncers.luau` (hops, mound, slide), `Swing` in `Spinners.luau`, deposit handling in `CarryService`, `LakePlay` skip in `CloudEdgeService`, `Config.Bouncers`, `Config.Carry.DepositRange/DepositHeight`.
+
+## Known gaps (layout B)
+
+- The Spur and Summit stages still don't exist, so Windmill and Hilltop are only reachable by teleport in Studio (or the slide/way-down going the other way). The gates and ledges are where the stages will go.
+- The Hill Slide leaves your checkpoint on the Summit ledge; you land on the plaza edge, so it doesn't matter yet.
+- The Studio test bots (`ZoneTests`, `LayerTests`, `GrayboxWalk`) still walk the old layout.
+- Graybox art: the mailboxes, mound, hop pads, slide and swing are simple parts; the cloud lake reads as a flat white field from high up, and the cloud floor still ends in straight edges.
+
+---
+
+## Earlier layout (history)
+
 **Date:** 2026-12-09. **Branch:** `week5-sky-islands` (off `week4-pen-tiers`). Reference art: `docs/reference/skyislands/`.
 
 Layer 1 (Meadow Hills) is three big floating islands, one per zone, joined by the obby stages. They **replace** the old ground-level graybox for layer 1 (the pillar climb, the Spur and Summit pad rows and their walkways). Zones, odds, checkpoints, strays, the drop rule and the hunt all work as before, on the new layout.

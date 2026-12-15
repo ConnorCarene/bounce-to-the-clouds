@@ -115,6 +115,21 @@ Config.Carry = {
 	CatchGroundClearance = 2.3,
 	-- The raycast that finds the floor under a player reaches this far below their feet, studs.
 	FloorProbe = 1.5,
+	-- Instant deposit boxes (layout B): standing this close to one (horizontally, studs, from its
+	-- middle) while carrying banks the critter, as long as you're within DepositHeight of its base.
+	-- Its prompt works from the same distance.
+	DepositRange = 7,
+	DepositHeight = 9,
+}
+
+-- The cloud lake's springy clouds and the Hill Slide (src/client/Movement/Bouncers). The arcs are
+-- worked out on each player's device from the cloud's HopTo / HopUp attributes (GrayboxBuilder).
+Config.Bouncers = {
+	-- A cloud doesn't toss you again for this long after a toss, seconds.
+	Cooldown = 0.3,
+	-- The Hill Slide pushes you down it at the slide's SlideSpeed attribute; leaving it, you keep
+	-- this share of that speed.
+	SlideExitKeep = 0.6,
 }
 
 -- The critter hunt (src/server/Services/HuntService, src/shared/CritterRoll): critters hide at

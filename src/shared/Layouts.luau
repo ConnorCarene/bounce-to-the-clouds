@@ -23,29 +23,28 @@ local function v(x, y, z)
 	return Vector3.new(x, y, z)
 end
 
--- Layer 1: Meadow Hills, three big sky islands north of the plaza -----------------------------------
+-- Layer 1: Meadow Hills, three plateaus in a crescent round a cloud lake -----------------------------
 --
--- Layer 1 is three floating islands, one per zone, each about 500 studs across, stacked 200 studs
--- apart in height (docs/sky-islands-layer1.md). The islands themselves (terrain and props) are
--- built by IslandBuilder from Islands.Layer1; this table is the course: the Loop's stepping
--- stones, the stone terraces and gates on each island's rim, the ways down, and the volumes. The
--- island centers are worked out here (`islandCenters`): Daisy's from where the Loop lands, the
--- others from Daisy's.
+-- Layer 1 is layout B, "Crescent Hills round a Cloud Lake" (docs/sky-islands-layer1.md): three
+-- plateaus, one per zone, each at least 500 studs across, joined by cliffs into one horseshoe of
+-- hills open to the south. The plateaus themselves (terrain and props) are built by IslandBuilder
+-- from Islands.Layer1; this table is the course and its pieces: the Loop's stepping stones, the
+-- landing terraces and gates at each cliff, the cliffs, the deposit boxes, the lake's POIs (mound,
+-- hop lanes, Lake Leap), the Hill Slide, the ways down and the volumes.
 --
---   Daisy island (Loop)     top 24, north of the plot ring. The Loop's stones run east along its
---                           south cliff from a start pad just past plot 1, then step onto its
---                           south terrace.
---   Windmill island (Spur)  top 224, east of Daisy. Its stage will climb from Daisy's east gate
---                           to its west terrace (not built yet: Connor is designing it).
---   Hilltop island (Summit) top 424, north of Windmill. Its stage will climb from Windmill's north
---                           gate to its south terrace (not built yet).
+--   Daisy (Loop)      top 100, south-west leg. The Loop's switchback climbs its south cliff from a
+--                     start pad just past plot 1.
+--   Windmill (Spur)   top 300, the north arc. Its cliff stands on Daisy's north arm; the Spur stage
+--                     will climb it (Connor is designing it) from Daisy's gate to Windmill's terrace.
+--   Hilltop (Summit)  top 500, east leg. Its cliff stands on Windmill's east arm; the Summit stage
+--                     will climb it from Windmill's gate.
 --
--- Pads float (style "float"), with a rock underside added by IslandBuilder. Each island is its
--- zone's spawn ledge: its landing terrace is the checkpoint, and the critters hide anywhere on the
--- island (hiding spots in Islands).
+-- Pads float (style "float"), with a rock underside added by IslandBuilder. Each plateau is its
+-- zone's spawn ledge: its landing terrace is the checkpoint, and the critters hide anywhere on it
+-- (hiding spots in Islands).
 
 local ISLAND_RADIUS = 250 -- each island's main lobe (Islands: lobes[1]); bumps take it past 500 across
--- A terrace or gate sits this far into the island's rim, the rest sticks out over the edge.
+-- A terrace sits this far into the rim, the rest sticks out over the edge.
 local RIM_OVERLAP = 3
 -- How much higher each island is than the one below it.
 local ISLAND_RISE = 200
@@ -119,159 +118,274 @@ do
 	loopLedge.zone = "Loop"
 	local R = ISLAND_RADIUS
 
-	-- Daisy: its rim passes through the terrace's inner part.
+	-- Layout B, "Crescent Hills round a Cloud Lake" (Connor, 2026-12-14; docs/sky-islands-layer1.md).
+	-- One horseshoe of hills wrapped round a cloud lake and open to the south, toward the plaza. From
+	-- above it reads as one landmass; from the side it's a spiral staircase of three plateaus: Daisy
+	-- (the Loop, top 100) on the south-west leg, Windmill (the Spur, 300) on the north arc and
+	-- Hilltop (the Summit, 500) on the east leg. Where two plateaus meet, the higher one ends in a
+	-- cliff (a rock column down to the lower one's meadow); the stage between them climbs that face.
+
+	-- Daisy: its rim passes through the Loop's terrace (unchanged since layout A).
 	local daisyZ = (loopLedge.z - loopLedge.sz / 2 + RIM_OVERLAP) - math.sqrt(R * R - loopLedge.x ^ 2)
 	local daisy = v(0, loopLedge.top, daisyZ)
-	local function rimZ(center, x, side) -- z of the rim at x (side -1 north, +1 south)
-		return center.Z + side * math.sqrt(R * R - (x - center.X) ^ 2)
-	end
-
-	local daisyEastGate = {
-		name = "DaisyEastGate",
-		x = daisy.X + R + 5 - RIM_OVERLAP,
-		z = daisy.Z,
-		sx = 10,
-		sz = 10,
-		top = daisy.Y,
-		color = "terrace",
-	}
-	local daisyFastGate = {
-		name = "DaisySouthGate",
-		x = 100,
-		z = rimZ(daisy, 100, 1) + 4 - RIM_OVERLAP,
-		sx = 8,
-		sz = 8,
-		top = daisy.Y,
-		color = "terrace",
-	}
-
-	-- Windmill and Hilltop are much higher than the island below (200 studs each, Connor
-	-- 2026-12-09). The stages that will climb up to them aren't built yet (Connor is designing
-	-- them): for now each island has its landing terrace (the zone's spawn ledge and checkpoint)
-	-- facing the island below, and the lower island has a stone gate where the stage will start.
-	local windmill = v(daisy.X + 615, daisy.Y + ISLAND_RISE, daisy.Z)
-	local hilltop = v(windmill.X, windmill.Y + ISLAND_RISE, windmill.Z - 630)
-
-	local windmillNorthGate = {
-		name = "WindmillNorthGate",
-		x = windmill.X,
-		z = windmill.Z - R - 5 + RIM_OVERLAP,
-		sx = 10,
-		sz = 10,
-		top = windmill.Y,
-		color = "terrace",
-	}
-	-- The landing terraces: on the rim facing the island below, like the Loop's.
-	local spurLedge = {
-		name = "SpurLedge",
-		x = windmill.X - R - 6 + RIM_OVERLAP,
-		z = windmill.Z,
-		sx = 12,
-		sz = 12,
-		top = windmill.Y,
-		color = "terrace",
-		checkpoint = true,
-		zone = "Spur",
-	}
-	local summitLedge = {
-		name = "SummitLedge",
-		x = hilltop.X,
-		z = hilltop.Z + R + 6 - RIM_OVERLAP,
-		sx = 12,
-		sz = 12,
-		top = hilltop.Y,
-		color = "terrace",
-		checkpoint = true,
-		zone = "Summit",
-	}
-	-- Until the stages exist, a stray waits on the meadow a little way in from each terrace.
-	local function islandNook(name, ledge, dx, dz)
-		return { name = name, x = ledge.x + dx, z = ledge.z + dz, sx = 6, sz = 6, top = ledge.top, onIsland = true }
-	end
-	local spurNook = islandNook("Spur_Nook", spurLedge, 30, -24)
-	local summitNook = islandNook("Summit_Nook", summitLedge, 24, -30)
-
+	local windmill = v(470, daisy.Y + ISLAND_RISE, -1330)
+	local hilltop = v(1080, windmill.Y + ISLAND_RISE, -640)
+	local lake = v(520, B1, -760)
 	layout.islandCenters = { Daisy = daisy, Windmill = windmill, Hilltop = hilltop }
-	layout.gates = { daisyEastGate, daisyFastGate, windmillNorthGate }
+	layout.lake = { center = lake, radius = 300 }
 
-	-- The safe path home: off Daisy's south rim at x 160, a bridge sloping gently south over the
-	-- plot ring's edge, ending 92 studs over the hub ground: walk off and drop home. The drop is a
-	-- route zone (`homeDrops`), so a carried critter rides down with you. (Daisy is 100 up: a ramp
-	-- all the way down would be over 400 studs long.)
-	local safeStartZ = rimZ(daisy, 160, 1) - 6
-	layout.safePath = {
-		width = 6,
-		lipHeight = 1,
-		points = {
-			v(160, daisy.Y, safeStartZ),
-			v(160, daisy.Y, safeStartZ + 12),
-			v(160, daisy.Y - 8, -156),
-		},
+	-- The cliffs: on the higher plateau, a lobe that's solid rock all the way down to the lower
+	-- plateau's meadow (Islands.placed adds it to the upper island's outline). `toward` is a point
+	-- on the lower plateau the cliff faces: the stage's terrace sits on the cliff's lip that way,
+	-- and its gate at the cliff's foot.
+	layout.cliffs = {
+		{ upper = "Windmill", lower = "Daisy", x = 60, z = -1080, r = 170, toward = { -10, -930 } },
+		{ upper = "Hilltop", lower = "Windmill", x = 1000, z = -1000, r = 170, toward = { 930, -1110 } },
 	}
-	layout.safeLane = { v(160, B1, -150), v(24, B1, -18) }
-	-- The fast drop: off Daisy's south gate, four jumps DOWN over 6-stud gaps onto 4x4 pads
-	-- (Standard band), then an 8x8 exit pad over the hub's edge: step off it and drop home.
-	layout.fastStart = "DaisySouthGate"
-	local f = daisyFastGate.z + daisyFastGate.sz / 2
-	local d = daisy.Y
-	layout.fastDrop = {
-		{ name = "Fast01", x = 100, z = f + 8, sx = 4, sz = 4, top = d - 4 },
-		{ name = "Fast02", x = 100, z = f + 18, sx = 4, sz = 4, top = d - 9 },
-		{ name = "Fast03", x = 100, z = f + 28, sx = 4, sz = 4, top = d - 14 },
-		{ name = "Fast04", x = 100, z = f + 38, sx = 4, sz = 4, top = d - 19 },
-		{ name = "Fast05_Exit", x = 100, z = f + 50, sx = 8, sz = 8, top = d - 22 },
-	}
-	local exit = layout.fastDrop[#layout.fastDrop]
-	layout.fastLane = { v(100, B1, exit.z + 4), v(17, B1, -25) }
-	-- The drops home (min, max corners): under the safe path's end and the fast drop's exit pad,
-	-- down to the hub ground.
-	layout.homeDrops = {
-		{ name = "SafePathDrop", min = v(155, B1 - 3, -164), max = v(165, d + 4, -148) },
-		{ name = "FastDropDrop", min = v(95, B1 - 3, exit.z - 5), max = v(105, exit.top + 10, exit.z + 9) },
-	}
-	layout.safeArch = { v(156.5, daisy.Y, safeStartZ + 6), v(163.5, daisy.Y, safeStartZ + 6) }
-	layout.fastArch = { v(96.5, daisy.Y, f), v(103.5, daisy.Y, f) }
+	local tops = { Daisy = daisy.Y, Windmill = windmill.Y, Hilltop = hilltop.Y }
+	local function cliffDir(cliff, turn: number?)
+		local d = Vector3.new(cliff.toward[1] - cliff.x, 0, cliff.toward[2] - cliff.z).Unit
+		if turn then
+			d = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(d)
+		end
+		return d
+	end
+	local function onCliff(cliff, dist: number, turn: number?, top: number)
+		local d = cliffDir(cliff, turn)
+		return Vector3.new(cliff.x + d.X * dist, top, cliff.z + d.Z * dist)
+	end
+	for _, cliff in layout.cliffs do
+		cliff.down = tops[cliff.upper] - tops[cliff.lower]
+	end
+	local spurCliff, summitCliff = layout.cliffs[1], layout.cliffs[2]
 
-	-- Catch clouds (min, max corners), low over the ground (the sea's top is 3.8): one sea under
-	-- all three islands and the gaps between them, plus strips under the Loop's stones (not the start
-	-- pad) and the fast drop's lower jumps (not its exit pad). The sea reaches 200 studs past each
-	-- island's main body (its rim bumps reach 90), so no jump off a rim clears it; past the hub's
-	-- Baseplate its floor is the only floor. The safe path's last leg and the ground inside the plot
-	-- ring stay clear.
+	-- The landing terraces on each cliff's lip (half over the edge, like the Loop's), and the stone
+	-- gates at each cliff's foot where the Spur and Summit stages start (Connor is designing those).
+	local function terrace(name, at: Vector3, size: number, extra)
+		local pad = { name = name, x = at.X, z = at.Z, sx = size, sz = size, top = at.Y, color = "terrace" }
+		for k, value in extra or {} do
+			pad[k] = value
+		end
+		return pad
+	end
+	local spurLedge = terrace(
+		"SpurLedge",
+		onCliff(spurCliff, spurCliff.r + 3, nil, windmill.Y),
+		12,
+		{ checkpoint = true, zone = "Spur" }
+	)
+	local summitLedge = terrace(
+		"SummitLedge",
+		onCliff(summitCliff, summitCliff.r + 3, nil, hilltop.Y),
+		12,
+		{ checkpoint = true, zone = "Summit" }
+	)
+	local daisyGate = terrace("DaisySpurGate", onCliff(spurCliff, spurCliff.r + 28, nil, daisy.Y), 10)
+	local windmillGate = terrace("WindmillSummitGate", onCliff(summitCliff, summitCliff.r + 28, nil, windmill.Y), 10)
+	layout.gates = { daisyGate, windmillGate }
+
+	-- Stray nooks: the Loop's is the Waterfall Cave in Daisy's west cliff (Islands.Layer1.Daisy.cave,
+	-- its floor 20 under the meadow); the Spur's and Summit's wait on the meadow by their terraces.
+	local function islandNook(name, x, z, top)
+		return { name = name, x = x, z = z, sx = 6, sz = 6, top = top, onIsland = true }
+	end
+	local loopNook = islandNook("Loop_Nook", daisy.X - 314, daisy.Z + 50, daisy.Y - 20)
+	local function inward(ledge, cliff, dist)
+		local d = cliffDir(cliff)
+		return ledge.x - d.X * dist, ledge.z - d.Z * dist
+	end
+	local sx, sz = inward(spurLedge, spurCliff, 40)
+	local spurNook = islandNook("Spur_Nook", sx + 24, sz - 10, windmill.Y)
+	local hx, hz = inward(summitLedge, summitCliff, 40)
+	local summitNook = islandNook("Summit_Nook", hx + 20, hz + 14, hilltop.Y)
+
+	-- Instant deposit boxes (Connor, 2026-12-14): a cloud mailbox by each zone's landing terrace.
+	-- Drop a carried critter in and it's banked like a nest delivery (CarryService), and you keep
+	-- hunting. Positions are on flat meadow, off the paths (island-local offsets).
+	layout.depositBoxes = {
+		{ zone = "Loop", x = daisy.X - 14, z = daisy.Z + 234, top = daisy.Y, facing = v(-46.5, daisy.Y, -202) },
+		{ zone = "Spur", x = windmill.X - 445, z = windmill.Z + 395, top = windmill.Y },
+		{ zone = "Summit", x = hilltop.X - 145, z = hilltop.Z - 484, top = hilltop.Y },
+	}
+	layout.depositBoxes[2].facing = v(spurLedge.x, windmill.Y, spurLedge.z)
+	layout.depositBoxes[3].facing = v(summitLedge.x, hilltop.Y, summitLedge.z)
+
+	-- The cloud lake's POIs -------------------------------------------------------------------------
+	-- Giant Cloud Mound: a wide soft cloud in the lake's middle with a trampoline on top. It bounces
+	-- you straight up (MoundBounce studs) but the apex stays well under Daisy's meadow and every rim
+	-- is 300+ studs away, so it can never skip the course (GrayboxBuilder.auditLake checks both).
+	layout.mound = {
+		center = lake,
+		radius = 46,
+		top = B1 + 14,
+		trampolineRadius = 17,
+		bounce = 70, -- studs of rise above the trampoline at the top of a bounce
+	}
+	-- Cloud hops: two lanes of springy clouds between the plaza edge and the mound. Each cloud tosses
+	-- you onto the next (the client works out the arc), so a lane takes a few seconds. Out: plaza ->
+	-- mound. Back: mound -> plaza, and Daisy's Lake Leap lands on it too.
+	local laneBearing = math.rad(46)
+	local plazaPoint = v(235 * math.sin(laneBearing), B1, -235 * math.cos(laneBearing))
+	local flat = Vector3.new(lake.X - plazaPoint.X, 0, lake.Z - plazaPoint.Z)
+	local laneLength = flat.Magnitude
+	local along = flat.Unit
+	local side = Vector3.new(-along.Z, 0, along.X) -- toward the east; Daisy is on the -side
+	local LANE_TOP = B1 + 12
+	local function lanePoint(s: number, offset: number, top: number): Vector3
+		local p = plazaPoint + along * s + side * offset
+		return Vector3.new(p.X, top, p.Z)
+	end
+	local HOP_UP = 90
+	local outPads = {}
+	table.insert(outPads, { name = "HopOut00", at = lanePoint(0, 14, B1 + 1), size = 14 })
+	for k = 1, 10 do
+		table.insert(
+			outPads,
+			{ name = string.format("HopOut%02d", k), at = lanePoint(58 * k, 14, LANE_TOP), size = 12 }
+		)
+	end
+	local moundLanding = Vector3.new(lake.X - along.X * 30, layout.mound.top, lake.Z - along.Z * 30)
+	for i, pad in outPads do
+		pad.hopTo = if i < #outPads then outPads[i + 1].at else moundLanding
+		pad.hopUp = HOP_UP
+	end
+	local LEAP_S = 153
+	local backPads = {}
+	table.insert(
+		backPads,
+		{ name = "HopBack01", at = lanePoint(laneLength - layout.mound.radius - 8, -14, LANE_TOP), size = 14 }
+	)
+	for k = 11, 1, -1 do
+		local leap = 51 * k == LEAP_S
+		table.insert(backPads, {
+			name = if leap then "HopBack_LeapLanding" else string.format("HopBack%02d", 13 - k),
+			at = lanePoint(51 * k, -14, LANE_TOP),
+			size = if leap then 26 else 12,
+		})
+	end
+	local plazaLanding = lanePoint(-10, -14, B1)
+	for i, pad in backPads do
+		pad.hopTo = if i < #backPads then backPads[i + 1].at else plazaLanding
+		pad.hopUp = HOP_UP
+	end
+	layout.hops = { out = outPads, back = backPads, plazaLanding = plazaLanding, along = along, side = side }
+
+	-- Lake Leap: a wooden dock off Daisy's east rim, right over the back lane's big landing cloud.
+	-- Walk off the end and drop onto it; it tosses you on toward the plaza.
+	local leapPad = backPads[13 - LEAP_S / 51]
+	local leapDir = Vector3.new(leapPad.at.X - daisy.X, 0, leapPad.at.Z - daisy.Z).Unit
+	layout.lakeLeap = {
+		from = Vector3.new(daisy.X + leapDir.X * (R - 10), daisy.Y, daisy.Z + leapDir.Z * (R - 10)),
+		to = Vector3.new(daisy.X + leapDir.X * (R + 12), daisy.Y, daisy.Z + leapDir.Z * (R + 12)),
+		width = 8,
+		landing = leapPad.at,
+	}
+
+	-- Hill Slide: from Hilltop's south tip all the way down to the plaza's east edge. Standing on it
+	-- carries you down (the client pushes you along at SlideSpeed); a short flat run-out at the end.
+	local slideEndBearing = math.rad(72)
+	local slideEnd = v(246 * math.sin(slideEndBearing), B1 + 0.6, -246 * math.cos(slideEndBearing))
+	local slideStart = v(hilltop.X, hilltop.Y, hilltop.Z + R + 2)
+	local runDir = Vector3.new(slideEnd.X - slideStart.X, 0, slideEnd.Z - slideStart.Z).Unit
+	layout.slide = {
+		top = slideStart - runDir * 14, -- the start platform's middle, on the meadow
+		start = slideStart,
+		rampEnd = Vector3.new(slideEnd.X - runDir.X * 30, B1 + 2, slideEnd.Z - runDir.Z * 30),
+		finish = slideEnd,
+		width = 10,
+		speed = 85,
+	}
+
+	-- The plaza's invisible wall opens where the hop lanes and the slide come in (HubGround).
+	layout.wallGaps = {
+		{ x = plazaPoint.X, z = plazaPoint.Z, width = 80 },
+		{ x = 257 * math.sin(slideEndBearing), z = -257 * math.cos(slideEndBearing), width = 30 },
+	}
+
+	-- Sky Swing on Windmill's north rim (scenery: the seat swings on every player's device).
+	layout.skySwing = { x = windmill.X, z = windmill.Z - 228, top = windmill.Y, facing = v(0, 0, -1) }
+
+	-- Places the island builders keep scenery off (world x, z, radius).
+	layout.keepClear = {
+		{ layout.slide.top.X, layout.slide.top.Z, 18 },
+		{ layout.lakeLeap.from.X, layout.lakeLeap.from.Z, 16 },
+		{ layout.skySwing.x, layout.skySwing.z, 20 },
+		{ loopLedge.x, loopLedge.z, 14 },
+		{ layout.lakeLeap.to.X, layout.lakeLeap.to.Z, 12 },
+	}
+	for _, box in layout.depositBoxes do
+		table.insert(layout.keepClear, { box.x, box.z, 10 })
+	end
+	for _, pad in { spurLedge, summitLedge, daisyGate, windmillGate } do
+		table.insert(layout.keepClear, { pad.x, pad.z, 14 })
+	end
+
+	-- Catch clouds (min, max corners), low over the ground (top 3.8): one sea under the whole
+	-- crescent and the lake, reaching 200 studs past it, plus the strip under the Loop's stones. The
+	-- plaza's ground (z > -200) stays clear. Past the hub's Baseplate the sea's floor is the only floor.
 	layout.catchClouds = {
-		{
-			name = "CatchCloud_Sea",
-			min = v(daisy.X - R - 200, B1 - 6, hilltop.Z - R - 200),
-			max = v(windmill.X + R + 200, B1 + 3.8, -200),
-		},
-		{ name = "CatchCloud_LoopStones", min = v(-52, B1 - 6, -200), max = v(40, B1 + 3.8, -171) },
-		{ name = "CatchCloud_Fast", min = v(94, B1 - 6, -230), max = v(106, B1 + 3.8, exit.z - 5) },
+		{ name = "CatchCloud_Sea", min = v(-560, B1 - 6, -1780), max = v(1600, B1 + 3.8, -200) },
+		-- 4.2, not 3.8: the plaza's paved path to the start pad runs under these stones, and a
+		-- character standing on it has its root at ~3.8 (found 2026-12-14: a fall off the climb
+		-- landed on the path just over a 3.8 top and kept its critter). The start pad's root is 4.4.
+		{ name = "CatchCloud_LoopStones", min = v(-52, B1 - 6, -200), max = v(40, B1 + 4.2, -171) },
 	}
 
-	-- The Loop's stray nook: a wide Safe pad beside Climb03, south, no detour.
-	local loopNook = islandNook("Loop_Nook", loopLedge, 30, -30)
+	-- Extra route zones (the drop rule's "on the course" boxes): the Waterfall Cave under Daisy's
+	-- west rim, the Lake Leap's drop, and the lanes, mound and slide (oriented boxes, built by
+	-- Layer1Pois from the specs above).
+	layout.routeBoxes = {
+		{
+			name = "WaterfallCave",
+			min = v(daisy.X - 336, daisy.Y - 24, daisy.Z + 28),
+			max = v(daisy.X - 256, daisy.Y + 4, daisy.Z + 72),
+		},
+	}
+	do
+		local a, b = layout.lakeLeap.to, leapPad.at
+		table.insert(layout.routeBoxes, {
+			name = "LakeLeapDrop",
+			min = v(math.min(a.X, b.X) - 14, LANE_TOP - 3, math.min(a.Z, b.Z) - 14),
+			max = v(math.max(a.X, b.X) + 14, daisy.Y + 12, math.max(a.Z, b.Z) + 14),
+		})
+	end
 
-	local function walkway(name, ledge, points, dropTo)
+	local function walkway(name, ledge, from: Vector3, to: Vector3, dropTo: Vector3)
 		return {
 			name = name,
 			from = ledge.name,
 			top = ledge.top,
 			width = 6,
 			lipHeight = 1,
-			points = points,
+			points = { from, to },
 			dropTo = dropTo,
 		}
 	end
-
-	-- Ways down: a long, nearly flat wooden bridge off each upper island, 60 studs clear of where
-	-- its stage will climb, out over the island below. Walk off its end and drop about 200 studs
-	-- onto it (the drop is a route zone, so a carried critter rides down with you).
-	local spurBridgeZ = daisy.Z + 60
-	local spurFrom = windmill.X - math.sqrt(R * R - 60 ^ 2) + 10
-	local spurTo = daisy.X + math.sqrt(R * R - 60 ^ 2) - 10
-	local summitBridgeX = hilltop.X + 60
-	local summitFrom = hilltop.Z + math.sqrt(R * R - 60 ^ 2) - 8
-	local summitTo = windmill.Z - math.sqrt(R * R - 60 ^ 2) + 10
+	-- Ways down: a short walkway off each cliff's lip, 35 degrees round from the stage's face, out
+	-- over the plateau below. Walk off the end and drop 200 studs onto it (a route zone, so a carried
+	-- critter rides down with you).
+	local function wayDown(name, cliff, ledge, upperTop, lowerTop)
+		return walkway(
+			name,
+			ledge,
+			onCliff(cliff, cliff.r - 10, -35, upperTop),
+			onCliff(cliff, cliff.r + 16, -35, upperTop),
+			onCliff(cliff, cliff.r + 22, -35, lowerTop)
+		)
+	end
+	local function wayArch(cliff, top)
+		local a = onCliff(cliff, cliff.r - 10, -35, top)
+		local d = cliffDir(cliff, -35)
+		local across = Vector3.new(-d.Z, 0, d.X) * 3.5
+		return { a - across, a + across }
+	end
+	-- A stage arch across a gate, facing the cliff.
+	local function gateArch(gate, cliff)
+		local d = cliffDir(cliff)
+		local across = Vector3.new(-d.Z, 0, d.X) * 3.5
+		local at = Vector3.new(gate.x + d.X * 5, gate.top, gate.z + d.Z * 5)
+		return { at - across, at + across }
+	end
 
 	layout.zones = {
 		{
@@ -294,16 +408,10 @@ do
 			pads = { spurLedge },
 			ledge = spurLedge,
 			nooks = { spurNook },
-			arch = {
-				v(daisyEastGate.x + 5, daisy.Y, daisy.Z - 3.5),
-				v(daisyEastGate.x + 5, daisy.Y, daisy.Z + 3.5),
-			},
-			wayDown = walkway("SpurWayDown", spurLedge, {
-				v(spurFrom, windmill.Y, spurBridgeZ),
-				v(spurTo, windmill.Y - 4, spurBridgeZ),
-			}, v(spurTo - 4, daisy.Y, spurBridgeZ)),
-			wayDownArch = { v(spurFrom, windmill.Y, spurBridgeZ - 3.5), v(spurFrom, windmill.Y, spurBridgeZ + 3.5) },
-			wayDownText = "walk off the end: a long drop to Daisy island",
+			arch = gateArch(daisyGate, spurCliff),
+			wayDown = wayDown("SpurWayDown", spurCliff, spurLedge, windmill.Y, daisy.Y),
+			wayDownArch = wayArch(spurCliff, windmill.Y),
+			wayDownText = "walk off the end: a long drop to Daisy",
 		},
 		{
 			name = "Summit",
@@ -314,21 +422,18 @@ do
 			pads = { summitLedge },
 			ledge = summitLedge,
 			nooks = { summitNook },
-			arch = {
-				v(windmill.X - 3.5, windmill.Y, windmillNorthGate.z - 5),
-				v(windmill.X + 3.5, windmill.Y, windmillNorthGate.z - 5),
-			},
-			wayDown = walkway("SummitWayDown", summitLedge, {
-				v(summitBridgeX, hilltop.Y, summitFrom),
-				v(summitBridgeX, hilltop.Y - 4, summitTo),
-			}, v(summitBridgeX, windmill.Y, summitTo + 4)),
-			wayDownArch = {
-				v(summitBridgeX - 3.5, hilltop.Y, summitFrom),
-				v(summitBridgeX + 3.5, hilltop.Y, summitFrom),
-			},
-			wayDownText = "walk off the end: a long drop to Windmill island",
+			arch = gateArch(windmillGate, summitCliff),
+			wayDown = wayDown("SummitWayDown", summitCliff, summitLedge, hilltop.Y, windmill.Y),
+			wayDownArch = wayArch(summitCliff, hilltop.Y),
+			wayDownText = "walk off the end: a long drop to Windmill",
 		},
 	}
+	for _, zone in layout.zones do
+		if zone.wayDown then
+			local start = zone.wayDown.points[1]
+			table.insert(layout.keepClear, { start.X, start.Z, 12 })
+		end
+	end
 	layout.zoneBoard = { x = -40, z = -178, top = B1 }
 end
 

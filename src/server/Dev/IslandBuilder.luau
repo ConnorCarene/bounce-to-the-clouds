@@ -201,6 +201,40 @@ local function buildTerrain(island)
 	local depth = island.depth
 	for _, lobe in island.lobes do
 		local x, z, r = lobe[1], lobe[2], lobe[3]
+		if lobe.down then
+			-- A cliff between two plateaus (Layouts.cliffs): solid sandstone from the grass all the way
+			-- down to the lower plateau's meadow, rock ribs down its face, and a short rocky cone under
+			-- whatever part of it hangs past the lower plateau.
+			local down = lobe.down
+			terrain:FillCylinder(CFrame.new(x, top - 2 - down / 2, z), down, r - 0.5, CLIFF)
+			for _ = 1, math.floor(r / 9) do
+				local angle = rng:NextNumber(0, math.pi * 2)
+				local length = rng:NextNumber(0.4, 0.9) * down
+				local rib = rng:NextNumber(5, 10)
+				terrain:FillCylinder(
+					CFrame.new(
+						x + math.cos(angle) * (r - rib * 0.6),
+						top - 6 - length / 2,
+						z + math.sin(angle) * (r - rib * 0.6)
+					),
+					length,
+					rib,
+					SPIRE
+				)
+			end
+			local base = top - down
+			for k = 1, 4 do
+				local f = k / 4
+				local reach = f * 60
+				terrain:FillCylinder(
+					CFrame.new(x + jitter(r * 0.05), base - reach / 2, z + jitter(r * 0.05)),
+					reach,
+					math.max(r * 0.9 * (1 - f) ^ 0.7, 2.5),
+					SPIRE
+				)
+			end
+			continue
+		end
 		-- Cliff body: a straight sandstone face below the grass, then nested cylinders, each deeper
 		-- and narrower, that terrain smoothing rounds into a rocky cone. Nothing goes below
 		-- top - depth.
@@ -1058,6 +1092,22 @@ local function makeSpace(island)
 				return false
 			end
 		end
+		-- The course's spots and POIs (Layouts.keepClear) and the Waterfall Cave's stairs.
+		for _, c in island.keepClear or {} do
+			if math.sqrt((x - c[1]) ^ 2 + (z - c[2]) ^ 2) < c[3] + r then
+				return false
+			end
+		end
+		local stairs = island.cave and island.cave.stairs
+		if
+			stairs
+			and x > stairs.x0 - 6 - r
+			and x < stairs.x1 + 6 + r
+			and z > stairs.z0 - 6 - r
+			and z < stairs.z1 + 6 + r
+		then
+			return false
+		end
 		for _, c in island.crops or {} do
 			if math.abs(x - c.x) < c.w / 2 + 4 + r and math.abs(z - c.z) < c.d / 2 + 4 + r then
 				return false
@@ -1340,14 +1390,151 @@ local function buildSubIslands(island, parent: Instance)
 	end
 end
 
+-- The Waterfall Cave (Daisy's `cave`): a solid rock block in the west cliff, a room dug out of it
+-- behind the pond's waterfall, a mouth through the cliff face, and stone stairs down from the
+-- meadow. The Loop's stray nook is on its floor (Layouts).
+local function carveCave(island, parent: Instance)
+	local cave = island.cave
+	if not cave then
+		return
+	end
+	local floorY = island.top + cave.floor
+	local room, mouth, stairs = cave.room, cave.mouth, cave.stairs
+	local function block(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, material)
+		terrain:FillBlock(
+			CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+			Vector3.new(x1 - x0, y1 - y0, z1 - z0),
+			material
+		)
+	end
+	-- The rock round it, flush with the cliff face (the waterfall stays just outside).
+	block(room.x0 - 3, room.z0 - 8, stairs.x1, room.z1 + 8, floorY - 12, island.top - 6, CLIFF)
+	-- The room, its mouth out through the cliff face, and the stairwell.
+	block(room.x0, room.z0, room.x1, room.z1, floorY, floorY + cave.height, Enum.Material.Air)
+	block(room.x0 - 12, mouth.z0, room.x0 + 2, mouth.z1, floorY, floorY + cave.height - 2, Enum.Material.Air)
+	local f = model("WaterfallCave", parent)
+	local run = stairs.x1 - stairs.x0
+	local count = -cave.floor
+	for i = 0, count - 1 do
+		-- step i: from the meadow (x1) down toward the room (x0), one stud lower each
+		local x = stairs.x1 - (i + 0.5) * run / count
+		local y = island.top - i - 1
+		block(x - run / count / 2, stairs.z0, x + run / count / 2, stairs.z1, y, island.top + 2, Enum.Material.Air)
+		part({
+			Name = "Step",
+			Size = Vector3.new(run / count + 0.2, 1, stairs.z1 - stairs.z0),
+			Position = Vector3.new(x, y - 0.5, (stairs.z0 + stairs.z1) / 2),
+			Color = COLORS.paver,
+			Material = Enum.Material.Slate,
+			Parent = f,
+		})
+	end
+	-- The room's floor and a soft glow so it isn't pitch dark.
+	part({
+		Name = "CaveFloor",
+		Size = Vector3.new(room.x1 - room.x0, 1, room.z1 - room.z0),
+		Position = Vector3.new((room.x0 + room.x1) / 2, floorY - 0.5, (room.z0 + room.z1) / 2),
+		Color = COLORS.stone,
+		Material = Enum.Material.Slate,
+		Parent = f,
+	})
+	local lamp = ghost({
+		Name = "Glow",
+		Size = Vector3.new(1, 1, 1),
+		Position = Vector3.new((room.x0 + room.x1) / 2, floorY + cave.height - 3, (room.z0 + room.z1) / 2),
+		Transparency = 1,
+		Parent = f,
+	})
+	local light = Instance.new("PointLight")
+	light.Range = 30
+	light.Brightness = 1.5
+	light.Color = Color3.fromRGB(200, 230, 255)
+	light.Parent = lamp
+	for i = 1, 6 do
+		ball(
+			Vector3.new(room.x0 + 3, floorY + 1, room.z0 + i * (room.z1 - room.z0) / 7),
+			rng:NextNumber(2, 3.5),
+			COLORS.boulder,
+			f,
+			true
+		).Material =
+			Enum.Material.Rock
+	end
+end
+
+-- Cloud banks: white puffs that spill over the plateau's lip and down its cliffs. Big cascades down
+-- the cliffs between plateaus (kept off the stage faces and course spots), smaller tufts round the
+-- outer rims. Scenery only (no collision).
+local function cloudBanks(island, parent: Instance)
+	local f = folder("CloudBanks", parent)
+	local function nearCourse(x: number, z: number, margin: number): boolean
+		for _, c in island.keepClear or {} do
+			if math.sqrt((x - c[1]) ^ 2 + (z - c[2]) ^ 2) < c[3] + margin then
+				return true
+			end
+		end
+		return false
+	end
+	for _, lobe in island.lobes do
+		local x, z, r = lobe[1], lobe[2], lobe[3]
+		local count = math.floor(2 * math.pi * r / 50)
+		for k = 1, count do
+			local a = (k + rng:NextNumber(-0.3, 0.3)) * 2 * math.pi / count
+			local dx, dz = math.cos(a), math.sin(a)
+			local px, pz = x + dx * (r + 1), z + dz * (r + 1)
+			-- only the outer lip (not a seam with another lobe), and not every spot
+			if insideLobes(island, x + dx * (r + 10), z + dz * (r + 10)) or rng:NextNumber() < 0.3 then
+				continue
+			end
+			if nearCourse(px, pz, if lobe.down then 50 else 25) then
+				continue
+			end
+			-- A roll of cloud along the lip, then a spill down the face that widens as it falls.
+			local tx, tz = -dz, dx -- along the rim
+			local function puff(along: number, out: number, y: number, d: number)
+				ball(
+					Vector3.new(px + dx * out + tx * along, y, pz + dz * out + tz * along),
+					d,
+					if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
+					f
+				).CastShadow =
+					false
+			end
+			for i = -1, 1 do
+				puff(
+					i * rng:NextNumber(6, 9),
+					rng:NextNumber(0, 3),
+					island.top + rng:NextNumber(-1.5, 1),
+					rng:NextNumber(12, 18)
+				)
+			end
+			local drop = if lobe.down then lobe.down * rng:NextNumber(0.35, 0.85) else rng:NextNumber(12, 34)
+			local n = math.floor(drop / 9) + 1
+			for i = 1, n do
+				local t = i / n
+				local spread = 6 + t * 10
+				for _ = 1, if lobe.down then 3 else 2 do
+					puff(
+						rng:NextNumber(-spread, spread),
+						2 + t * 8 + rng:NextNumber(0, 3),
+						island.top - t * drop + rng:NextNumber(-2, 2),
+						rng:NextNumber(12, 20) * (1 - t * 0.25)
+					)
+				end
+			end
+		end
+	end
+	return f
+end
+
 -- One island -----------------------------------------------------------------------------------------
 
 local function buildIsland(name: string, parent: Instance)
 	local island = Islands.placed("Layer1", name)
-	clearTerrain(island)
 	buildTerrain(island)
 	carveCanals(island)
 	local root = folder(name, parent)
+	carveCave(island, root)
 	root:SetAttribute("Zone", island.zone)
 	root:SetAttribute("Title", island.title)
 	buildPaths(island, root)
@@ -1385,6 +1572,7 @@ local function buildIsland(name: string, parent: Instance)
 	waterfalls(island, root)
 	boulders(island, root)
 	natureExtras(island, space, folder("Nature", root))
+	cloudBanks(island, root)
 	buildSubIslands(island, root)
 
 	-- Feature slots: empty anchors for later features (mini-obbies, secrets, NPCs).
@@ -1502,7 +1690,57 @@ local function cloudSea(layout, parent: Instance)
 			x += spacing
 		end
 	end
+	-- The cloud lake inside the crescent: denser, taller puffs (their tops stay under the hop clouds
+	-- at 12), heaped up round the Giant Cloud Mound.
+	local lake = layout.lake
+	if lake then
+		local c, radius = lake.center, lake.radius
+		local spacing = 20
+		local x = c.X - radius
+		while x <= c.X + radius do
+			local z = c.Z - radius
+			while z <= c.Z + radius do
+				local d2 = (x - c.X) ^ 2 + (z - c.Z) ^ 2
+				if d2 <= radius * radius and not underIsland(x, z) then
+					local d = rng:NextNumber(34, 60)
+					local top = rng:NextNumber(5, 10)
+					ball(
+						Vector3.new(x + jitter(7), top - d / 2, z + jitter(7)),
+						d,
+						if rng:NextNumber() < 0.35 then COLORS.cloudShade else COLORS.cloud,
+						sea
+					).CastShadow =
+						false
+				end
+				z += spacing
+			end
+			x += spacing
+		end
+	end
 	return sea
+end
+
+-- Clears every bit of terrain in layer 1's sky (above the hub ground), so a rebuild after moving the
+-- plateaus leaves nothing behind. In chunks: one huge FillBlock is slow and can fail.
+local LAYER1_REGION = { min = Vector3.new(-900, 4, -2000), max = Vector3.new(1900, 700, -170) }
+local function clearLayer()
+	local CHUNK = 256
+	local lo, hi = LAYER1_REGION.min, LAYER1_REGION.max
+	local x = lo.X
+	while x < hi.X do
+		local z = lo.Z
+		local x1 = math.min(x + CHUNK, hi.X)
+		while z < hi.Z do
+			local z1 = math.min(z + CHUNK, hi.Z)
+			terrain:FillBlock(
+				CFrame.new((x + x1) / 2, (lo.Y + hi.Y) / 2, (z + z1) / 2),
+				Vector3.new(x1 - x, hi.Y - lo.Y, z1 - z),
+				Enum.Material.Air
+			)
+			z = z1
+		end
+		x = x1
+	end
 end
 
 function IslandBuilder.destroy()
@@ -1524,6 +1762,7 @@ function IslandBuilder.build()
 	local root = Instance.new("Folder")
 	root.Name = "SkyIslands"
 	local layer1 = folder("Layer1_MeadowHills", root)
+	clearLayer()
 	for _, name in Islands.Order.Layer1 do
 		buildIsland(name, layer1)
 	end

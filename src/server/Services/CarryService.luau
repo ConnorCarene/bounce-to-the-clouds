@@ -10,6 +10,10 @@
 	  carrying. One critter at a time. Its clouds are gone until the critter respawns there.
 	- Carry: the Puff model at the caught size and colours rides above the player's head (a
 	  placeholder ball if the place has no Puff model).
+	- Deposit (layout B): a cloud mailbox by each zone's landing terrace (tag DepositBox, built by
+	  GrayboxBuilder). Standing at one (Config.Carry.DepositRange) or using its prompt while carrying
+	  banks the critter exactly like a nest delivery, checked here on the server, and the player stays
+	  where they are and keeps hunting.
 	- Deliver: standing on your OWN nest plot while carrying stores the critter in the player's
 	  collection (CritterInventory, kept in the player's save), where the showcase pen
 	  (PenService) can show it. A catch is refused while the save is still loading or the
@@ -174,7 +178,7 @@ local function showDelivered(player: Player, count: number)
 	end
 end
 
-local function deliver(player: Player)
+local function deliver(player: Player, via: string?)
 	local state = endCarry(player)
 	if not state then
 		return
@@ -186,7 +190,10 @@ local function deliver(player: Player)
 		local data = PlayerData.get(player) :: PlayerData.Data
 		data.delivered += 1
 		showDelivered(player, data.delivered)
-		print(string.format("[Carry] %s delivered %s (total %d)", player.Name, name, data.delivered))
+		print(
+			string.format("[Carry] %s delivered %s via %s (total %d)", player.Name, name, via or "nest", data.delivered)
+		)
+		player:SetAttribute("LastDeliveredVia", via or "nest")
 		toast(player, "+1 " .. name)
 	else
 		-- Only if the collection filled up while carrying (canAdd is checked at the grab).
@@ -248,6 +255,25 @@ function CarryService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
+-- True if `position` (a root) is at deposit box `box`: within DepositRange of its middle across the
+-- ground, and between its base and DepositHeight over it.
+local function atDepositBox(box: BasePart, position: Vector3): boolean
+	local flat = Vector3.new(position.X - box.Position.X, 0, position.Z - box.Position.Z).Magnitude
+	local base = box:GetAttribute("BaseY") or (box.Position.Y - 5.3)
+	return flat <= Config.Carry.DepositRange
+		and position.Y >= base - 1
+		and position.Y <= base + Config.Carry.DepositHeight
+end
+
+local function depositBoxAt(position: Vector3): BasePart?
+	for _, box in CollectionService:GetTagged("DepositBox") do
+		if box:IsA("BasePart") and atDepositBox(box, position) then
+			return box
+		end
+	end
+	return nil
+end
+
 local function checkPlayer(player: Player, state: CarryState, now: number)
 	local root = getRoot(player)
 	if not root then
@@ -258,6 +284,11 @@ local function checkPlayer(player: Player, state: CarryState, now: number)
 	local plot = PlotService.getPlot(player)
 	if plot and PlotService.isOnPlot(plot, position) then
 		deliver(player)
+		return
+	end
+	local box = depositBoxAt(position)
+	if box then
+		deliver(player, "deposit:" .. tostring(box:GetAttribute("Zone")))
 		return
 	end
 
@@ -321,6 +352,31 @@ local function setupSpawn(spawn: Instance)
 	setSpawnAvailable(spawn, true)
 end
 
+-- A deposit box's prompt: the same check as walking up to it, on the server.
+local function setupDepositBox(box: Instance)
+	if not box:IsA("BasePart") or box:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Deposit critter"
+	prompt.ObjectText = "Cloud Mailbox"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Carry.DepositRange + 4
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = box
+	prompt.Triggered:Connect(function(player)
+		if not carrying[player] then
+			toast(player, "Catch a critter first, then drop it in here")
+			return
+		end
+		local root = getRoot(player)
+		-- The prompt reaches a little farther than standing at the box does; allow that much.
+		if root and (root.Position - box.Position).Magnitude <= Config.Carry.DepositRange + 8 then
+			deliver(player, "deposit:" .. tostring(box:GetAttribute("Zone")))
+		end
+	end)
+end
+
 local function setupPlayer(player: Player)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats then
@@ -370,6 +426,10 @@ function CarryService.start()
 		setupSpawn(spawn)
 	end
 	CollectionService:GetInstanceAddedSignal("CritterSpawn"):Connect(setupSpawn)
+	for _, box in CollectionService:GetTagged("DepositBox") do
+		setupDepositBox(box)
+	end
+	CollectionService:GetInstanceAddedSignal("DepositBox"):Connect(setupDepositBox)
 
 	Players.PlayerAdded:Connect(setupPlayer)
 	for _, player in Players:GetPlayers() do
