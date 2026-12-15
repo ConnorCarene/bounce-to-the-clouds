@@ -110,6 +110,24 @@ Connor: "Can we make the grass more orange and yellow on this layer? sort of fal
 ![Autumn overview](screenshots/kite-town/v6-autumn-overview.jpg)
 ![Lower town ground](screenshots/kite-town/v6-autumn-town-ground.jpg)
 
+## Hillside kit (2026-12-15, place v179)
+
+Connor's hillside kite-maker's town kit (`roblox-research/ideas/bounce-to-the-clouds/art/environment/hillside-town-kit/Hill_Kit_Handoff`, 110 GLBs) now builds layer 2's town.
+
+- **Import.** All 110 GLBs were uploaded through Open Cloud (all Approved; IDs in `docs/data/hill-kit/asset-ids.json`) and inserted into `ServerStorage.HillKitRaw`. As with the canal kit, they arrived grey, with a random yaw, every mesh re-centred and the piece turned 180°. `docs/data/hill-kit/build-templates.luau` rebuilds `ServerStorage.HillTownKit` from them: one Model per piece, pivot at the kit's origin, **front along LookVector (-Z), so pivots.csv snaps are used as they are**, colours from `colors.csv`, attributes `Part`/`ColorName`. Kit meshes are visual only (no collision).
+- **Builder.** `src/server/Dev/HillTown.luau`: `house` (ground storey + bodies + attic band + roof, facade windows/boxes/balconies, chimneys, corner turret, stretched to non-kit footprints), `clockTower`, `bellTower`, `stringBridge`, `restPad`, `paint`, `stretch`. `IslandBuilder` uses it whenever `HillTownKit` is in the place (the graybox blocks otherwise).
+- **Course.** Every rooftop pad keeps its exact position, size and top; the graybox pad is now invisible and is still the collision. The kit house's walkable top is level with it: an attic band for x.5 storeys, a roof terrace sunk 1 stud for whole storeys, a terrace riser for the 4.5 starts. Fronts face downhill (+Z). The 6 beams are kit string bridges (8/12 stretched to the beam), Summit_Rest and Spur_Rest are kit rest pads with the checkpoint flag, and the three layer 2 deposit boxes are the hillside Cloud Mailbox (the tagged `Mailbox` part is still there, invisible).
+- **Houses.** Cluster and alley houses are 3-5 storeys (alley houses near the course step down to 3, then a hipped roof), 12/16/20 wide, with the kit's pitched, slate-dormer, cross-gable, hipped, mansard (open and railed) and parapet roofs. `ridge` is the real roof height, so `auditTiers` still checks what's built. Wings are stretched plain bodies with oculus windows and a hipped roof squashed to their rise.
+- **Landmarks** (`Layouts.Layer2.landmarks`, placed after the clusters): a clock tower square in the lower town (tower, fountain, two garden pockets, bench, two lamps), and a bell tower on each terrace.
+- **Phone budget.** Layer 2 went from 4,251 parts (520 meshes) to 11,326 parts (9,003 meshes). The kit meshes carry about 387k triangles (118k of them outlines). Cosmetic and course window clip-ons have no outlines, and the far clusters (Sail Loft, Kite Field, Peak Hamlet, Terrace West) have none at all. Houses are `ModelStreamingMode = Atomic`, cosmetic ones with `LevelOfDetail = StreamingMesh`.
+- **Not used yet:** StairStreet, RetainingWall, CoveredPassage, StairTower, LeanTo, kit bunting/drying lines (the procedural ones stay), masts, windsocks, kite racks/reels.
+
+![Kit overview](screenshots/kite-town/v7-kit-overview.jpg)
+![Town square](screenshots/kite-town/v7-kit-town-square.jpg)
+![Rooftop run](screenshots/kite-town/v7-kit-rooftop-run.jpg)
+![Alley](screenshots/kite-town/v7-kit-alley.jpg)
+![Terraces from below](screenshots/kite-town/v7-kit-terraces-from-below.jpg)
+
 ## Screenshots
 
 [overview](screenshots/kite-town/layer2-overview.jpg) · [overview 2](screenshots/kite-town/layer2-overview-b.jpg) · [Loop](screenshots/kite-town/layer2-loop-lower-town.jpg) · [Loop hunt](screenshots/kite-town/layer2-loop-drying-greens.jpg) · [Spur](screenshots/kite-town/layer2-spur-rooftops.jpg) · [Summit face](screenshots/kite-town/layer2-summit-face.jpg) · [Peak](screenshots/kite-town/layer2-peak-crows-nest.jpg)

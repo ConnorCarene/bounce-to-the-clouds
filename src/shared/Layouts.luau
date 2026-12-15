@@ -1664,6 +1664,19 @@ do
 	local STOREY = 9
 	local WING_CLEAR = 12
 	local HOUSE_CLEAR = 14
+	-- The hillside kit's roofs (art/environment/hillside-town-kit, PIECES.md): how far each stands
+	-- over the house's top. A house's `ridge` is top + this, so the clearance checks see the roof.
+	-- Chimneys sit on the back slope, below the ridge.
+	local ROOF_HEIGHT = {
+		Pitched = 8.4,
+		SlateDormers = 8.4,
+		CrossGable = 8.4,
+		Hipped = 7.4,
+		Mansard = 9.1,
+		MansardRail = 11.6,
+		TerraceParapet = 2.5,
+	}
+	local SCENERY_ROOFS = { "Pitched", "SlateDormers", "CrossGable", "Hipped", "Mansard", "MansardRail", "TerraceParapet" }
 	local houseRng = Random.new(20261215)
 	local houses = {}
 	local coursePads = { landing }
@@ -1683,7 +1696,9 @@ do
 	local function extents(h)
 		local yaw = math.rad(h.yaw or 0)
 		local c, s = math.abs(math.cos(yaw)), math.abs(math.sin(yaw))
-		return c * h.sx / 2 + s * h.sz / 2, s * h.sx / 2 + c * h.sz / 2
+		-- `reach`: how far a corner turret stands proud of the footprint.
+		local r = h.reach or 0
+		return c * h.sx / 2 + s * h.sz / 2 + r, s * h.sx / 2 + c * h.sz / 2 + r
 	end
 	local function onTier(tierName: string, x: number, z: number, hx: number, hz: number, margin: number)
 		local above = layout.tierOrder[tierIndex[tierName] + 1]
@@ -1847,6 +1862,7 @@ do
 					bottom = pad.bottom,
 					top = top,
 				}
+				h.front = side
 				if s[1] ~= 0 then
 					h.sx, h.sz = d, a
 					h.x = pad.x + s[1] * (pad.sx / 2 + d / 2 - 1)
@@ -1916,7 +1932,7 @@ do
 			local angle = houseRng:NextNumber(0, 2 * math.pi)
 			local rr = if cl.inner then (cl.inner + cl.r) / 2 else houseRng:NextNumber(0, cl.r * 0.35)
 			local cx, cz = cl.x + math.cos(angle) * rr, cl.z + math.sin(angle) * rr
-			local l1, l2 = houseRng:NextInteger(26, 34), houseRng:NextInteger(16, 22)
+			local l1, l2 = houseRng:NextInteger(30, 38), houseRng:NextInteger(18, 24)
 			local jog = if houseRng:NextNumber() < 0.5 then -6 else 6
 			local sx0, sz0 = cx - ux * (l1 + l2) / 2, cz - uz * (l1 + l2) / 2
 			local segs = {
@@ -1963,17 +1979,20 @@ do
 				for _, side in { -1, 1 } do
 					local t = 0
 					while t < seg.len - 6 do
-						local w = ({ 8, 10, 12 })[houseRng:NextInteger(1, 3)]
+						local w = ({ 12, 12, 16 })[houseRng:NextInteger(1, 3)]
 						if t + w > seg.len then
 							w = seg.len - t
+						end
+						if w < 10 then
+							break
 						end
 						if si == 1 and side == nookSide and t < nookT + 2.5 and t + w > nookT - 2.5 then
 							t = nookT + 2.5
 							continue
 						end
-						local d = ({ 10, 12 })[houseRng:NextInteger(1, 2)]
+						local d = ({ 12, 14 })[houseRng:NextInteger(1, 2)]
 						local off = ALLEY / 2 + d / 2
-						local storeys = ({ 1, 1.5, 2, 2, 2.5 })[houseRng:NextInteger(1, 5)]
+						local storeys = ({ 3, 3, 3.5, 4, 4.5, 5 })[houseRng:NextInteger(1, 6)]
 						local h = {
 							kind = "house",
 							cluster = cl.name,
@@ -1985,10 +2004,12 @@ do
 							yaw = 0,
 							bottom = bottom,
 							alley = true,
+							-- The front faces the lane.
+							front = if alongX then (if side == 1 then "N" else "S") else (if side == 1 then "E" else "W"),
 						}
 						h.top = bottom + STOREY * storeys
-						h.roof = if houseRng:NextNumber() < 0.7 then "gable" else "flat"
-						h.ridge = if h.roof == "gable" then h.top + math.min(h.sx, h.sz) * 0.4 else h.top
+						h.roof = SCENERY_ROOFS[houseRng:NextInteger(1, #SCENERY_ROOFS)]
+						h.ridge = h.top + ROOF_HEIGHT[h.roof]
 						table.insert(cand, h)
 						t += w + houseRng:NextNumber(0.5, 2)
 					end
@@ -2042,13 +2063,28 @@ do
 						hitsLane = true
 					end
 				end
+				-- A tall alley house that would stand too near the course comes down a half storey at a
+				-- time (to 3), then with a low hipped roof.
+				local fits = clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+				if h.kind == "house" then
+					while not fits and h.top - h.bottom > STOREY * 3 + 0.01 do
+						h.top -= STOREY / 2
+						h.ridge = h.top + ROOF_HEIGHT[h.roof]
+						fits = clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+					end
+					if not fits then
+						h.roof = "Hipped"
+						h.ridge = h.top + ROOF_HEIGHT.Hipped
+						fits = clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+					end
+				end
 				if
 					not hitsLane
 					and onTier(h.tier, h.x, h.z, hx, hz, 2)
 					and clearOfAvoid(h.x, h.z, hx, hz, 0.6)
 					and not overlapsList(houses, h.x, h.z, hx, hz, 1)
 					and not overlapsList(keep, h.x, h.z, hx, hz, 0.2)
-					and clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+					and fits
 				then
 					table.insert(keep, h)
 				end
@@ -2059,7 +2095,7 @@ do
 					houseCount += 1
 				end
 			end
-			if houseCount >= 6 then
+			if houseCount >= 5 then
 				local n, crates = 0, 0
 				for _, h in keep do
 					if h.kind == "house" then
@@ -2079,6 +2115,60 @@ do
 		end
 		return 0
 	end
+	-- Landmarks from the hillside kit, placed before the clusters so they get their pick of the
+	-- ground: a clock tower on a little square in the lower town (fountain, garden pockets, benches,
+	-- lamps), and a bell tower on each terrace. Each piece is a layout house (kind "tower" or
+	-- "prop", `piece` = the kit piece), so it gets the house rules: on its meadow, 14+ from every
+	-- pad a player on it could reach, clear of the hunt spots, alleys and other houses.
+	local function placeGroup(group, tierName, cx, cz, rMin, rMax, items)
+		local bottom = TIERS[tierName]
+		for _ = 1, 400 do
+			local angle = houseRng:NextNumber(0, 2 * math.pi)
+			local rr = houseRng:NextNumber(rMin, rMax)
+			local x0, z0 = cx + math.cos(angle) * rr, cz + math.sin(angle) * rr
+			local list = {}
+			local ok = true
+			for i, it in items do
+				local h = {
+					kind = it.kind,
+					piece = it.piece,
+					cluster = group,
+					tier = tierName,
+					x = x0 + it.dx,
+					z = z0 + it.dz,
+					sx = it.sx,
+					sz = it.sz,
+					yaw = 0,
+					front = it.front,
+					bottom = bottom,
+					top = bottom + it.height,
+					ridge = bottom + it.height,
+					roof = "none",
+					name = string.format("%s_%s%d", group, it.label, i),
+				}
+				local hx, hz = h.sx / 2, h.sz / 2
+				if
+					not onTier(tierName, h.x, h.z, hx, hz, 3)
+					or not clearOfAvoid(h.x, h.z, hx, hz)
+					or not clearOfHouses(h.x, h.z, hx, hz, 3)
+					or overlapsList(layout.alleys, h.x, h.z, hx, hz, 3)
+					or overlapsList(list, h.x, h.z, hx, hz, 1)
+					or not clearOfPads(h.x, h.z, hx, hz, h.bottom, h.ridge, HOUSE_CLEAR)
+				then
+					ok = false
+					break
+				end
+				table.insert(list, h)
+			end
+			if ok then
+				for _, h in list do
+					table.insert(houses, h)
+				end
+				return true
+			end
+		end
+		return false
+	end
 	layout.houseClusters = {}
 	for _, cl in CLUSTERS do
 		local alleyHouses = if cl.small then 0 else placeAlley(cl)
@@ -2095,7 +2185,7 @@ do
 			local turned = houseRng:NextNumber() < 0.5
 			local storeys = if cl.small
 				then ({ 1, 1.5 })[houseRng:NextInteger(1, 2)]
-				else ({ 1, 1.5, 2, 2, 2.5, 3 })[houseRng:NextInteger(1, 6)]
+				else ({ 3, 3, 3.5, 4, 4.5, 5 })[houseRng:NextInteger(1, 6)]
 			local h = {
 				kind = "house",
 				cluster = cl.name,
@@ -2108,8 +2198,22 @@ do
 				bottom = TIERS[cl.tier],
 			}
 			h.top = h.bottom + STOREY * storeys
-			h.roof = if houseRng:NextNumber() < 0.75 then "gable" else "flat"
-			h.ridge = if h.roof == "gable" then h.top + math.min(h.sx, h.sz) * 0.4 else h.top
+			h.roof = SCENERY_ROOFS[houseRng:NextInteger(1, #SCENERY_ROOFS)]
+			if cl.small and (h.roof == "MansardRail" or h.roof == "TerraceParapet") then
+				h.roof = "Hipped"
+			end
+			h.ridge = h.top + ROOF_HEIGHT[h.roof]
+			-- The front faces the cluster's middle (along the house's short side).
+			if turned then
+				h.front = if cl.x > h.x then "E" else "W"
+			else
+				h.front = if cl.z > h.z then "S" else "N"
+			end
+			-- Some of the bigger houses get a corner turret, 3 studs proud of the footprint.
+			if not cl.small and storeys >= 3.5 and houseRng:NextNumber() < 0.3 then
+				h.turret = true
+				h.reach = 3
+			end
 			local hx, hz = extents(h)
 			if
 				onTier(h.tier, h.x, h.z, hx, hz, 3)
@@ -2128,6 +2232,24 @@ do
 			{ name = cl.name, tier = cl.tier, x = cl.x, z = cl.z, houses = placed + alleyHouses, alleyHouses = alleyHouses }
 		)
 	end
+	layout.landmarks = {}
+	layout.landmarks.clockTower = placeGroup("TownSquare", "Town", landing.x, landing.z - 40, 40, 150, {
+		{ kind = "tower", piece = "ClockTower", label = "ClockTower", dx = -10, dz = 0, sx = 9.5, sz = 9.5, height = 53.3, front = "E" },
+		{ kind = "prop", piece = "Fountain", label = "Fountain", dx = 5, dz = 0, sx = 7.2, sz = 7.2, height = 5.6 },
+		{ kind = "prop", piece = "GardenPocket", label = "Garden", dx = 5, dz = -11, sx = 6, sz = 6, height = 7.4 },
+		{ kind = "prop", piece = "GardenPocket", label = "Garden", dx = 5, dz = 11, sx = 6, sz = 6, height = 7.4 },
+		{ kind = "prop", piece = "Bench", label = "Bench", dx = 13, dz = 0, sx = 1.8, sz = 4.2, height = 2.7, front = "W" },
+		{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = -3, dz = -7, sx = 1.6, sz = 1.6, height = 8.1 },
+		{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = -3, dz = 7, sx = 1.6, sz = 1.6, height = 8.1 },
+	})
+	local bellTower = function(group, tierName, cx, cz)
+		return placeGroup(group, tierName, cx, cz, 0, 45, {
+			{ kind = "tower", piece = "BellTower", label = "BellTower", dx = 0, dz = 0, sx = 7.2, sz = 7.2, height = 34.8, front = "S" },
+			{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = 5.5, dz = 4, sx = 1.6, sz = 1.6, height = 8.1 },
+		})
+	end
+	layout.landmarks.bellTowerLow = bellTower("TerraceBells", "TerraceLow", 130, -145)
+	layout.landmarks.bellTowerHigh = bellTower("UpperBells", "TerraceHigh", -80, -250)
 	layout.houses = houses
 	layout.houseClear = { wing = WING_CLEAR, house = HOUSE_CLEAR }
 	-- How tall the houses stand above each tier (GrayboxBuilder raises the tier's route zone over

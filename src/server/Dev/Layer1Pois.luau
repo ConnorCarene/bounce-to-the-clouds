@@ -171,6 +171,25 @@ local function depositBox(kit, spec, parent: Instance)
 	light.Parent = beacon
 	local sign = kit.label(beacon, "⬇ DEPOSIT CRITTERS", COLORS.sign, Vector3.new(0, 3, 0))
 	sign.MaxDistance = 220
+	-- Layer 2 (the hillside kite town): the kit's hillside Cloud Mailbox instead of the parts above.
+	-- The tagged Mailbox part stays (CarryService measures from it), invisible, inside the kit box.
+	local hillKit = game:GetService("ServerStorage"):FindFirstChild("HillTownKit")
+	local hillBox = hillKit and hillKit:FindFirstChild("Hill_CloudMailbox_Hillside")
+	if spec.layer == 2 and hillBox then
+		for _, d in m:GetChildren() do
+			if d:IsA("BasePart") and d ~= box and d ~= beacon then
+				d:Destroy()
+			end
+		end
+		box.Transparency = 1
+		box.Size = Vector3.new(3.4, 3, 3.2)
+		box.CFrame = cf * CFrame.new(0, 4.4, 0)
+		local kitBox = hillBox:Clone()
+		kitBox.Name = "HillMailbox"
+		kitBox:PivotTo(cf)
+		kitBox.Parent = m
+		beacon.CFrame = cf * CFrame.new(0, 7.5, 0)
+	end
 	m.PrimaryPart = box
 	m.Parent = parent
 	return m

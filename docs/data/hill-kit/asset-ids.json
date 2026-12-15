@@ -1,0 +1,442 @@
+{
+ "Hill_AtticBand_12": [
+  "114902056612958",
+  "Approved"
+ ],
+ "Hill_AtticBand_16": [
+  "125294555859650",
+  "Approved"
+ ],
+ "Hill_AtticBand_20": [
+  "105735562743237",
+  "Approved"
+ ],
+ "Hill_Awning_Striped": [
+  "109985292385883",
+  "Approved"
+ ],
+ "Hill_BalconyDeep_Open": [
+  "138497490255490",
+  "Approved"
+ ],
+ "Hill_BalconyDeep_Rail": [
+  "138297389863300",
+  "Approved"
+ ],
+ "Hill_BalconySmall_A": [
+  "87520712886530",
+  "Approved"
+ ],
+ "Hill_BellTower_Belfry": [
+  "101201267498475",
+  "Approved"
+ ],
+ "Hill_BellTower_Shaft": [
+  "72711544736415",
+  "Approved"
+ ],
+ "Hill_BellTower_Spire": [
+  "77404429469911",
+  "Approved"
+ ],
+ "Hill_Bench_A": [
+  "101162389249581",
+  "Approved"
+ ],
+ "Hill_BodyPlain_12": [
+  "128772761427374",
+  "Approved"
+ ],
+ "Hill_BodyPlain_16": [
+  "139069842541270",
+  "Approved"
+ ],
+ "Hill_BodyPlain_20": [
+  "114696326844485",
+  "Approved"
+ ],
+ "Hill_BodyStone_12": [
+  "127617614779003",
+  "Approved"
+ ],
+ "Hill_BodyStone_16": [
+  "126532469612386",
+  "Approved"
+ ],
+ "Hill_BodyStone_20": [
+  "128206855245765",
+  "Approved"
+ ],
+ "Hill_Bunting_16": [
+  "114185048787855",
+  "Approved"
+ ],
+ "Hill_CheckpointFlag_A": [
+  "116485045864546",
+  "Approved"
+ ],
+ "Hill_Chimney_Double": [
+  "125163168422420",
+  "Approved"
+ ],
+ "Hill_Chimney_Single": [
+  "113023566131445",
+  "Approved"
+ ],
+ "Hill_ClockTower_Base": [
+  "117831970521524",
+  "Approved"
+ ],
+ "Hill_ClockTower_Belfry": [
+  "138564458620419",
+  "Approved"
+ ],
+ "Hill_ClockTower_Clock": [
+  "73646719351853",
+  "Approved"
+ ],
+ "Hill_ClockTower_PlatformOpen": [
+  "113035382159242",
+  "Approved"
+ ],
+ "Hill_ClockTower_PlatformRail": [
+  "121988263731742",
+  "Approved"
+ ],
+ "Hill_ClockTower_Shaft": [
+  "81327937295745",
+  "Approved"
+ ],
+ "Hill_ClockTower_Spire": [
+  "128302693621922",
+  "Approved"
+ ],
+ "Hill_CloudMailbox_Hillside": [
+  "121050640966618",
+  "Approved"
+ ],
+ "Hill_CoveredPassage_16": [
+  "72530182955836",
+  "Approved"
+ ],
+ "Hill_CrateStack_4": [
+  "108457882125704",
+  "Approved"
+ ],
+ "Hill_Dormer_A": [
+  "75103100114404",
+  "Approved"
+ ],
+ "Hill_DryingLine_16": [
+  "124980274800841",
+  "Approved"
+ ],
+ "Hill_FlyingKite_Single": [
+  "83590046818745",
+  "Approved"
+ ],
+ "Hill_Fountain_A": [
+  "85194431658921",
+  "Approved"
+ ],
+ "Hill_GardenPocket_A": [
+  "132954970185541",
+  "Approved"
+ ],
+ "Hill_GroundArcade_12": [
+  "139249221297826",
+  "Approved"
+ ],
+ "Hill_GroundArcade_16": [
+  "78501208798968",
+  "Approved"
+ ],
+ "Hill_GroundArcade_20": [
+  "124283793095596",
+  "Approved"
+ ],
+ "Hill_GroundDoor_12": [
+  "136533679773544",
+  "Approved"
+ ],
+ "Hill_GroundDoor_16": [
+  "120547584745795",
+  "Approved"
+ ],
+ "Hill_GroundDoor_20": [
+  "97413604176155",
+  "Approved"
+ ],
+ "Hill_GroundKiteShop_12": [
+  "78342053924175",
+  "Approved"
+ ],
+ "Hill_GroundKiteShop_16": [
+  "122237948156260",
+  "Approved"
+ ],
+ "Hill_GroundKiteShop_20": [
+  "137462499635909",
+  "Approved"
+ ],
+ "Hill_GroundShop_12": [
+  "87978777008631",
+  "Approved"
+ ],
+ "Hill_GroundShop_16": [
+  "139797531131325",
+  "Approved"
+ ],
+ "Hill_GroundShop_20": [
+  "120231875042815",
+  "Approved"
+ ],
+ "Hill_Ivy_A": [
+  "137992158295855",
+  "Approved"
+ ],
+ "Hill_KiteRack_A": [
+  "80418664605466",
+  "Approved"
+ ],
+ "Hill_KiteReel_A": [
+  "136870621319778",
+  "Approved"
+ ],
+ "Hill_KiteSign_A": [
+  "127778761279802",
+  "Approved"
+ ],
+ "Hill_LeanTo_12": [
+  "92454329988157",
+  "Approved"
+ ],
+ "Hill_LeanTo_16": [
+  "134335480852249",
+  "Approved"
+ ],
+ "Hill_LoftDoor_Hoist": [
+  "100490823471599",
+  "Approved"
+ ],
+ "Hill_Mast_10": [
+  "118383257688314",
+  "Approved"
+ ],
+ "Hill_Mast_6": [
+  "88368526134097",
+  "Approved"
+ ],
+ "Hill_Planter_Rooftop": [
+  "123706504474245",
+  "Approved"
+ ],
+ "Hill_RestPad_8": [
+  "135298952803229",
+  "Approved"
+ ],
+ "Hill_RetainingWall_18": [
+  "124335744695956",
+  "Approved"
+ ],
+ "Hill_RetainingWall_9": [
+  "101361270203937",
+  "Approved"
+ ],
+ "Hill_RoofCrossGable_12": [
+  "140699969571291",
+  "Approved"
+ ],
+ "Hill_RoofCrossGable_16": [
+  "94260818564218",
+  "Approved"
+ ],
+ "Hill_RoofCrossGable_20": [
+  "134916949235771",
+  "Approved"
+ ],
+ "Hill_RoofHippedWalk_12": [
+  "131262376642717",
+  "Approved"
+ ],
+ "Hill_RoofHippedWalk_16": [
+  "94772183242568",
+  "Approved"
+ ],
+ "Hill_RoofHippedWalk_20": [
+  "108412682325932",
+  "Approved"
+ ],
+ "Hill_RoofHipped_12": [
+  "127508831471690",
+  "Approved"
+ ],
+ "Hill_RoofHipped_16": [
+  "82591430046057",
+  "Approved"
+ ],
+ "Hill_RoofHipped_20": [
+  "80537289159106",
+  "Approved"
+ ],
+ "Hill_RoofMansardRail_12": [
+  "118644283460155",
+  "Approved"
+ ],
+ "Hill_RoofMansardRail_16": [
+  "133325812969538",
+  "Approved"
+ ],
+ "Hill_RoofMansardRail_20": [
+  "122516043401051",
+  "Approved"
+ ],
+ "Hill_RoofMansard_12": [
+  "85502687450170",
+  "Approved"
+ ],
+ "Hill_RoofMansard_16": [
+  "125249221269216",
+  "Approved"
+ ],
+ "Hill_RoofMansard_20": [
+  "85637660886840",
+  "Approved"
+ ],
+ "Hill_RoofPitchedWalk_12": [
+  "118155789237487",
+  "Approved"
+ ],
+ "Hill_RoofPitchedWalk_16": [
+  "110641100138870",
+  "Approved"
+ ],
+ "Hill_RoofPitchedWalk_20": [
+  "88876362396889",
+  "Approved"
+ ],
+ "Hill_RoofPitched_12": [
+  "109471286940421",
+  "Approved"
+ ],
+ "Hill_RoofPitched_16": [
+  "121679762156056",
+  "Approved"
+ ],
+ "Hill_RoofPitched_20": [
+  "121974580494542",
+  "Approved"
+ ],
+ "Hill_RoofSlateDormers_12": [
+  "115083424982942",
+  "Approved"
+ ],
+ "Hill_RoofSlateDormers_16": [
+  "71968852544857",
+  "Approved"
+ ],
+ "Hill_RoofSlateDormers_20": [
+  "135559347950375",
+  "Approved"
+ ],
+ "Hill_RoofTerraceOpen_12": [
+  "100599417737845",
+  "Approved"
+ ],
+ "Hill_RoofTerraceOpen_16": [
+  "131955453970784",
+  "Approved"
+ ],
+ "Hill_RoofTerraceOpen_20": [
+  "95227691555299",
+  "Approved"
+ ],
+ "Hill_RoofTerraceParapet_12": [
+  "103464529929974",
+  "Approved"
+ ],
+ "Hill_RoofTerraceParapet_16": [
+  "90411386789122",
+  "Approved"
+ ],
+ "Hill_RoofTerraceParapet_20": [
+  "122209389759908",
+  "Approved"
+ ],
+ "Hill_SmokePuff_A": [
+  "123730805472442",
+  "Approved"
+ ],
+ "Hill_StairStreet_4": [
+  "112381956889397",
+  "Approved"
+ ],
+ "Hill_StairTower_Section": [
+  "139585079812324",
+  "Approved"
+ ],
+ "Hill_StreetLamp_A": [
+  "79953847268561",
+  "Approved"
+ ],
+ "Hill_StringBridge_12": [
+  "109213112501376",
+  "Approved"
+ ],
+ "Hill_StringBridge_16": [
+  "135448397454951",
+  "Approved"
+ ],
+ "Hill_StringBridge_8": [
+  "90645785488850",
+  "Approved"
+ ],
+ "Hill_TerraceRiser_12": [
+  "123711694784700",
+  "Approved"
+ ],
+ "Hill_TerraceRiser_16": [
+  "79135266590572",
+  "Approved"
+ ],
+ "Hill_TerraceRiser_20": [
+  "109764405222561",
+  "Approved"
+ ],
+ "Hill_Turret_Cap": [
+  "84504042822198",
+  "Approved"
+ ],
+ "Hill_Turret_Corbel": [
+  "94273983860370",
+  "Approved"
+ ],
+ "Hill_Turret_Shaft": [
+  "99269966184830",
+  "Approved"
+ ],
+ "Hill_WallLamp_A": [
+  "92473677964347",
+  "Approved"
+ ],
+ "Hill_WindowArched_A": [
+  "125520656768817",
+  "Approved"
+ ],
+ "Hill_WindowBox_A": [
+  "77417628771475",
+  "Approved"
+ ],
+ "Hill_WindowOculus_A": [
+  "132495016969341",
+  "Approved"
+ ],
+ "Hill_WindowShutters_A": [
+  "116666986851415",
+  "Approved"
+ ],
+ "Hill_Windsock_A": [
+  "107153250778995",
+  "Approved"
+ ]
+}

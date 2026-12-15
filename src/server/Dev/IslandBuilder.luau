@@ -2532,6 +2532,89 @@ local function bunting(a: Vector3, b: Vector3, parent: Instance, k: number)
 	return m
 end
 
+-- Layer 2's houses from the hillside kit (HillTown), when ServerStorage.HillTownKit is in the place;
+-- the graybox blocks above otherwise. The kit's meshes are visual only: invisible blocks the size
+-- of the layout's house (and roof wedges) are what you bump into and stand on, so the layout's
+-- clearance rules (GrayboxBuilder.auditTiers) still describe what's built.
+local HillTown = require(script.Parent.HillTown)
+local FRONT_YAW = { N = 0, S = math.pi, E = -math.pi / 2, W = math.pi / 2 }
+local FAR_CLUSTERS = { SailLoft = true, KiteField = true, PeakHamlet = true, TerraceWest = true }
+local KIT_GROUNDS = { "Door", "KiteShop", "Shop", "Door", "Arcade", "Door" }
+local KIT_PROPS = {
+	Fountain = "Hill_Fountain_A",
+	GardenPocket = "Hill_GardenPocket_A",
+	Bench = "Hill_Bench_A",
+	StreetLamp = "Hill_StreetLamp_A",
+}
+local function hasHillKit(): boolean
+	return game:GetService("ServerStorage"):FindFirstChild("HillTownKit") ~= nil
+end
+local function streamAsOne(m: Model, lod: boolean)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	if lod then
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	end
+end
+local function kitHouse(h, parent: Instance, k: number)
+	local front = h.front or "N"
+	local turned = front == "E" or front == "W"
+	local cf = CFrame.new(h.x, h.bottom, h.z) * CFrame.Angles(0, math.rad(h.yaw or 0) + FRONT_YAW[front], 0)
+	local m
+	if h.kind == "crate" then
+		m = Instance.new("Model")
+		m.Name = h.name
+		local c = HillTown.piece("Hill_CrateStack_4", cf * CFrame.Angles(0, math.rad(k * 17 % 20), 0), m)
+		HillTown.stretch(c, c:GetPivot(), h.sx / 4, (h.top - h.bottom) / 4.5, h.sz / 4)
+		HillTown.solid("Body", Vector3.new(h.sx, h.top - h.bottom, h.sz), CFrame.new(h.x, (h.top + h.bottom) / 2, h.z) * CFrame.Angles(0, math.rad(k * 17 % 20), 0), m)
+		m.Parent = parent
+	elseif h.kind == "tower" then
+		m = if h.piece == "ClockTower" then HillTown.clockTower(cf, parent) else HillTown.bellTower(cf, parent)
+		m.Name = h.name
+	elseif h.kind == "prop" then
+		m = Instance.new("Model")
+		m.Name = h.name
+		HillTown.piece(KIT_PROPS[h.piece], cf, m)
+		local w, d = h.sx, h.sz
+		if h.piece == "StreetLamp" then
+			w, d = 0.8, 0.8
+		end
+		HillTown.solid("Body", Vector3.new(w, h.top - h.bottom, d), CFrame.new(h.x, (h.top + h.bottom) / 2, h.z), m)
+		m.Parent = parent
+	else
+		local wing = h.kind == "wing"
+		local spec = {
+			name = h.name,
+			w = if turned then h.sz else h.sx,
+			d = if turned then h.sx else h.sz,
+			height = h.top - h.bottom,
+			k = k,
+			color = pick(HillTown.PLASTER_ORDER, k * 3 + 1),
+			stone = k % 4 == 1,
+			turret = h.turret,
+		}
+		if wing then
+			spec.roof = if h.roof == "gable" then "Gable" else "Flat"
+			spec.rise = h.ridge - h.top
+			spec.exactHeight = true
+			spec.ground = "Plain"
+			spec.small = true
+			spec.dress = 1
+		else
+			spec.roof = h.roof
+			spec.ground = if h.cluster == "PeakHamlet" then "Door" else pick(KIT_GROUNDS, k)
+			spec.small = h.cluster == "PeakHamlet"
+			spec.back = not h.alley
+			-- Phone budget: the cosmetic houses' window clip-ons go without outlines, and the
+			-- far-off clusters (seen from the course only at a distance) without any.
+			spec.plainFacade = true
+			spec.noOutline = FAR_CLUSTERS[h.cluster] == true
+		end
+		m = HillTown.house(cf, spec, parent)
+	end
+	streamAsOne(m, h.kind ~= "wing")
+	return m
+end
+
 -- The houses, bunting between near neighbours in each cluster (eave to eave) and across the
 -- course's streets (rooftop to rooftop, well over head height, never solid), and a couple of drying
 -- lines per cluster.
@@ -2539,13 +2622,14 @@ local function buildHouses(layout, parent: Instance)
 	local f = folder("Houses", parent)
 	local wings = folder("RooftopWings", f)
 	local byCluster = {}
+	local build = if hasHillKit() then kitHouse else house
 	for k, h in layout.houses or {} do
 		if h.kind == "wing" then
-			house(h, wings, k)
+			build(h, wings, k)
 		else
 			local cf = byCluster[h.cluster] or folder(h.cluster, f)
 			byCluster[h.cluster] = cf
-			house(h, cf, k)
+			build(h, cf, k)
 		end
 	end
 	local deco = folder("Bunting", f)
@@ -2618,6 +2702,56 @@ local function buildHouses(layout, parent: Instance)
 			end
 		end
 	end
+end
+
+-- The course's rooftops, string bridges and rest pads from the hillside kit. The graybox pads stay
+-- where they are as the (now invisible) collision, so every landing is exactly where it was and the
+-- course's audits are unchanged; the kit house's walkable top (an attic band, a terrace riser, or a
+-- roof terrace sunk flush) is level with the pad's top. Fronts face downhill (+Z).
+local function kitCourse(layout, course: Instance, parent: Instance)
+	local f = folder("CourseHouses", parent)
+	local bridges = folder("StringBridges", parent)
+	local k = 0
+	for _, zone in layout.zones do
+		local zf = course:FindFirstChild(zone.name)
+		for _, pad in zone.pads do
+			local p = zf and zf:FindFirstChild(pad.name)
+			if not (p and p:IsA("BasePart")) then
+				continue
+			end
+			if pad.beam then
+				HillTown.stringBridge(p, bridges)
+				p.Transparency = 1
+			elseif pad.name == "Summit_Rest" or pad.name == "Spur_Rest" then
+				HillTown.restPad(p, bridges)
+				p.Transparency = 1
+			elseif pad.bottom then
+				k += 1
+				for _, c in p:GetChildren() do
+					if c.Name == "Window" or c.Name == "Door" then
+						c:Destroy()
+					end
+				end
+				local m = HillTown.house(CFrame.new(pad.x, pad.bottom, pad.z) * CFrame.Angles(0, math.pi, 0), {
+					name = pad.name,
+					w = pad.sx,
+					d = pad.sz,
+					height = pad.top - pad.bottom,
+					roof = "Walk",
+					k = k,
+					ground = pick({ "KiteShop", "Door", "Shop", "Door", "Arcade" }, k),
+					color = pick(HillTown.PLASTER_ORDER, k * 2),
+					stone = k % 3 == 0,
+					solid = false,
+					back = true,
+					plainFacade = true,
+				}, f)
+				streamAsOne(m, false)
+				p.Transparency = 1
+			end
+		end
+	end
+	return f
 end
 
 -- The course's rooftops in a few terracotta tones, with ghost windows on their walls.
@@ -2950,7 +3084,11 @@ function IslandBuilder.buildLayer2()
 	local graybox = Workspace:FindFirstChild("Graybox")
 	local course = graybox and graybox:FindFirstChild(layout.folder)
 	if course then
-		dressRooftops(layout, course)
+		if hasHillKit() then
+			kitCourse(layout, course, layer)
+		else
+			dressRooftops(layout, course)
+		end
 	end
 	return layer
 end

@@ -1386,7 +1386,8 @@ function GrayboxBuilder.auditTiers(layerIndex)
 	end
 	local function halfExtents(h)
 		local c, s = math.abs(math.cos(math.rad(h.yaw))), math.abs(math.sin(math.rad(h.yaw)))
-		return c * h.sx / 2 + s * h.sz / 2, s * h.sx / 2 + c * h.sz / 2
+		local r = h.reach or 0 -- a corner turret, proud of the footprint
+		return c * h.sx / 2 + s * h.sz / 2 + r, s * h.sx / 2 + c * h.sz / 2 + r
 	end
 	local pads = table.clone(all)
 	table.insert(pads, layout.landing)
