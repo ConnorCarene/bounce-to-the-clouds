@@ -511,8 +511,8 @@ local function step(dt: number)
 			elseif mode == "miss" then half + 8
 			else nil
 		local ahead = TrainingConfig.angleDiff(s.zone, s.angle) * s.dir
-		local inWindow = if mode == "perfect" then off <= target else ahead > 0 and ahead <= target
-		if target and inWindow and os.clock() >= lockUntil then
+		local inWindow = target ~= nil and (if mode == "perfect" then off <= target else ahead > 0 and ahead <= target)
+		if inWindow and os.clock() >= lockUntil then
 			tap()
 		end
 	end
