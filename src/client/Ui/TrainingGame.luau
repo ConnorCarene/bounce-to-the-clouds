@@ -702,7 +702,10 @@ local function watchPrompts()
 	local function refresh(prompt: ProximityPrompt)
 		local plot = plotOf(prompt)
 		if plot then
-			prompt.Enabled = not active and plot:GetAttribute("OwnerUserId") == player.UserId
+			-- The Training attribute, not `active`: the attribute can change before the "stop" message
+			-- arrives, and reading `active` then left the prompt hidden for good.
+			prompt.Enabled = player:GetAttribute("Training") ~= true
+				and plot:GetAttribute("OwnerUserId") == player.UserId
 		end
 	end
 	local prompts: { [ProximityPrompt]: boolean } = {}
