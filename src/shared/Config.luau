@@ -297,8 +297,8 @@ Config.Reveal = {
 		BurstDrizzle = { id = "", volume = 0.6, pitch = 1 },
 		-- reveal_charge_loop.wav (seamless loop; the game raises its pitch as the shake builds)
 		Charge = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, pitch = 1, loop = true },
-		-- a riser that swells and cuts dead at RiserPeak seconds, timed to land on big charges'
-		-- end (no synth file yet; elevenlabs-processed/reveal_riser.wav); empty = silence
+		-- a riser that swells and cuts dead at RiserPeak seconds, timed to land on the end of big charges
+		-- (no synth file yet; elevenlabs-processed/reveal_riser.wav); empty = silence
 		Riser = { id = "", volume = 0.7, pitch = 1 },
 		-- reveal_pop.wav (pitched up the scale per size)
 		Pop = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.9 },
