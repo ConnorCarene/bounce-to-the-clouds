@@ -7,10 +7,11 @@
 
 	Controls (design-plan.md §4 "Controls"):
 	- Phones and tablets: a RUN toggle button just above the jump button. Tap to run, tap to walk.
-	- PC: hold Left Ctrl (Shift is shift lock, so it can't be Shift).
+	- PC: hold Shift (either one). Shift lock is turned off for this game (StarterPlayer
+	  EnableMouseLockOption in default.project.json) so Shift is free for this.
 	- Gamepad: click the left stick (L3) to toggle.
 	A toggled sprint switches itself off after standing still for StopAfterIdle seconds, so it never
-	stays on by surprise. Holding Ctrl works whether you're moving or not.
+	stays on by surprise. Holding Shift works whether you're moving or not.
 
 	The walk speed is written through the Humanoid, and only when it's at the plain walk or sprint
 	speed. Anything else that changes it (the catch reveal sets it to 0 to pause you) is left alone,
@@ -30,7 +31,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Sprint = {}
 
 local SETTINGS = Config.Abilities.Sprint
-local HOLD_KEY = Enum.KeyCode.LeftControl
+local HOLD_KEYS = { [Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.RightShift] = true }
 local TOGGLE_BUTTON = Enum.KeyCode.ButtonL3
 local MIN_BUTTON = 56 -- px, over the 44 px minimum touch target (design-plan.md §7)
 local BUTTON_GAP = 10 -- px between the RUN button and the jump button
@@ -42,7 +43,7 @@ local OFF_TEXT = Color3.new(1, 1, 1)
 
 local player = Players.LocalPlayer
 local humanoid: Humanoid? = nil
-local held = false -- Left Ctrl is down
+local held = false -- a Shift key is down
 local toggled = false -- turned on by the RUN button or L3
 local idleSince: number? = nil
 local active = false
@@ -65,7 +66,7 @@ function Sprint.toggle()
 	idleSince = nil
 end
 
--- Holds sprint on or off (Left Ctrl). Tests call this too.
+-- Holds sprint on or off (Shift). Tests call this too.
 function Sprint.setHeld(on: boolean)
 	held = on
 end
@@ -217,15 +218,16 @@ function Sprint.start()
 	started = true
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if input.KeyCode == HOLD_KEY and not processed then
+		if HOLD_KEYS[input.KeyCode] and not processed then
 			held = true
 		elseif input.KeyCode == TOGGLE_BUTTON and not processed then
 			Sprint.toggle()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == HOLD_KEY then
-			held = false
+		if HOLD_KEYS[input.KeyCode] then
+			held = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+				or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
 		end
 	end)
 	-- A key let go while the window was in the background never sends InputEnded.

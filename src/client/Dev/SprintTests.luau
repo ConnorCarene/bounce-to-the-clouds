@@ -4,7 +4,7 @@
 	Start with the LocalPlayer attribute SprintTestRun (see RunJumpTrials); SprintTestOnly = "a,b" runs
 	only those tests. Results are saved after every test to SprintTestResults (JSON); SprintTestStatus
 	is "running" or "done". Every test has its own hard timeout. No real input is used: the tests
-	call the same functions the Ctrl key and the RUN button call, and steer with Humanoid:MoveTo.
+	call the same functions the Shift key and the RUN button call, and steer with Humanoid:MoveTo.
 
 	The runs happen on a test strip this script builds on this device only (Workspace.SprintLab,
 	out at Z = -800, 50 studs up, away from the map), so they never depend on the graybox.

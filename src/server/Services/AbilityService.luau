@@ -33,7 +33,7 @@ local AbilityService = {}
 
 -- Each ability: its name in data.abilities and the layer that unlocks it.
 local ABILITIES = {
-	{ name = "Sprint", layer = Config.Abilities.Sprint.UnlockLayer, hint = "Sprint unlocked! Hold Ctrl or tap RUN" },
+	{ name = "Sprint", layer = Config.Abilities.Sprint.UnlockLayer, hint = "Sprint unlocked! Hold Shift or tap RUN" },
 }
 
 local devUnlocked: { [Player]: { [string]: boolean } } = {}
