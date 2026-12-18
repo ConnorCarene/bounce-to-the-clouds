@@ -67,6 +67,18 @@ MutationTextures.IDS = {
 	},
 } :: { [string]: { [string]: { number } } }
 
+-- Game parts split off after the bake (legs and feet cut out for animation) use the template
+-- of the part they were cut from, when their UVs still match it.
+MutationTextures.ALIASES = {
+	Puff_FootL = "Puff_Feet",
+	Puff_FootR = "Puff_Feet",
+	Flitwing_Tail_Bows = "Flitwing_Bows",
+	Diamondback_LegFL = "Diamondback_Body",
+	Diamondback_LegFR = "Diamondback_Body",
+	Diamondback_LegBL = "Diamondback_Body",
+	Diamondback_LegBR = "Diamondback_Body",
+} :: { [string]: string }
+
 local function lookFolder(mutation: string): Instance?
 	local looks = ReplicatedStorage:FindFirstChild("CritterLooks")
 	return looks and looks:FindFirstChild(mutation)
@@ -141,6 +153,7 @@ function MutationTextures.apply(model: Instance, mutation: string): number
 			continue
 		end
 		local template = folder:FindFirstChild(part.Name)
+			or folder:FindFirstChild(MutationTextures.ALIASES[part.Name] or "")
 		if not template then
 			continue
 		end
