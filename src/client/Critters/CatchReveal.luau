@@ -1220,7 +1220,8 @@ local function previewFromText(text: string)
 		info.bucket = CritterRoll.surpriseBucketFor(info.size)
 	end
 	info.bucket = info.bucket or CritterRoll.bucketsFor(info.size)[1]
-	info.position = root.Position + root.CFrame.LookVector * (6 + 2 * CritterRoll.SIZES[info.size].scale)
+	-- where a poked cloud would be: the reveal camera handles the rest
+	info.position = root.Position + root.CFrame.LookVector * 6
 	task.spawn(playReveal, info, true)
 end
 
