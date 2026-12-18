@@ -34,6 +34,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
+local Species = require(ReplicatedStorage.Shared.Species)
 
 local CatchReveal = {}
 
@@ -143,6 +144,12 @@ local function playSound(name: string, pitch: number?, at: Vector3?): Sound?
 		end)
 	end
 	return sound
+end
+
+-- True if the sound slot has a file (an empty id means "not uploaded yet").
+local function hasSound(name: string): boolean
+	local spec = R.Sounds[name]
+	return spec ~= nil and spec.id ~= ""
 end
 
 local function fadeOut(sound: Sound?, seconds: number)
@@ -661,12 +668,29 @@ local function shake(stage: Stage, step): (Sound?, boolean)
 	if step.drama then
 		tweenFov(baseFov + R.DramaFovPush, step.hold)
 	end
-	local silenceAt = if step.drama and step.pops then step.hold - R.Silence else math.huge
+	-- Big charges (fake-outs too, so it gives nothing away) end in a held breath: R.Silence of
+	-- stillness and quiet after the shaking, with the riser swelling into it and cutting dead
+	-- right at the pop (or the fizzle).
+	local silence = if step.drama then R.Silence else 0
+	local total = step.hold + silence
+	if step.drama and hasSound("Riser") then
+		local lead = R.RiserPeak - total
+		task.delay(math.max(0, -lead), function()
+			if skipped then
+				return
+			end
+			local riser = playSound("Riser", 1)
+			if riser and lead > 0 then
+				riser.TimePosition = lead
+			end
+		end)
+	end
+	local silenceAt = if step.drama then step.hold else math.huge
 	local phase = 0
 	local last = os.clock()
-	local wasSkipped = animate(step.hold + (if step.drama and step.pops then R.Silence else 0), function(t)
+	local wasSkipped = animate(total, function(t)
 		local now = os.clock()
-		local elapsed = t * (step.hold + (if step.drama and step.pops then R.Silence else 0))
+		local elapsed = t * total
 		local p = math.min(1, elapsed / step.hold)
 		local amp = step.intensity * (0.2 + 0.8 * p * p)
 		local freq = 7 + 15 * p -- rattles faster as it builds
@@ -704,7 +728,11 @@ local function pop(stage: Stage, step, plan)
 
 	playSound("Pop", semitones(R.Notes[to]))
 	if drama then
-		playSound("Boom", math.max(0.45, 1 - 0.12 * (to - 4)))
+		if to >= 6 and hasSound("BigBoom") then
+			playSound("BigBoom", math.max(0.7, 1 - 0.1 * (to - 6)))
+		else
+			playSound("Boom", math.max(0.45, 1 - 0.12 * (to - 4)))
+		end
 	end
 	stage.size = to
 	local center = centerOf(stage)
@@ -1074,7 +1102,9 @@ local function playReveal(info, preview: boolean?)
 	setHudHidden(true)
 
 	-- 1. Burst, then Tiny pops out.
-	playSound("Burst", 1)
+	local info0 = Species.get(info.species)
+	local burst = info0 and R.BurstByFamily[info0.family]
+	playSound(if burst and hasSound(burst) then burst else "Burst", 1)
 	local wasSkipped = hold(R.Burst)
 	if not wasSkipped then
 		appear(stage)

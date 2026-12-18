@@ -283,21 +283,43 @@ Config.Reveal = {
 		MinDistance = 7,
 		Smooth = 7,
 	},
-	-- Sounds. Ids starting rbxasset:// are Roblox built-ins standing in until the files in
-	-- art/audio/reveal (project files) are uploaded; paste their rbxassetid:// ids here.
+	-- Sounds. Each slot's file is in project files art/audio/reveal/upload/ (ElevenLabs takes
+	-- Connor made, 2026-12-18, plus synthesised Land/Surprise/Stormy). Upload them, then paste each
+	-- rbxassetid:// over the id and set pitch to 1. Until then, rbxasset:// ids are Roblox built-in
+	-- stand-ins, and an empty id plays nothing (or the fallback noted).
 	Sounds = {
+		-- reveal_burst.wav (Cloud and Thunder families)
 		Burst = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 1.4 },
+		-- reveal_burst_kite.wav / reveal_burst_drizzle.wav; empty falls back to Burst
+		BurstKite = { id = "", volume = 0.6, pitch = 1 },
+		BurstDrizzle = { id = "", volume = 0.6, pitch = 1 },
+		-- reveal_charge_loop.wav (seamless loop; the game raises its pitch as the shake builds)
 		Charge = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, pitch = 1, loop = true },
+		-- reveal_riser.wav: swells and cuts dead at RiserPeak seconds, timed to land on big pops
+		Riser = { id = "", volume = 0.7, pitch = 1 },
+		-- reveal_pop.wav (pitched up the scale per size; reveal_pop_alt.wav is the other take)
 		Pop = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.9 },
+		-- reveal_fizzle.wav
 		Fizzle = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.3, pitch = 0.7 },
+		-- reveal_land.wav
 		Land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.3 },
+		-- reveal_boom.wav (pops into Huge, Giant)
 		Boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 0.8 },
+		-- reveal_boom_big.wav (pops into Massive and up); empty falls back to Boom
+		BigBoom = { id = "", volume = 0.7, pitch = 1 },
+		-- reveal_surprise.wav
 		Surprise = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.25, pitch = 1.8 },
+		-- reveal_sunny.wav, reveal_stormy.wav, reveal_rainbow.wav, reveal_galaxy.wav (its hit is
+		-- 1.05 s in, on the Galaxy implosion)
 		Sunny = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 1.5 },
 		Stormy = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 1.1 },
 		Rainbow = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 1.2 },
 		Galaxy = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.45, pitch = 0.5 },
 	},
+	-- Burst sound by family (Species); others use Burst.
+	BurstByFamily = { Kite = "BurstKite", Drizzle = "BurstDrizzle" },
+	-- Where reveal_riser.wav cuts off, seconds.
+	RiserPeak = 1.42,
 }
 
 -- Checkpoints on the courses (src/server/Services/CheckpointService, design-plan.md §4 Zones):

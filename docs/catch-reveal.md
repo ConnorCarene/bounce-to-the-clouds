@@ -79,20 +79,31 @@ After `SkipAfter` (3) reveals in a session, "Tap to skip" shows; a click, tap, S
 - `HuntForce` on Workspace (server) still forces what the next catch rolls.
 
 ## Sounds
-Original effects made for this (synthesised, no third-party audio) are in project files `art/audio/reveal/`, with a mock-up of a Huge Rainbow reveal's audio (`preview-huge-rainbow-reveal.mp3`). To use them: upload the WAVs (Studio: Window → Asset Manager → Bulk Import, or Creator Hub), then paste each `rbxassetid://` into `Config.Reveal.Sounds`:
+Files to upload: project files `art/audio/reveal/upload/` (16 WAVs). Most are Connor's ElevenLabs takes (2026-12-18, originals in `elevenlabs-originals/`), trimmed, normalised to −1 dB and made mono by `src/build_from_elevenlabs.py`; Land, Surprise and Stormy are still the synthesised ones (`synth/`). Audio mock-up: `preview-huge-rainbow-reveal-v2.mp3`.
 
-| Slot | File |
-|---|---|
-| Burst | reveal_burst.wav |
-| Charge (looped) | reveal_charge_loop.wav |
-| Pop (pitched per size) | reveal_pop.wav (C5; set `pitch = 1`) |
-| Fizzle | reveal_fizzle.wav |
-| Land | reveal_land.wav |
-| Boom | reveal_boom.wav |
-| Surprise | reveal_surprise.wav |
-| Sunny / Stormy / Rainbow / Galaxy | reveal_sunny/stormy/rainbow/galaxy.wav |
+Upload them (Studio: Window → Asset Manager → Bulk Import, or Creator Hub), then paste each `rbxassetid://` into `Config.Reveal.Sounds` (the comment over each slot names its file) and set its `pitch = 1`.
 
-Set each slot's `pitch` back to 1 when swapping in its file (the placeholders are pitched to fit).
+| Slot | File | Source |
+|---|---|---|
+| Burst (Cloud, Thunder) | reveal_burst.wav | soft airy poof |
+| BurstKite / BurstDrizzle | reveal_burst_kite.wav / reveal_burst_drizzle.wav | fabric flutter / water splash (`BurstByFamily`) |
+| Charge (looped) | reveal_charge_loop.wav | rapid wobbling, middle 1.6 s made seamless |
+| Riser | reveal_riser.wav | DSGN reverse bass, cut at its peak (1.42 s, `RiserPeak`) |
+| Pop | reveal_pop.wav | bouncy rubbery pop (lower take; `reveal_pop_alt.wav` is the brighter one) |
+| Fizzle | reveal_fizzle.wav | deflating puff |
+| Land | reveal_land.wav | synth |
+| Boom (Huge, Giant) | reveal_boom.wav | cartoon thump |
+| BigBoom (Massive+) | reveal_boom_big.wav | DSGN high impact, first 2.6 s |
+| Surprise | reveal_surprise.wav | synth |
+| Sunny | reveal_sunny.wav | warm shimmering glow |
+| Stormy | reveal_stormy.wav | synth thunder |
+| Rainbow | reveal_rainbow.wav | harp glissando |
+| Galaxy | reveal_galaxy.wav | reverse bass swelling into the DSGN doom hit at 1.05 s (the implosion) + synth glitter |
+
+Unused: the DSGN FM-radio boom (4.5 s, very loud and sustained).
+
+### The riser
+Big charges (pops into Huge and up, and fake-outs at those sizes, so it gives nothing away) end in a held breath: the shaking stops and goes quiet for `Silence`, while the riser swells and cuts dead right on the pop or fizzle.
 
 ## Ideas not built yet
 - Others nearby only see the name over the catcher's head; they could watch the critter grow too.
