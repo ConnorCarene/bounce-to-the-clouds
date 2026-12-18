@@ -1189,15 +1189,14 @@ local function showcase(stage: Stage, info)
 		end
 	end
 	local clicks = backdrop.Activated:Connect(dismiss)
-	local keys = UserInputService.InputBegan:Connect(function(input)
+	-- Keys and the gamepad only count when the game has them (not typing in chat or a text box);
+	-- clicks and taps come through the backdrop button.
+	local keys = UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
 		local k = input.KeyCode
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-			or k == Enum.KeyCode.Space
-			or k == Enum.KeyCode.Return
-			or k == Enum.KeyCode.ButtonA
-		then
+		if k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA then
 			dismiss()
 		end
 	end)
