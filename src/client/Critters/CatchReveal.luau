@@ -541,6 +541,26 @@ local function framing(stage: Stage): CFrame
 	return CFrame.lookAt(look + offset, look)
 end
 
+-- The other HUD (Plot/Spawn buttons, coins, menus) steps aside during the reveal.
+local hiddenGuis: { ScreenGui } = {}
+local function setHudHidden(hidden: boolean)
+	if hidden then
+		for _, g in player:WaitForChild("PlayerGui"):GetChildren() do
+			if g:IsA("ScreenGui") and g ~= gui and g.Enabled then
+				g.Enabled = false
+				table.insert(hiddenGuis, g)
+			end
+		end
+	else
+		for _, g in hiddenGuis do
+			if g.Parent then
+				g.Enabled = true
+			end
+		end
+		table.clear(hiddenGuis)
+	end
+end
+
 local function cameraOn(stage: Stage)
 	local camera = workspace.CurrentCamera
 	if not camera or not R.Camera.Enabled then
@@ -551,10 +571,35 @@ local function cameraOn(stage: Stage)
 	revealCam.saved = camera.CFrame
 	revealCam.savedType = camera.CameraType
 	revealCam.cf = camera.CFrame
-	-- from the critter toward where the player was looking from, swung round to one side
+	-- from the critter toward where the player was looking from, swung round to one side; the
+	-- first swing with nothing solid between the critter and the camera wins
 	local toEye = (camera.CFrame.Position - stage.ground) * Vector3.new(1, 0, 1)
 	local dir = if toEye.Magnitude > 0.1 then toEye.Unit else Vector3.new(0, 0, 1)
-	revealCam.dir = (CFrame.Angles(0, math.rad(R.Camera.SideAngle), 0) * dir).Unit
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { workspace.Terrain }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	if stage.model then
+		table.insert(ignore, stage.model)
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local side = R.Camera.SideAngle
+	revealCam.dir = (CFrame.Angles(0, math.rad(side), 0) * dir).Unit
+	for _, angle in { side, -side, side * 1.8, -side * 1.8, 0 } do
+		revealCam.dir = (CFrame.Angles(0, math.rad(angle), 0) * dir).Unit
+		local shot = framing(stage)
+		local from = stage.ground + Vector3.new(0, stage.unitHeight * sizeScale(1) * 0.5, 0)
+		-- check out to the framing distance a Big critter would need, which covers most catches
+		local reach = (shot.Position - from).Unit * math.max(R.Camera.MinDistance, 9)
+		if not workspace:Raycast(from, reach, params) then
+			break
+		end
+	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	RunService:BindToRenderStep("RevealCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		local cam = workspace.CurrentCamera
@@ -1016,6 +1061,7 @@ local function playReveal(info, preview: boolean?)
 	local plan = RevealPlan.make(info, Random.new())
 	local stage = makeStage(info)
 	cameraOn(stage)
+	setHudHidden(true)
 
 	-- 1. Burst, then Tiny pops out.
 	playSound("Burst", 1)
@@ -1082,6 +1128,7 @@ local function playReveal(info, preview: boolean?)
 		stage.model:Destroy()
 	end
 
+	setHudHidden(false)
 	if not preview then
 		setCarriedHidden(false)
 	end

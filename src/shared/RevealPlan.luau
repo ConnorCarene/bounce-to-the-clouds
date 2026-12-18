@@ -128,7 +128,7 @@ function RevealPlan.duration(plan: Plan, mutation: string?): number
 			total += r.Gap
 		end
 	end
-	total += r.LandHold
+	total += 0.28 + r.LandHold -- landing bounce, then the hold
 	if mutation then
 		total += r.MutationPause + (r.MutationLength[mutation] or 1) + r.MutationHold
 	end

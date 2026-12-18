@@ -32,7 +32,7 @@ Rules (`RevealPlan.make`):
 | 6 | Hop | 0.35 s | Arcs onto the head, shrinking to carry size; the server copy takes over | |
 
 ### Reveal camera (`Config.Reveal.Camera`)
-The player's camera is taken over for the reveal: it swings 40° round from where they were looking and 12° above, so the avatar isn't between the camera and the critter, and keeps the critter at 42% of the screen height, low enough that the labels at the top never cover it. It follows every pop smoothly (a Giant pulls the camera far back) and glides back to the player's view during the hop onto the head. Screen shake is added on top. (First Studio demo, 2026-12-18: with the default camera the Tiny stage was hidden behind the avatar and "GIANT Puff!" covered the Giant's face.)
+The player's camera is taken over for the reveal: it swings 40° round from where they were looking and 12° above, so the avatar isn't between the camera and the critter, and keeps the critter at 42% of the screen height, low enough that the labels at the top never cover it. If scenery blocks the line to the critter it tries the other side, then wider swings, then straight on. The rest of the HUD (Plot/Spawn buttons, coins, menus) hides during the reveal. It follows every pop smoothly (a Giant pulls the camera far back) and glides back to the player's view during the hop onto the head. Screen shake is added on top. (First Studio demo, 2026-12-18: with the default camera the Tiny stage was hidden behind the avatar and "GIANT Puff!" covered the Giant's face.)
 
 ### Big moments (pops into Huge and Giant, `DramaFrom = 4`)
 - Hold is 0.25 s longer and the camera pushes in (FOV −7) during the charge.
