@@ -48,13 +48,6 @@ local RAINBOW_COLORS = {
 	Color3.fromHex("4D96FF"),
 	Color3.fromHex("C77DFF"),
 }
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, RAINBOW_COLORS[1]),
-	ColorSequenceKeypoint.new(0.25, RAINBOW_COLORS[2]),
-	ColorSequenceKeypoint.new(0.5, RAINBOW_COLORS[3]),
-	ColorSequenceKeypoint.new(0.75, RAINBOW_COLORS[4]),
-	ColorSequenceKeypoint.new(1, RAINBOW_COLORS[5]),
-})
 local SUN_GOLD = Color3.fromHex("FFD23F")
 local STORM_BOLT = Color3.fromHex("DDF3FF")
 local GALAXY_VIOLET = Color3.fromHex("B98CFF")
@@ -322,7 +315,8 @@ end
 
 local function popLabel(label: TextLabel, text: string, color: Color3, big: boolean)
 	label.Text = text
-	label.TextColor3 = color
+	-- under a gradient the text is white, so the gradient shows its own colours
+	label.TextColor3 = if label:FindFirstChildOfClass("UIGradient") then Color3.new(1, 1, 1) else color
 	label.Visible = true
 	local scale = label:FindFirstChildOfClass("UIScale") :: UIScale
 	scale.Scale = if big then 1.6 else 1.25
@@ -330,18 +324,87 @@ local function popLabel(label: TextLabel, text: string, color: Color3, big: bool
 		:Play()
 end
 
+-- Animated text gradients per mutation (Connor, 2026-12-18). Each frame `step(gradient, t)`
+-- moves its gradient; the label's text is white so the gradient shows its true colours.
+local function seq(colors: { Color3 }): ColorSequence
+	local points = {}
+	for i, c in colors do
+		table.insert(points, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), c))
+	end
+	return ColorSequence.new(points)
+end
+
+local SUN_BASE = Color3.fromHex("FFC83D")
+local GRADIENTS = {
+	-- a white shine sweeping across warm gold, every 1.4 s
+	Sunny = function(g: UIGradient, t: number)
+		if not g:GetAttribute("Ready") then
+			g:SetAttribute("Ready", true)
+			g.Color = seq({ SUN_BASE, SUN_BASE, Color3.fromHex("FFF7D6"), SUN_BASE, SUN_BASE })
+		end
+		local u = (t % 1.4) / 1.4
+		g.Offset = Vector2.new(-1 + 2 * u, 0)
+	end,
+	-- steel blue drifting, with a white lightning flicker now and then
+	Stormy = function(g: UIGradient, t: number)
+		local flash = (t % 1.3) < 0.07 or ((t + 0.15) % 1.3) < 0.04
+		if flash then
+			g.Color = seq({ Color3.fromHex("FFFFFF"), Color3.fromHex("E6F4FF"), Color3.fromHex("FFFFFF") })
+		else
+			g.Color = seq({ Color3.fromHex("6F7C99"), Color3.fromHex("BFD3F2"), Color3.fromHex("8FA3C9") })
+		end
+		g.Offset = Vector2.new(math.sin(t * 1.5) * 0.25, 0)
+	end,
+	-- every hue scrolling across the text
+	Rainbow = function(g: UIGradient, t: number)
+		local colors = {}
+		for i = 0, 6 do
+			table.insert(colors, Color3.fromHSV((i / 6 * 0.85 - t * 0.35) % 1, 0.55, 1))
+		end
+		g.Color = seq(colors)
+	end,
+	-- violet, cyan and pink slowly turning, with a twinkle
+	Galaxy = function(g: UIGradient, t: number)
+		if not g:GetAttribute("Ready") then
+			g:SetAttribute("Ready", true)
+			g.Color = seq({
+				Color3.fromHex("8A5CFF"),
+				Color3.fromHex("5DD9FF"),
+				Color3.fromHex("E3C8FF"),
+				Color3.fromHex("FF8AD8"),
+				Color3.fromHex("8A5CFF"),
+			})
+		end
+		g.Rotation = (t * 45) % 360
+		local twinkle = 0.5 + 0.5 * math.sin(t * 6)
+		g.Offset = Vector2.new(math.sin(t * 0.8) * 0.2, 0)
+		g.Transparency = NumberSequence.new(0.15 * twinkle)
+	end,
+}
+
+local gradientRuns: { [TextLabel]: RBXScriptConnection } = {}
+
 local function setGradient(label: TextLabel, mutation: string?)
+	local run = gradientRuns[label]
+	if run then
+		run:Disconnect()
+		gradientRuns[label] = nil
+	end
 	local gradient = label:FindFirstChildOfClass("UIGradient")
 	if gradient then
 		gradient:Destroy()
 	end
-	if mutation == "Rainbow" or mutation == "Galaxy" then
-		local g = Instance.new("UIGradient")
-		g.Color = if mutation == "Rainbow"
-			then RAINBOW
-			else ColorSequence.new(Color3.fromHex("B98CFF"), Color3.fromHex("5DD9FF"))
-		g.Parent = label
+	local step = mutation and GRADIENTS[mutation]
+	if not step then
+		return
 	end
+	local g = Instance.new("UIGradient")
+	g.Parent = label
+	local start = os.clock()
+	step(g, 0)
+	gradientRuns[label] = RunService.RenderStepped:Connect(function()
+		step(g, os.clock() - start)
+	end)
 end
 
 local function makeLabel(name: string, y: number, height: number): TextLabel
