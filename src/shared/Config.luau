@@ -20,7 +20,7 @@ Config.Movement = {
 -- unlocked, and are off during Sky Spring launches and Home Cloud rides.
 Config.Abilities = {
 	-- Sprint (src/client/Movement/Sprint): run faster than the 16 studs/s walk. No stamina bar.
-	-- Phones: a toggle button above the jump button. PC: hold Left Ctrl (Shift is shift lock).
+	-- Phones: a toggle button above the jump button. PC: hold Shift (shift lock is off).
 	-- Gamepad: click the left stick to toggle. A toggled sprint switches off when you stop moving.
 	Sprint = {
 		Speed = 22,
