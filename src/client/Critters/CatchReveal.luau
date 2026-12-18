@@ -35,6 +35,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
 local CritterVisibility = require(script.Parent.CritterVisibility)
+local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
 
 local CatchReveal = {}
@@ -63,6 +64,9 @@ local skipLabel: TextLabel
 local backdrop: TextButton
 local shades: { Frame } = {}
 local continueLabel: TextLabel
+-- "Earns 1.2K Coins/sec": what the critter makes in the pen (Income.perSecond).
+local earnLabel: TextLabel
+local shownEarn = 0
 local revealing = false
 local revealsSeen = 0
 -- The camera's field of view when the reveal started; drama beats push away from it and back.
@@ -504,6 +508,7 @@ type Stage = {
 	unitHeight: number, -- studs tall at scale 1
 	unitCenter: Vector3, -- middle of its box at scale 1, in `place` space (floaters, odd pivots)
 	yaw: number, -- turn about its own middle, radians (the Galaxy turn, the showcase spin)
+	mutated: boolean, -- its mutation colours are on
 }
 
 local function sizeScale(size: number): number
@@ -574,6 +579,7 @@ local function makeStage(info): Stage
 		unitHeight = 3,
 		unitCenter = Vector3.new(0, 1.5, 0),
 		yaw = 0,
+		mutated = false,
 	}
 	if template and template:IsA("Model") then
 		local model = template:Clone()
@@ -865,6 +871,25 @@ local function fizzle(stage: Stage, step)
 end
 
 -- 3. The real size, with its name.
+-- Counts the earnings line up from what it shows now to what `critter` earns.
+local function showEarnings(critter, seconds: number)
+	local target = Income.perSecond(critter)
+	local from = shownEarn
+	earnLabel.Visible = true
+	local scale = earnLabel:FindFirstChildOfClass("UIScale") :: UIScale
+	scale.Scale = 1.25
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	task.spawn(function()
+		animate(seconds, function(t)
+			shownEarn = from + (target - from) * ease(t, Enum.EasingStyle.Quad)
+			earnLabel.Text = "Earns " .. Income.format(shownEarn) .. " Coins/sec"
+		end, true)
+		shownEarn = target
+		earnLabel.Text = "Earns " .. Income.format(target) .. " Coins/sec"
+	end)
+end
+
 local function land(stage: Stage, info)
 	local big = info.size >= Config.Hunt.RareSizeFrom
 	playSound("Land", 1)
@@ -883,12 +908,15 @@ local function land(stage: Stage, info)
 	if big then
 		sparkleBurst(centerOf(stage), Color3.new(1, 1, 1), 20, 8)
 	end
+	-- before the mutation lands, what it earns plain; the mutation then counts it up
+	showEarnings({ species = info.species, size = info.size, mutation = stage.mutated and info.mutation }, 0.5)
 end
 
 ---------------------------------------------------------------------------------------------------
 -- 4. Mutation finales. Each recolours the critter at its peak (CritterRoll.applyMutation).
 
 local function recolor(stage: Stage, mutation: string)
+	stage.mutated = true
 	if stage.model then
 		CritterRoll.applyMutation(stage.model, mutation)
 	end
@@ -1086,6 +1114,7 @@ local function mutationFinale(stage: Stage, info)
 	local look = CritterRoll.MUTATIONS[mutation]
 	hold(R.MutationPause)
 	sizeLabel.Visible = false
+	earnLabel.Visible = false
 	calloutLabel.Visible = false
 	setGradient(calloutLabel, nil)
 	local finale = Finales[mutation]
@@ -1098,6 +1127,7 @@ local function mutationFinale(stage: Stage, info)
 	setGlow(stage, 1, Color3.new(1, 1, 1))
 	setGradient(calloutLabel, mutation)
 	popLabel(calloutLabel, "✨ " .. string.upper(mutation) .. " ✨", Color3.fromHex(look.callout), true)
+	showEarnings(info, 0.8)
 	popLabel(
 		sizeLabel,
 		string.upper(CritterRoll.SIZES[info.size].name) .. " " .. info.species .. "!",
@@ -1223,6 +1253,7 @@ local function playReveal(info, preview: boolean?)
 	end
 	revealing = true
 	revealsSeen += 1
+	shownEarn = 0
 	skipped = false
 	skippable = revealsSeen > R.SkipAfter
 	skipLabel.Visible = skippable
@@ -1338,6 +1369,7 @@ local function playReveal(info, preview: boolean?)
 		)
 	end
 	sizeLabel.Visible = false
+	earnLabel.Visible = false
 	calloutLabel.Visible = false
 	setGradient(calloutLabel, nil)
 	unfreeze()
@@ -1447,6 +1479,8 @@ function CatchReveal.start()
 	calloutLabel = makeLabel("Callout", 0.23, 0.07)
 	skipLabel = makeLabel("Skip", 0.9, 0.035)
 	continueLabel = makeLabel("Continue", 0.88, 0.045)
+	earnLabel = makeLabel("Earnings", 0.3, 0.05)
+	earnLabel.TextColor3 = Color3.fromHex("FFD23F")
 	continueLabel.Text = "Tap to continue"
 	skipLabel.Text = "Tap to skip"
 	skipLabel.TextTransparency = 0.3
