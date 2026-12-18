@@ -199,22 +199,76 @@ function CritterRoll.isRare(roll: Roll): boolean
 	return roll.mutation ~= nil or roll.size >= Config.Hunt.RareSizeFrom or roll.surprise
 end
 
+-- Parts of the face keep their colours on every species, so the critter still has eyes.
+local FACE_WORDS = {
+	"eye",
+	"pupil",
+	"iris",
+	"shine",
+	"highlight",
+	"gloss",
+	"mouth",
+	"brow",
+	"lash",
+	"tongue",
+	"teeth",
+	"tooth",
+	"face",
+}
+
+-- The colour slot of a part on a species with no SLOTS entry (every critter but Puff so far),
+-- guessed from its name: nil = leave it alone (the face), "Tint" = take the mutation's body hue
+-- at the part's own brightness, so two-tone and banded critters keep their pattern.
+local function guessSlot(name: string): string?
+	local lower = string.lower(name)
+	for _, word in FACE_WORDS do
+		if string.find(lower, word, 1, true) then
+			return nil
+		end
+	end
+	if string.find(lower, "outline", 1, true) then
+		return "Outline"
+	elseif string.find(lower, "blush", 1, true) or string.find(lower, "cheek", 1, true) then
+		return "Blush"
+	end
+	return "Tint"
+end
+
+local function tint(original: Color3, body: Color3): Color3
+	local h, s, v = body:ToHSV()
+	local _, _, ov = original:ToHSV()
+	-- keep light parts light and dark parts dark, in the mutation's colour
+	return Color3.fromHSV(h, s, math.clamp(v * (0.45 + 0.55 * ov), 0, 1))
+end
+
 -- Recolours a critter model for its mutation and adds sparkles. No mutation leaves it as is.
+-- Puff's parts have exact slots (SLOTS); other species are recoloured by guessSlot.
 function CritterRoll.applyMutation(model: Instance, mutation: string?)
 	local look = mutation and CritterRoll.MUTATIONS[mutation]
 	if not look then
 		return
 	end
+	local body = Color3.fromHex(look.palette.Body)
+	local biggest: BasePart? = nil
 	for _, part in model:GetDescendants() do
-		local slot = part:IsA("BasePart") and CritterRoll.SLOTS[part.Name]
-		if slot and look.palette[slot] then
-			(part :: BasePart).Color = Color3.fromHex(look.palette[slot])
+		if not part:IsA("BasePart") then
+			continue
 		end
-		if look.sparkle and part.Name == "Puff_Body" then
-			local sparkles = Instance.new("Sparkles")
-			sparkles.SparkleColor = Color3.fromHex(look.sparkle)
-			sparkles.Parent = part
+		local slot = CritterRoll.SLOTS[part.Name] or guessSlot(part.Name)
+		if slot == "Tint" then
+			part.Color = tint(part.Color, body)
+		elseif slot and look.palette[slot] then
+			part.Color = Color3.fromHex(look.palette[slot])
 		end
+		if slot and (not biggest or part.Size.Magnitude > biggest.Size.Magnitude) then
+			biggest = part
+		end
+	end
+	local sparkleOn = model:FindFirstChild("Puff_Body", true) or biggest
+	if look.sparkle and sparkleOn then
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromHex(look.sparkle)
+		sparkles.Parent = sparkleOn
 	end
 end
 

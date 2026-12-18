@@ -426,6 +426,7 @@ type Stage = {
 	glow: Highlight?,
 	scale: number, -- the size scale it's posed at right now (swells and pops included)
 	unitHeight: number, -- studs tall at scale 1
+	unitCenter: Vector3, -- middle of its box at scale 1, in `place` space (floaters, odd pivots)
 }
 
 local function sizeScale(size: number): number
@@ -434,15 +435,11 @@ end
 
 -- Studs tall at a size (Puff is ~3 studs at scale 1; other species are close enough for effects).
 local function heightAt(stage: Stage, size: number): number
-	if stage.model and stage.template then
-		local extents = stage.template:GetExtentsSize()
-		return extents.Y * sizeScale(size)
-	end
-	return 3 * sizeScale(size)
+	return stage.unitHeight * sizeScale(size)
 end
 
 local function centerOf(stage: Stage): Vector3
-	return stage.ground + Vector3.new(0, heightAt(stage, stage.size) / 2, 0)
+	return stage.place:PointToWorldSpace(stage.unitCenter * sizeScale(stage.size))
 end
 
 local function pose(stage: Stage, scale: number, offset: CFrame?)
@@ -491,18 +488,26 @@ local function makeStage(info): Stage
 		glow = nil,
 		scale = 0.02,
 		unitHeight = 3,
+		unitCenter = Vector3.new(0, 1.5, 0),
 	}
 	if template and template:IsA("Model") then
 		local model = template:Clone()
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
+			elseif d:IsA("BillboardGui") then
+				d:Destroy() -- the showcase's species label: the reveal has its own titles
 			end
 		end
 		stage.model = model
 		stage.template = template
 		stage.baseScale = template:GetScale()
-		stage.unitHeight = template:GetExtentsSize().Y
+		-- measure its box at scale 1 where it will stand: some species float or pivot off-centre
+		-- (Flitwing's origin is under its tail tip), and at Colossal that offset is huge
+		pose(stage, 1)
+		local box, boxSize = model:GetBoundingBox()
+		stage.unitHeight = boxSize.Y
+		stage.unitCenter = place:PointToObjectSpace(box.Position)
 		pose(stage, 0.02)
 		local glow = Instance.new("Highlight")
 		glow.FillColor = Color3.new(1, 1, 1)
@@ -535,7 +540,8 @@ local function framing(stage: Stage): CFrame
 	local c = R.Camera
 	local h = stage.unitHeight * math.max(stage.scale, sizeScale(1))
 	local dist = math.max(c.MinDistance, (h / c.Fill) / 2 / math.tan(math.rad(baseFov) / 2))
-	local look = stage.ground + Vector3.new(0, h * (0.5 + c.LookAbove), 0)
+	local center = stage.place:PointToWorldSpace(stage.unitCenter * math.max(stage.scale, sizeScale(1)))
+	local look = center + Vector3.new(0, h * c.LookAbove, 0)
 	local pitch = math.rad(c.Pitch)
 	local offset = revealCam.dir * math.cos(pitch) * dist + Vector3.new(0, math.sin(pitch) * dist, 0)
 	return CFrame.lookAt(look + offset, look)
@@ -593,7 +599,7 @@ local function cameraOn(stage: Stage)
 	for _, angle in { side, -side, side * 1.8, -side * 1.8, 0 } do
 		revealCam.dir = (CFrame.Angles(0, math.rad(angle), 0) * dir).Unit
 		local shot = framing(stage)
-		local from = stage.ground + Vector3.new(0, stage.unitHeight * sizeScale(1) * 0.5, 0)
+		local from = stage.place:PointToWorldSpace(stage.unitCenter * sizeScale(1))
 		-- check out to the framing distance a Big critter would need, which covers most catches
 		local reach = (shot.Position - from).Unit * math.max(R.Camera.MinDistance, 9)
 		if not workspace:Raycast(from, reach, params) then
@@ -1139,8 +1145,9 @@ local function playReveal(info, preview: boolean?)
 	if RunService:IsStudio() then
 		print(
 			string.format(
-				"[Reveal] %s %s%s: %.1fs (planned %.1fs)",
+				"[Reveal] %s %s %s%s: %.1fs (planned %.1fs)",
 				CritterRoll.SIZES[info.size].name,
+				info.species,
 				info.mutation or "",
 				if wasSkipped then " (skipped)" else "",
 				os.clock() - startedAt,
