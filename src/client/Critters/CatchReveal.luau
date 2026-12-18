@@ -34,6 +34,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
+local CritterVisibility = require(script.Parent.CritterVisibility)
 
 local CatchReveal = {}
 
@@ -1135,6 +1136,8 @@ local function playReveal(info, preview: boolean?)
 	setHudHidden(false)
 	if not preview then
 		setCarriedHidden(false)
+		-- "Hide my critters" in Settings hides it again
+		CritterVisibility.refreshCarried()
 	end
 	if RunService:IsStudio() then
 		print(

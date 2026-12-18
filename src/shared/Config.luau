@@ -418,9 +418,14 @@ Config.Pen = {
 	-- How far the pen's centre sits behind the plot's centre (away from the plaza), studs. Keeps
 	-- plot 1's pen clear of layer 1's catch clouds (they start at z -171) and inside the hub SafeZone.
 	BackShift = 3,
-	-- Critters in the pen are shown at most this scale (a Giant is 8: it would flatten the fence).
-	-- Their nameplate still says Giant.
-	MaxDisplayScale = 2.5,
+	-- Critters in the pen are shown at this share of their true size (Connor, 2026-12-18: half).
+	-- A Giant (8) stands 4x, a Titanic (64) 32x: ~90 studs, towering over the fence on purpose.
+	DisplayScale = 0.5,
+	-- ...and never above this scale. math.huge = no cap.
+	MaxDisplayScale = math.huge,
+	-- A critter whose reach is up to this many times its cell's room is shrunk to fit and wanders;
+	-- a bigger one keeps its size, stands still in the middle of its cell and can be walked through.
+	FitShrinkUpTo = 1.5,
 	-- Extra room each pen critter keeps from the fence and its neighbours, as a share of its size:
 	-- Fluffkin's crawl leans its body forward and Ribboneel lies flat, past their standing outline.
 	-- 1.3 measured in Studio (2026-12-08) keeps every species inside at the 2.5 cap.

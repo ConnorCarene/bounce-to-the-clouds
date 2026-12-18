@@ -12,6 +12,7 @@ local CritterIndex = require(script.Parent.Ui.CritterIndex)
 local TrainingGame = require(script.Parent.Ui.TrainingGame)
 local SettingsMenu = require(script.Parent.Ui.SettingsMenu)
 local CritterMotion = require(script.Parent.Critters.CritterMotion)
+local CritterVisibility = require(script.Parent.Critters.CritterVisibility)
 local CloudDisguise = require(script.Parent.Critters.CloudDisguise)
 local CatchReveal = require(script.Parent.Critters.CatchReveal)
 local PuffPreview = require(script.Parent.Dev.PuffPreview)
@@ -41,6 +42,7 @@ if game:GetService("RunService"):IsStudio() then
 	task.spawn(SkyPreview.start)
 end
 CritterMotion.start()
+CritterVisibility.start()
 CloudDisguise.start()
 task.spawn(CatchReveal.start)
 

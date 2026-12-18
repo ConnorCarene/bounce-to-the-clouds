@@ -17,7 +17,7 @@
 	  server checks they own the critter and that a slot is free.
 	- The critters: a copy of the species' own model (ReplicatedStorage.CritterModels, shared by
 	  CritterModels; Puff if it has none) at the critter's size (capped at
-	  Config.Pen.MaxDisplayScale) and mutation colours, tagged "Critter" so CritterMotion makes it
+	  Config.Pen.DisplayScale) and mutation colours, tagged "Critter" so CritterMotion makes it
 	  wander, nap and react to petting on every player's device. Each slot is a cell of the yard;
 	  the critter's WanderRadius keeps it inside its cell, so critters stay apart and inside the
 	  fence. The room it needs is measured for any heading and for lying down (Ribboneel). A
@@ -327,7 +327,7 @@ local function setPivot(model: Model, pivot: CFrame)
 	end
 end
 
-local function makeCritter(record: CritterInventory.Record, home: CFrame, cell: Vector2): Model?
+local function makeCritter(owner: Player, record: CritterInventory.Record, home: CFrame, cell: Vector2): Model?
 	local template = templateFor(record.species)
 	if not template then
 		return nil
@@ -343,17 +343,32 @@ local function makeCritter(record: CritterInventory.Record, home: CFrame, cell: 
 		end
 	end
 
-	-- Size: the critter's own scale, capped, and small enough to walk around its cell.
-	local scale = math.min(CritterRoll.SIZES[record.size].scale, Config.Pen.MaxDisplayScale)
+	-- Size: a share of the critter's true size (Config.Pen.DisplayScale). One that only just
+	-- overflows its cell is shrunk a little to walk around it; one far too big for it (Massive and
+	-- up) keeps its size and stands still in the middle, towering over the fence. Players walk
+	-- through those, so a 90-stud Titanic doesn't wall off the plots.
+	local scale = math.min(CritterRoll.SIZES[record.size].scale * Config.Pen.DisplayScale, Config.Pen.MaxDisplayScale)
 	model:ScaleTo(template:GetScale() * scale)
 	local cellMin = math.min(cell.X, cell.Y)
 	local lo, hi = worldBounds(model)
 	local reach = reachOf(hi - lo)
 	local room = cellMin / 2 - EDGE_MARGIN - MIN_WANDER
+	local oversized = false
 	if reach > room and room > 0 then
-		model:ScaleTo(model:GetScale() * room / reach)
-		lo, hi = worldBounds(model)
-		reach = reachOf(hi - lo)
+		if reach <= room * Config.Pen.FitShrinkUpTo then
+			model:ScaleTo(model:GetScale() * room / reach)
+			lo, hi = worldBounds(model)
+			reach = reachOf(hi - lo)
+		else
+			oversized = true
+		end
+	end
+	if oversized then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CanCollide = false
+			end
+		end
 	end
 	CritterRoll.applyMutation(model, record.mutation)
 
@@ -367,12 +382,14 @@ local function makeCritter(record: CritterInventory.Record, home: CFrame, cell: 
 	model:PivotTo(CFrame.new(home.Position) * rotation)
 	local extents = hi - lo
 	local radius = cellMin / 2 - reach - EDGE_MARGIN
-	if radius >= 0.8 then
+	if radius >= 0.8 and not oversized then
 		model:SetAttribute("WanderRadius", radius)
 	else
 		model:SetAttribute("Wander", false)
 	end
 	model:SetAttribute("CritterId", record.id)
+	-- Whose it is, so each player's Settings can hide their own or other players' critters.
+	model:SetAttribute("OwnerUserId", owner.UserId)
 
 	-- Nameplate over its head (on the body, so it moves with it).
 	local body
@@ -387,7 +404,7 @@ local function makeCritter(record: CritterInventory.Record, home: CFrame, cell: 
 		billboard.Name = "Nameplate"
 		billboard.Size = UDim2.fromOffset(150, 26)
 		billboard.StudsOffsetWorldSpace = Vector3.new(0, extents.Y * 0.6 + 0.6, 0)
-		billboard.MaxDistance = 45
+		billboard.MaxDistance = math.max(45, extents.Y * 3)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
@@ -442,7 +459,7 @@ local function render(player: Player)
 		local record = id ~= 0 and CritterInventory.get(player, id)
 		if record and not current then
 			local home, cell = cellFor(floor, i, #slots)
-			local critter = makeCritter(record, home, cell)
+			local critter = makeCritter(player, record, home, cell)
 			if critter then
 				critter.Parent = folder
 				pen.models[i] = critter

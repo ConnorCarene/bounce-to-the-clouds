@@ -113,6 +113,7 @@ function SettingsMenu.start()
 			Size = UDim2.new(1, -130, 0, ROW_HEIGHT),
 			Text = setting.Label,
 			TextSize = 20,
+			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		local switch = text(panel, "TextButton", {

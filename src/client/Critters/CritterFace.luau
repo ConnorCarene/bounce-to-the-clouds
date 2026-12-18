@@ -42,9 +42,12 @@ function CritterFace.set(model: Model, face: string): boolean
 		end
 		show[name] = true
 	end
+	-- remembered so the face comes back when a hidden critter (CritterVisibility) is shown again
+	model:SetAttribute("Face", face)
+	local hidden = model:GetAttribute("HiddenBySettings") == true
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and ALL[part.Name] then
-			part.Transparency = if show[part.Name] then 0 else 1
+			part.Transparency = if show[part.Name] and not hidden then 0 else 1
 		end
 	end
 	return true

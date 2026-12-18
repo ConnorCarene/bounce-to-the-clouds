@@ -25,9 +25,19 @@ The critters wander, nap and can be petted by anyone (CritterMotion), with a nam
 - The sign at the front of your pen has a **Showcase** prompt (only you see it on your pen). It
   opens a list of everything you own, best first (rarest mutation, then size). **Show** puts one
   in, **In pen ✓** takes it out. The server checks you own it and there's a free slot.
-- Big critters are shrunk to fit: the pen shows at most `MaxDisplayScale` (2.5, about Huge), and
-  never wider than the critter's cell. Their nameplate still says Giant. A critter too big to walk
-  in its cell just bobbles in place.
+- Pen critters show at **half their true size** (`Config.Pen.DisplayScale` 0.5, Connor
+  2026-12-18; `MaxDisplayScale` is now `math.huge`, no cap). One that only just overflows its cell
+  (reach up to `FitShrinkUpTo` 1.5x its room) is shrunk a little so it can walk; a bigger one
+  (Giant and up in a tier-1 pen) keeps its size, stands still in the middle of its cell, towers
+  over the fence and has CanCollide off so it doesn't wall off the plots. A Titanic in the pen is
+  32x, about 90 studs tall. Its nameplate's MaxDistance grows with it.
+- **Settings → "Hide others' critters" / "Hide my critters"** (SettingsConfig HideOthersCritters,
+  HideMyCritters, saved per player, both off by default). `src/client/Critters/CritterVisibility`
+  hides, on that device only, pen critters (by their `OwnerUserId` attribute, set by PenService)
+  and carried critters (`CarriedCritter` on a character): parts transparent, no collision or
+  camera blocking, nameplates/sparkles/Pet prompt off; turning it off puts everything back.
+  CritterFace keeps face parts hidden while a model has `HiddenBySettings`. Your own catch reveal
+  still plays with "Hide my critters" on.
 
 ## Layout
 
@@ -102,3 +112,12 @@ all at least 1 stud inside. Tier switch rebuilt the pen (36 x 32, grass, wood fe
 errors in the output. Not tested: a second player, an art-pass pen.
 
 ![Tier 1 pen](screenshots/pen-3-tier1.png)
+
+### Studio check 2026-12-18 (half size, hide settings)
+
+Connor's tier-1 pen: Giant Galaxy Puff and Giant Diamondback at scale 4 (stand still, over the
+fence), Tiny Flitwing at 0.5 (wanders). "Hide my critters" on: every part of all 3 hidden, Pet
+prompts off; off again: all back. "Hide others' critters" checked by marking one critter as
+another player's on the client: hidden with its prompt off, then back. A "Big Sunny" reveal
+preview with "Hide my critters" on still showed the critter. No errors from these scripts. Not
+tested: a real second player, a Massive+ critter in a pen (needs PenGive, which writes the save).

@@ -11,6 +11,9 @@ local SettingsConfig = {}
 
 SettingsConfig.List = {
 	{ Key = "TrainingSounds", Label = "Training sounds", Default = true },
+	-- Read by src/client/Critters/CritterVisibility: pen critters and carried critters.
+	{ Key = "HideOthersCritters", Label = "Hide others' critters", Default = false },
+	{ Key = "HideMyCritters", Label = "Hide my critters", Default = false },
 }
 
 -- The setting's row, or nil for an unknown key.
