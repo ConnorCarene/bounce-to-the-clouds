@@ -234,7 +234,7 @@ Config.Reveal = {
 	Appear = 0.28,
 	-- How long it shakes when trying to grow out of size i (Tiny, Small, Big, Huge), +- jitter.
 	-- The hold is the suspense: long enough to lean in, short enough not to drag.
-	Hold = { 0.45, 0.6, 0.78, 1.0 },
+	Hold = { 0.45, 0.55, 0.7, 0.85 },
 	HoldJitter = 0.1,
 	-- Chance of a fake-out (a shake that fizzles) before each real pop out of size i, and the most
 	-- fake-outs in one reveal. Fake-outs only happen when there is a real pop still to come.
@@ -243,7 +243,7 @@ Config.Reveal = {
 	-- Pops into this size and up (Huge, Giant) are the big moments: longer hold, camera push,
 	-- the sound cuts out just before the pop, screen shake on landing.
 	DramaFrom = 4,
-	DramaHoldExtra = 0.35,
+	DramaHoldExtra = 0.25,
 	Silence = 0.25,
 	-- The pop (squash, overshoot, settle), a fizzle, and the pause between two charges.
 	Pop = 0.32,
@@ -253,7 +253,7 @@ Config.Reveal = {
 	LandHold = 0.45,
 	-- Mutation finale: a beat of quiet, the effect (length per mutation), then the name held up.
 	MutationPause = 0.3,
-	MutationLength = { Sunny = 0.9, Stormy = 1.1, Rainbow = 1.2, Galaxy = 1.9 },
+	MutationLength = { Sunny = 0.9, Stormy = 1.1, Rainbow = 1.2, Galaxy = 1.7 },
 	MutationHold = 0.9,
 	-- Hop onto the head.
 	Fly = 0.35,
@@ -262,10 +262,21 @@ Config.Reveal = {
 	-- Pop pitch climbs a scale: semitones above the base note for the size reached (major
 	-- pentatonic, so every climb sounds like it's going somewhere).
 	Notes = { 0, 2, 4, 7, 12 },
-	-- Camera field of view change during drama charges (pushes in) and after a Giant lands (pulls
-	-- out so it fits).
+	-- Camera field of view change during drama charges (pushes in).
 	DramaFovPush = -7,
-	GiantFovPull = 12,
+	-- The reveal camera frames the critter from the side of where the player was looking
+	-- (SideAngle degrees round, Pitch degrees above), so the avatar isn't in the way. Fill is the
+	-- share of screen height the critter takes; LookAbove (x its height) aims above its middle so
+	-- it sits low, clear of the labels. Smooth is how quickly it follows each pop.
+	Camera = {
+		Enabled = true,
+		SideAngle = 40,
+		Pitch = 12,
+		Fill = 0.42,
+		LookAbove = 0.3,
+		MinDistance = 7,
+		Smooth = 7,
+	},
 	-- Sounds. Ids starting rbxasset:// are Roblox built-ins standing in until the files in
 	-- art/audio/reveal (project files) are uploaded; paste their rbxassetid:// ids here.
 	Sounds = {

@@ -24,17 +24,20 @@ Rules (`RevealPlan.make`):
 |---|---|---|---|---|
 | 1 | Burst | 0.3 s | Cloud puffs away (shared `CloudPoof`, seen by everyone) | Burst |
 | 2 | Appear | 0.25 s | Tiny springs out with a little hop and overshoot; "TINY..." | Pop, 5 semitones low |
-| 3 | Charge | 0.45 / 0.6 / 0.78 / 1.0 s (±0.1) by size | Rocks, nods and hops, faster and harder as it builds; swells up to +10%; white glow builds (Highlight) | Rattle loop rising in pitch and volume |
+| 3 | Charge | 0.45 / 0.55 / 0.7 / 0.85 s (±0.1) by size | Rocks, nods and hops, faster and harder as it builds; swells up to +10%; white glow builds (Highlight) | Rattle loop rising in pitch and volume |
 | 3a | Pop | 0.32 s | Squash to 85%, spring past the new size (Back ease), settle; white flash, puff ring, ground ring; "SMALL!" | Pop, one step up the scale (Notes 0/2/4/7/12: major pentatonic) |
 | 3b | Fizzle | 0.32 s | Shaking stops, little grey smoke from the top, deflates a touch and puffs back | Fizzle (a deflating sigh) |
 | 4 | Land | 0.28 s bounce + 0.45 s hold | Settle bounce; "HUGE PUFF!" (big for Huge+); sparkle burst for Huge+ | Land |
 | 5 | Mutation | 0.3 s quiet + finale + 0.9 s hold | See below; "✨ STORMY ✨" in the mutation colour | Mutation sting |
 | 6 | Hop | 0.35 s | Arcs onto the head, shrinking to carry size; the server copy takes over | |
 
+### Reveal camera (`Config.Reveal.Camera`)
+The player's camera is taken over for the reveal: it swings 40° round from where they were looking and 12° above, so the avatar isn't between the camera and the critter, and keeps the critter at 42% of the screen height, low enough that the labels at the top never cover it. It follows every pop smoothly (a Giant pulls the camera far back) and glides back to the player's view during the hop onto the head. Screen shake is added on top. (First Studio demo, 2026-12-18: with the default camera the Tiny stage was hidden behind the avatar and "GIANT Puff!" covered the Giant's face.)
+
 ### Big moments (pops into Huge and Giant, `DramaFrom = 4`)
-- Hold is 0.35 s longer and the camera pushes in (FOV −7) during the charge.
+- Hold is 0.25 s longer and the camera pushes in (FOV −7) during the charge.
 - The rattle cuts to **silence** for 0.25 s before the pop, and the critter freezes, swollen and glowing: the held breath.
-- The pop adds a Boom, screen shake (stronger for Giant) and a sparkle burst. A Giant pulls the camera out (FOV +12) so it fits, and eases back after.
+- The pop adds a Boom, screen shake (stronger for Giant) and a sparkle burst.
 - The final fizzle never gets this treatment: drama means "something big is coming".
 
 ### Surprise ("Bigger than it looked!")
@@ -48,18 +51,20 @@ Each recolours the critter at its peak (`CritterRoll.applyMutation`; only Puff's
 | Sunny | 0.9 s | World warms and brightens; ten gold rays fan out and spin around it; gold flash and recolour at 25%; bell arpeggio |
 | Stormy | 1.1 s | Sky darkens and desaturates; a bolt strikes, then a second with a white screen flash, thunder, screen shake and recolour; it buzzes and little sparks arc off it |
 | Rainbow | 1.2 s | Five coloured rings sweep up it one after another, each with a note climbing the scale; its glow cycles through the hues; recolour with a harp run and a sparkle burst |
-| Galaxy | 1.9 s | World dims to violet; it lifts and turns slowly while a swirl of stars spirals in; it implodes, then bursts in violet with stars flying out and a deep whomp; the light returns slowly |
+| Galaxy | 1.7 s | World dims to violet; it lifts and turns slowly while a swirl of stars spirals in; it implodes, then bursts in violet with stars flying out and a deep whomp; the light returns slowly |
 
 ## Lengths (from `RevealPlan.duration`, 2,000 rolls each)
 
 | Result | Average | Range |
 |---|---|---|
 | Tiny | 2.2 s | 2.1–2.3 |
-| Small | 3.3 s | 3.0–4.3 |
-| Big | 4.8 s | 4.1–6.6 |
-| Huge | 7.4 s | 6.1–9.5 |
-| Giant | 8.7 s | 6.7–10.8 |
-| + mutation | +1.5 to +3.1 s | |
+| Small | 3.3 s | 2.9–4.3 |
+| Big | 4.7 s | 4.0–6.4 |
+| Huge | 6.9 s | 5.7–8.8 |
+| Giant | 8.0 s | 6.3–9.9 |
+| + mutation | +1.5 to +2.9 s | |
+
+In Studio each reveal prints its real length to Output (`[Reveal] Huge Stormy: 8.4s (planned 8.2s)`).
 
 80% of Loop catches are Tiny or Small, so most reveals are 2–3.5 s.
 

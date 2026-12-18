@@ -254,19 +254,15 @@ local function colorGrade(props: { [string]: any }, seconds: number): (number) -
 	end
 end
 
--- Screen shake through the humanoid's camera offset (works with the default camera).
+-- Screen shake, added by the reveal camera on top of its framing.
+local shakeOffset = Vector3.zero
 local function screenShake(strength: number, seconds: number)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
 	task.spawn(function()
 		animate(seconds, function(t)
 			local a = strength * (1 - t) ^ 2
-			humanoid.CameraOffset = Vector3.new((math.random() * 2 - 1) * a, (math.random() * 2 - 1) * a, 0)
+			shakeOffset = Vector3.new((math.random() * 2 - 1) * a, (math.random() * 2 - 1) * a, 0)
 		end, true)
-		humanoid.CameraOffset = Vector3.zero
+		shakeOffset = Vector3.zero
 	end)
 end
 
@@ -428,6 +424,8 @@ type Stage = {
 	ground: Vector3,
 	size: number, -- size index it's showing now
 	glow: Highlight?,
+	scale: number, -- the size scale it's posed at right now (swells and pops included)
+	unitHeight: number, -- studs tall at scale 1
 }
 
 local function sizeScale(size: number): number
@@ -453,7 +451,8 @@ local function pose(stage: Stage, scale: number, offset: CFrame?)
 	if not model or not template then
 		return
 	end
-	model:ScaleTo(stage.baseScale * math.max(0.02, scale))
+	stage.scale = math.max(0.02, scale)
+	model:ScaleTo(stage.baseScale * stage.scale)
 	model:PivotTo(stage.place * (offset or CFrame.identity) * template:GetPivot().Rotation)
 end
 
@@ -490,6 +489,8 @@ local function makeStage(info): Stage
 		ground = ground,
 		size = 1,
 		glow = nil,
+		scale = 0.02,
+		unitHeight = 3,
 	}
 	if template and template:IsA("Model") then
 		local model = template:Clone()
@@ -501,6 +502,7 @@ local function makeStage(info): Stage
 		stage.model = model
 		stage.template = template
 		stage.baseScale = template:GetScale()
+		stage.unitHeight = template:GetExtentsSize().Y
 		pose(stage, 0.02)
 		local glow = Instance.new("Highlight")
 		glow.FillColor = Color3.new(1, 1, 1)
@@ -513,6 +515,74 @@ local function makeStage(info): Stage
 		model.Parent = workspace
 	end
 	return stage
+end
+
+---------------------------------------------------------------------------------------------------
+-- The reveal camera: takes over from the player's camera and frames the critter from a bit to the
+-- side (so the avatar isn't in the way), keeping it a set share of the screen height as it grows,
+-- low enough that the labels at the top never cover it.
+
+local revealCam = {
+	active = false,
+	stage = nil :: Stage?,
+	cf = CFrame.identity,
+	saved = CFrame.identity,
+	savedType = Enum.CameraType.Custom,
+	dir = Vector3.new(0, 0, 1),
+}
+
+local function framing(stage: Stage): CFrame
+	local c = R.Camera
+	local h = stage.unitHeight * math.max(stage.scale, sizeScale(1))
+	local dist = math.max(c.MinDistance, (h / c.Fill) / 2 / math.tan(math.rad(baseFov) / 2))
+	local look = stage.ground + Vector3.new(0, h * (0.5 + c.LookAbove), 0)
+	local pitch = math.rad(c.Pitch)
+	local offset = revealCam.dir * math.cos(pitch) * dist + Vector3.new(0, math.sin(pitch) * dist, 0)
+	return CFrame.lookAt(look + offset, look)
+end
+
+local function cameraOn(stage: Stage)
+	local camera = workspace.CurrentCamera
+	if not camera or not R.Camera.Enabled then
+		return
+	end
+	revealCam.active = true
+	revealCam.stage = stage
+	revealCam.saved = camera.CFrame
+	revealCam.savedType = camera.CameraType
+	revealCam.cf = camera.CFrame
+	-- from the critter toward where the player was looking from, swung round to one side
+	local toEye = (camera.CFrame.Position - stage.ground) * Vector3.new(1, 0, 1)
+	local dir = if toEye.Magnitude > 0.1 then toEye.Unit else Vector3.new(0, 0, 1)
+	revealCam.dir = (CFrame.Angles(0, math.rad(R.Camera.SideAngle), 0) * dir).Unit
+	camera.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("RevealCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local cam = workspace.CurrentCamera
+		if not cam or not revealCam.stage then
+			return
+		end
+		revealCam.cf = revealCam.cf:Lerp(framing(revealCam.stage), 1 - math.exp(-R.Camera.Smooth * dt))
+		cam.CFrame = revealCam.cf * CFrame.new(shakeOffset)
+	end)
+end
+
+-- Glides back to the player's own view over `seconds`, then hands the camera back.
+local function cameraOff(seconds: number)
+	if not revealCam.active then
+		return
+	end
+	revealCam.active = false
+	RunService:UnbindFromRenderStep("RevealCamera")
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local from = camera.CFrame
+	animate(seconds, function(t)
+		camera.CFrame = from:Lerp(revealCam.saved, ease(t, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut))
+	end, true)
+	camera.CameraType = revealCam.savedType
+	revealCam.stage = nil
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -593,7 +663,7 @@ local function pop(stage: Stage, step, plan)
 	if drama then
 		screenShake(if to >= 5 then 1.2 else 0.6, 0.45)
 		sparkleBurst(center, Color3.fromHex("FFF4C2"), if to >= 5 then 60 else 30, 10 + 4 * toScale)
-		tweenFov(if to >= 5 then baseFov + R.GiantFovPull else baseFov, 0.35)
+		tweenFov(baseFov, 0.35)
 	end
 	local surprise = plan.surpriseAt == to
 	popLabel(sizeLabel, string.upper(CritterRoll.SIZES[to].name) .. "!", Color3.new(1, 1, 1), drama or surprise)
@@ -942,8 +1012,10 @@ local function playReveal(info, preview: boolean?)
 	local camera = workspace.CurrentCamera
 	baseFov = if camera then camera.FieldOfView else 70
 
+	local startedAt = os.clock()
 	local plan = RevealPlan.make(info, Random.new())
 	local stage = makeStage(info)
+	cameraOn(stage)
 
 	-- 1. Burst, then Tiny pops out.
 	playSound("Burst", 1)
@@ -996,20 +1068,34 @@ local function playReveal(info, preview: boolean?)
 		end
 	end
 
-	-- 5. Hop onto the head (a preview just puffs away).
+	-- 5. Hop onto the head (a preview just puffs away) as the camera glides back.
+	tweenFov(baseFov, 0.3)
 	if preview then
 		task.wait(0.4)
 		poof(centerOf(stage), 0.5 + 0.3 * sizeScale(info.size))
+		cameraOff(R.Fly + 0.15)
 	else
+		task.spawn(cameraOff, R.Fly + 0.15)
 		flyToHead(stage, info)
 	end
 	if stage.model then
 		stage.model:Destroy()
 	end
-	tweenFov(baseFov, if info.size < 5 then 0.3 else 0.8)
 
 	if not preview then
 		setCarriedHidden(false)
+	end
+	if RunService:IsStudio() then
+		print(
+			string.format(
+				"[Reveal] %s %s%s: %.1fs (planned %.1fs)",
+				CritterRoll.SIZES[info.size].name,
+				info.mutation or "",
+				if wasSkipped then " (skipped)" else "",
+				os.clock() - startedAt,
+				RevealPlan.duration(plan, info.mutation)
+			)
+		)
 	end
 	sizeLabel.Visible = false
 	calloutLabel.Visible = false
@@ -1092,8 +1178,8 @@ function CatchReveal.start()
 	gui.Name = "CatchReveal"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	sizeLabel = makeLabel("Size", 0.24, 0.09)
-	calloutLabel = makeLabel("Callout", 0.34, 0.08)
+	sizeLabel = makeLabel("Size", 0.14, 0.09)
+	calloutLabel = makeLabel("Callout", 0.23, 0.07)
 	skipLabel = makeLabel("Skip", 0.9, 0.035)
 	skipLabel.Text = "Tap to skip"
 	skipLabel.TextTransparency = 0.3
