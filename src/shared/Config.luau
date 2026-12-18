@@ -283,21 +283,24 @@ Config.Reveal = {
 		MinDistance = 7,
 		Smooth = 7,
 	},
-	-- Sounds. Each slot's file is in project files art/audio/reveal/upload/ (ElevenLabs takes
-	-- Connor made, 2026-12-18, plus synthesised Land/Surprise/Stormy). Upload them, then paste each
-	-- rbxassetid:// over the id and set pitch to 1. Until then, rbxasset:// ids are Roblox built-in
+	-- Sounds. Each slot's file is in project files art/audio/reveal/upload/ (the synthesised set:
+	-- Connor preferred it to the ElevenLabs takes, 2026-12-18; those are kept in
+	-- elevenlabs-processed/). Upload them, then paste each rbxassetid:// over the id and set pitch
+	-- to 1. Until then, rbxasset:// ids are Roblox built-in
 	-- stand-ins, and an empty id plays nothing (or the fallback noted).
 	Sounds = {
 		-- reveal_burst.wav (Cloud and Thunder families)
 		Burst = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 1.4 },
-		-- reveal_burst_kite.wav / reveal_burst_drizzle.wav; empty falls back to Burst
+		-- per-family bursts (no synth file yet; ElevenLabs kite/splash takes in
+		-- elevenlabs-processed/); empty falls back to Burst
 		BurstKite = { id = "", volume = 0.6, pitch = 1 },
 		BurstDrizzle = { id = "", volume = 0.6, pitch = 1 },
 		-- reveal_charge_loop.wav (seamless loop; the game raises its pitch as the shake builds)
 		Charge = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, pitch = 1, loop = true },
-		-- reveal_riser.wav: swells and cuts dead at RiserPeak seconds, timed to land on big pops
+		-- a riser that swells and cuts dead at RiserPeak seconds, timed to land on big charges'
+		-- end (no synth file yet; elevenlabs-processed/reveal_riser.wav); empty = silence
 		Riser = { id = "", volume = 0.7, pitch = 1 },
-		-- reveal_pop.wav (pitched up the scale per size; reveal_pop_alt.wav is the other take)
+		-- reveal_pop.wav (pitched up the scale per size)
 		Pop = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.9 },
 		-- reveal_fizzle.wav
 		Fizzle = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.3, pitch = 0.7 },
@@ -305,7 +308,7 @@ Config.Reveal = {
 		Land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.3 },
 		-- reveal_boom.wav (pops into Huge, Giant)
 		Boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 0.8 },
-		-- reveal_boom_big.wav (pops into Massive and up); empty falls back to Boom
+		-- pops into Massive and up (no synth file yet); empty falls back to Boom
 		BigBoom = { id = "", volume = 0.7, pitch = 1 },
 		-- reveal_surprise.wav
 		Surprise = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.25, pitch = 1.8 },
