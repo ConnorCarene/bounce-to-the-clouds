@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MutationTextures = require(ReplicatedStorage.Shared.MutationTextures)
 
 local CritterRoll = {}
 
@@ -40,7 +41,11 @@ CritterRoll.SIZES = {
 }
 
 -- Mutations recolour the critter's slots (see art/puff/puff-variants.md). sparkle adds a
--- Sparkles effect in that colour; callout is the colour of the reveal text.
+-- Sparkles effect in that colour; callout is the colour of the reveal text. Optional:
+--   face       recolours eyes and mouth (Galaxy's navy eyes vanish on its dark body)
+--   highlight  recolours the eye highlights
+--   glow       { bright, dim }: Neon outline + light, pulsed by the client (MutationGlow)
+-- A mutation with baked textures (MutationTextures) also gets them on top of the recolour.
 CritterRoll.MUTATIONS = {
 	Sunny = {
 		palette = { Body = "FFE38A", Feet = "E0A43A", Outline = "C9932E", Blush = "FFB38A" },
@@ -59,6 +64,9 @@ CritterRoll.MUTATIONS = {
 		palette = { Body = "4B3A8C", Feet = "1E1640", Outline = "2A2160", Blush = "D58BFF" },
 		callout = "B98CFF",
 		sparkle = "D9C8FF",
+		face = "F3ECFF",
+		highlight = "B98CFF",
+		glow = { "B98CFF", "5A2CB8" },
 	},
 }
 
@@ -199,22 +207,113 @@ function CritterRoll.isRare(roll: Roll): boolean
 	return roll.mutation ~= nil or roll.size >= Config.Hunt.RareSizeFrom or roll.surprise
 end
 
--- Recolours a critter model for its mutation and adds sparkles. No mutation leaves it as is.
+-- Parts of the face keep their colours on every species, so the critter still has eyes.
+local FACE_WORDS = {
+	"eye",
+	"pupil",
+	"iris",
+	"shine",
+	"highlight",
+	"gloss",
+	"mouth",
+	"brow",
+	"lash",
+	"tongue",
+	"teeth",
+	"tooth",
+	"face",
+}
+
+-- The colour slot of a part on a species with no SLOTS entry (every critter but Puff so far),
+-- guessed from its name: nil = leave it alone (the face), "Tint" = take the mutation's body hue
+-- at the part's own brightness, so two-tone and banded critters keep their pattern.
+local function guessSlot(name: string): string?
+	local lower = string.lower(name)
+	for _, word in FACE_WORDS do
+		if string.find(lower, word, 1, true) then
+			return nil
+		end
+	end
+	if string.find(lower, "outline", 1, true) then
+		return "Outline"
+	elseif string.find(lower, "blush", 1, true) or string.find(lower, "cheek", 1, true) then
+		return "Blush"
+	end
+	return "Tint"
+end
+
+local function tint(original: Color3, body: Color3): Color3
+	local h, s, v = body:ToHSV()
+	local _, _, ov = original:ToHSV()
+	-- keep light parts light and dark parts dark, in the mutation's colour
+	return Color3.fromHSV(h, s, math.clamp(v * (0.45 + 0.55 * ov), 0, 1))
+end
+
+-- Tag on models whose outline the client pulses (src/client/Critters/MutationGlow.luau).
+CritterRoll.GLOW_TAG = "MutationGlow"
+
+local function isFace(name: string): boolean
+	local lower = string.lower(name)
+	for _, word in FACE_WORDS do
+		if string.find(lower, word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Recolours a critter model for its mutation, puts on its baked textures (if any) and adds
+-- sparkles and glow. No mutation leaves it as is. Puff's parts have exact slots (SLOTS); other
+-- species are recoloured by guessSlot. Call it once per model.
 function CritterRoll.applyMutation(model: Instance, mutation: string?)
 	local look = mutation and CritterRoll.MUTATIONS[mutation]
-	if not look then
+	if not look or not mutation then
 		return
 	end
+	local body = Color3.fromHex(look.palette.Body)
+	local biggest: BasePart? = nil
 	for _, part in model:GetDescendants() do
-		local slot = part:IsA("BasePart") and CritterRoll.SLOTS[part.Name]
-		if slot and look.palette[slot] then
-			(part :: BasePart).Color = Color3.fromHex(look.palette[slot])
+		if not part:IsA("BasePart") then
+			continue
 		end
-		if look.sparkle and part.Name == "Puff_Body" then
-			local sparkles = Instance.new("Sparkles")
-			sparkles.SparkleColor = Color3.fromHex(look.sparkle)
-			sparkles.Parent = part
+		local slot = CritterRoll.SLOTS[part.Name] or guessSlot(part.Name)
+		if slot == "Tint" then
+			part.Color = tint(part.Color, body)
+		elseif slot and look.palette[slot] then
+			part.Color = Color3.fromHex(look.palette[slot])
 		end
+		if slot and (not biggest or part.Size.Magnitude > biggest.Size.Magnitude) then
+			biggest = part
+		end
+		if look.face and isFace(part.Name) and not string.find(string.lower(part.Name), "tongue", 1, true) then
+			local highlight = string.find(string.lower(part.Name), "highlight", 1, true)
+			part.Color = Color3.fromHex(if highlight and look.highlight then look.highlight else look.face)
+		end
+		if look.glow and slot == "Outline" then
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.fromHex(look.glow[1])
+		end
+	end
+	if MutationTextures.hasTextures(mutation) then
+		MutationTextures.apply(model, mutation)
+	end
+	local sparkleOn = model:FindFirstChild("Puff_Body", true) or biggest
+	if look.sparkle and sparkleOn then
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromHex(look.sparkle)
+		sparkles.Parent = sparkleOn
+	end
+	if look.glow and sparkleOn and sparkleOn:IsA("BasePart") then
+		local light = Instance.new("PointLight")
+		light.Name = "MutationGlow"
+		light.Color = Color3.fromHex(look.glow[1])
+		light.Range = math.min(sparkleOn.Size.Magnitude * 1.2, 60)
+		light.Brightness = 0.6
+		light.Shadows = false
+		light.Parent = sparkleOn
+		model:SetAttribute("GlowBright", Color3.fromHex(look.glow[1]))
+		model:SetAttribute("GlowDim", Color3.fromHex(look.glow[2]))
+		model:AddTag(CritterRoll.GLOW_TAG)
 	end
 end
 

@@ -120,7 +120,7 @@ function RevealPlan.duration(plan: Plan, mutation: string?): number
 	local total = r.Burst + r.Appear
 	for i, step in plan.steps do
 		total += step.hold
-		if step.drama and step.pops then
+		if step.drama then
 			total += r.Silence
 		end
 		total += if step.pops then r.Pop else r.Fizzle

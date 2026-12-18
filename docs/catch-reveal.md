@@ -79,20 +79,12 @@ After `SkipAfter` (3) reveals in a session, "Tap to skip" shows; a click, tap, S
 - `HuntForce` on Workspace (server) still forces what the next catch rolls.
 
 ## Sounds
-Original effects made for this (synthesised, no third-party audio) are in project files `art/audio/reveal/`, with a mock-up of a Huge Rainbow reveal's audio (`preview-huge-rainbow-reveal.mp3`). To use them: upload the WAVs (Studio: Window → Asset Manager → Bulk Import, or Creator Hub), then paste each `rbxassetid://` into `Config.Reveal.Sounds`:
+Files to upload: project files `art/audio/reveal/upload/` (11 synthesised WAVs, made by `src/synth_reveal_sounds.py`; mock-up `preview-huge-rainbow-reveal.mp3`). Connor tried ElevenLabs takes (2026-12-18) and preferred the synthesised set; the processed takes are kept in `elevenlabs-processed/`, originals in `elevenlabs-originals/`.
 
-| Slot | File |
-|---|---|
-| Burst | reveal_burst.wav |
-| Charge (looped) | reveal_charge_loop.wav |
-| Pop (pitched per size) | reveal_pop.wav (C5; set `pitch = 1`) |
-| Fizzle | reveal_fizzle.wav |
-| Land | reveal_land.wav |
-| Boom | reveal_boom.wav |
-| Surprise | reveal_surprise.wav |
-| Sunny / Stormy / Rainbow / Galaxy | reveal_sunny/stormy/rainbow/galaxy.wav |
+Upload them (Studio: Window → Asset Manager → Bulk Import), then paste each `rbxassetid://` into `Config.Reveal.Sounds` (the comment over each slot names its file) and set its `pitch = 1`. Slots BurstKite, BurstDrizzle, Riser and BigBoom stay empty (they fall back to Burst / nothing / Boom) until there are sounds for them.
 
-Set each slot's `pitch` back to 1 when swapping in its file (the placeholders are pitched to fit).
+### The riser
+Big charges (pops into Huge and up, and fake-outs at those sizes, so it gives nothing away) end in a held breath: the shaking stops and goes quiet for `Silence`, while the riser (when the Riser slot has a sound) swells and cuts dead right on the pop or fizzle.
 
 ## Ideas not built yet
 - Others nearby only see the name over the catcher's head; they could watch the critter grow too.
