@@ -1,0 +1,158 @@
+--!strict
+--[[
+	MutationTextures: baked texture looks for mutations (Galaxy so far), on every species.
+
+	A mutation with a texture gives each skin part of the critter a SurfaceAppearance (ColorMap +
+	RoughnessMap, baked per part in Blender: build_puff_galaxy.py for Puff,
+	build_critter_galaxy.py for the rest; PNGs in art/puff/galaxy/ and
+	art/critters/<species>/galaxy/). Parts are matched by MeshPart name, which is unique per
+	species, so one folder per mutation holds every species' parts.
+
+	ColorMap can't be set by game scripts, only by plugins or the command bar. So the
+	SurfaceAppearances are built ONCE in Studio and saved in the place, then cloned at runtime:
+	  1. Upload the textures and put their ids in IDS below. Easiest: import
+	     art/critters/galaxy-upload/<Species>_Galaxy.fbx with the 3D Importer (it uploads the
+	     embedded textures), select the model and run readImported(selection) from the command bar.
+	  2. Command bar:  require(game.ReplicatedStorage.Shared.MutationTextures).buildTemplates()
+	  3. Save the place. Templates live in ReplicatedStorage.CritterLooks.<Mutation>.<PartName>
+	     (Rojo leaves them alone: ReplicatedStorage ignores unknown instances).
+	A part with no template keeps CritterRoll's plain recolour, so a missing upload degrades to
+	the old look instead of breaking.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MutationTextures = {}
+
+-- [mutation][MeshPart name] = { ColorMap id, RoughnessMap id }. 0 = not uploaded yet.
+MutationTextures.IDS = {
+	Galaxy = {
+		-- Puff (uploaded 2026-12-14, art/puff/galaxy/preview-commandbar.lua)
+		Puff_Body = { 99852812151661, 131329448575239 },
+		Tuft_Nub = { 71261287018997, 84767504810406 },
+		Tuft_Triple = { 139856995121911, 103527660039100 },
+		Puff_Feet = { 72525779408232, 81575687564815 },
+		-- Drifflet
+		Drifflet_Body = { 0, 0 },
+		Drifflet_Underside = { 0, 0 },
+		Drifflet_Curl = { 0, 0 },
+		Drifflet_Hands = { 0, 0 },
+		Drifflet_Tail = { 0, 0 },
+		-- Fluffkin
+		Fluffkin_Body = { 0, 0 },
+		Fluffkin_Paw = { 0, 0 },
+		Fluffkin_Tail = { 0, 0 },
+		Fluffkin_Green = { 0, 0 },
+		-- Flitwing
+		Flitwing_Coral = { 0, 0 },
+		Flitwing_Cream = { 0, 0 },
+		Flitwing_WingL = { 0, 0 },
+		Flitwing_WingR = { 0, 0 },
+		Flitwing_Tail = { 0, 0 },
+		Flitwing_Bows = { 0, 0 },
+		Flitwing_Beak = { 0, 0 },
+		-- Ribboneel
+		Ribboneel_Head = { 0, 0 },
+		Ribboneel_Chin = { 0, 0 },
+		Ribboneel_Frills = { 0, 0 },
+		Ribboneel_Body = { 0, 0 },
+		Ribboneel_Bands = { 0, 0 },
+		Ribboneel_NeckBelly = { 0, 0 },
+		-- Diamondback
+		Diamondback_Shell = { 0, 0 },
+		Diamondback_Panels = { 0, 0 },
+		Diamondback_Spars = { 0, 0 },
+		Diamondback_Body = { 0, 0 },
+		Diamondback_Tail = { 0, 0 },
+	},
+} :: { [string]: { [string]: { number } } }
+
+local function lookFolder(mutation: string): Instance?
+	local looks = ReplicatedStorage:FindFirstChild("CritterLooks")
+	return looks and looks:FindFirstChild(mutation)
+end
+
+function MutationTextures.hasTextures(mutation: string?): boolean
+	return mutation ~= nil and MutationTextures.IDS[mutation] ~= nil
+end
+
+-- Command bar only (see the header). Rebuilds every template that has uploaded ids.
+function MutationTextures.buildTemplates()
+	local looks = ReplicatedStorage:FindFirstChild("CritterLooks") or Instance.new("Folder")
+	looks.Name = "CritterLooks"
+	looks.Parent = ReplicatedStorage
+	local built, missing = 0, {}
+	for mutation, parts in MutationTextures.IDS do
+		local folder = looks:FindFirstChild(mutation) or Instance.new("Folder")
+		folder.Name = mutation
+		folder.Parent = looks
+		for partName, ids in parts do
+			local old = folder:FindFirstChild(partName)
+			if old then
+				old:Destroy()
+			end
+			if ids[1] == 0 then
+				table.insert(missing, partName)
+				continue
+			end
+			local sa = Instance.new("SurfaceAppearance")
+			sa.Name = partName
+			sa.ColorMap = "rbxassetid://" .. ids[1]
+			if ids[2] ~= 0 then
+				sa.RoughnessMap = "rbxassetid://" .. ids[2]
+			end
+			sa.Parent = folder
+			built += 1
+		end
+	end
+	print(("[MutationTextures] built %d templates in %s"):format(built, looks:GetFullName()))
+	if #missing > 0 then
+		warn("[MutationTextures] no ids yet for: " .. table.concat(missing, ", "))
+	end
+end
+
+-- Command bar only. Reads the texture ids off a model brought in with the 3D Importer
+-- (art/critters/galaxy-upload/<Species>_Galaxy.fbx: the importer uploads the embedded
+-- textures and makes a SurfaceAppearance per part) and prints IDS lines to paste above.
+function MutationTextures.readImported(model: Instance)
+	local lines = {}
+	for _, part in model:GetDescendants() do
+		local sa = part:IsA("MeshPart") and part:FindFirstChildWhichIsA("SurfaceAppearance")
+		if sa then
+			local color = tonumber(string.match(sa.ColorMap, "%d+$")) or 0
+			local rough = tonumber(string.match(sa.RoughnessMap, "%d+$")) or 0
+			table.insert(lines, ("\t\t%s = { %d, %d },"):format(part.Name, color, rough))
+		end
+	end
+	table.sort(lines)
+	print("\n" .. table.concat(lines, "\n"))
+end
+
+-- Gives every MeshPart of `model` that has a template its mutation's SurfaceAppearance.
+-- Returns how many parts got one (0 = templates missing, or not a textured mutation).
+function MutationTextures.apply(model: Instance, mutation: string): number
+	local folder = lookFolder(mutation)
+	if not folder then
+		return 0
+	end
+	local count = 0
+	for _, part in model:GetDescendants() do
+		if not part:IsA("MeshPart") then
+			continue
+		end
+		local template = folder:FindFirstChild(part.Name)
+		if not template then
+			continue
+		end
+		for _, old in part:GetChildren() do
+			if old:IsA("SurfaceAppearance") then
+				old:Destroy()
+			end
+		end
+		template:Clone().Parent = part
+		count += 1
+	end
+	return count
+end
+
+return MutationTextures

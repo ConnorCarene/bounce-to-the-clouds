@@ -14,6 +14,7 @@ local SettingsMenu = require(script.Parent.Ui.SettingsMenu)
 local CritterMotion = require(script.Parent.Critters.CritterMotion)
 local CloudDisguise = require(script.Parent.Critters.CloudDisguise)
 local CatchReveal = require(script.Parent.Critters.CatchReveal)
+local MutationGlow = require(script.Parent.Critters.MutationGlow)
 local PuffPreview = require(script.Parent.Dev.PuffPreview)
 local SkyPreview = require(script.Parent.Dev.SkyPreview)
 local SkyThemes = require(script.Parent.Visuals.SkyThemes)
@@ -42,6 +43,7 @@ if game:GetService("RunService"):IsStudio() then
 end
 CritterMotion.start()
 CloudDisguise.start()
+MutationGlow.start()
 task.spawn(CatchReveal.start)
 
 print("[Bounce] client started")
