@@ -28,7 +28,8 @@ Rules (`RevealPlan.make`):
 | 3a | Pop | 0.32 s | Squash to 85%, spring past the new size (Back ease), settle; white flash, puff ring, ground ring; "SMALL!" | Pop, one step up the scale (Notes 0/2/4/7/12: major pentatonic) |
 | 3b | Fizzle | 0.32 s | Shaking stops, little grey smoke from the top, deflates a touch and puffs back | Fizzle (a deflating sigh) |
 | 4 | Land | 0.28 s bounce + 0.45 s hold | Settle bounce; "HUGE PUFF!" (big for Huge+); sparkle burst for Huge+ | Land |
-| 5 | Mutation | 0.3 s quiet + finale + 0.9 s hold | See below; "✨ STORMY ✨" in the mutation colour | Mutation sting |
+| 5 | Mutation | 0.3 s quiet + finale | See below; "✨ STORMY ✨" in the mutation colour | Mutation sting |
+| 5b | Showcase (mutated only) | until a click/tap | Keeps turning slowly about its middle (picking up from the finale's turn, no snap back), gentle bob and glow pulse in the mutation colour, screen top and bottom shaded dark, "Tap to continue" after 0.6 s (`ShowcaseSpin`, `ShowcaseMinSeconds`; Connor, 2026-12-18) | |
 | 6 | Hop | 0.35 s | Arcs onto the head, shrinking to carry size; the server copy takes over | |
 
 ### Reveal camera (`Config.Reveal.Camera`)

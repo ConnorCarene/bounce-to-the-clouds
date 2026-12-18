@@ -261,6 +261,11 @@ Config.Reveal = {
 	MutationPause = 0.3,
 	MutationLength = { Sunny = 0.9, Stormy = 1.1, Rainbow = 1.2, Galaxy = 1.7 },
 	MutationHold = 0.9,
+	-- A mutated catch then stays on show, turning (radians a second) with the screen edges dimmed,
+	-- until the player clicks or taps (Connor, 2026-12-18). Clicks in the first
+	-- ShowcaseMinSeconds don't count, so a skip tap can't dismiss it by accident.
+	ShowcaseSpin = 0.9,
+	ShowcaseMinSeconds = 0.6,
 	-- Hop onto the head.
 	Fly = 0.35,
 	-- After this many reveals in a session, a tap jumps to the result. 0 = always skippable.
