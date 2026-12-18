@@ -7,8 +7,8 @@
 	critter shakes harder and harder, then either pops into the next size or fizzles out.
 
 	  - Before each real pop there may be a fake-out: a charge that looks the same but fizzles.
-	  - Once the critter is at its real size, one last charge fizzles: that's the end. (A Giant has
-	    nowhere left to go, so it lands straight after its pop.)
+	  - Once the critter is at its real size, one last charge fizzles: that's the end. (The biggest
+	    size, Titanic, has nowhere left to go, so it lands straight after its pop.)
 	  - A fake-out is followed straight away by another charge; the final fizzle by the landing. So
 	    until a fizzle is over, nobody can tell which one it was.
 
@@ -49,7 +49,7 @@ export type Plan = {
 	steps: { Step },
 }
 
-local MAX_SIZE = 5
+local MAX_SIZE = #Config.Hunt.SizeWeights -- one weight per size
 
 -- The largest size the cloud hinted at (its bucket), or nil if unknown.
 local function hintedTop(bucketName: string?): number?

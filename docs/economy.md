@@ -12,7 +12,7 @@ Each critter **in the owner's pen** earns, every second the owner is in the game
 |---|---|
 | FloorBase | 1, 50, 2.5K, 125K, 6.25M, 312.5M, 15.6B, 781.2B (×50 per floor, `FloorGrowth` past the list) |
 | Rarity | Common 1, Uncommon 2.5, Rare 6, Epic 15, Legendary 40, Secret 100 |
-| Size | Tiny 1, Small 2, Big 3.5, Huge 6, Giant 12 |
+| Size | Tiny 1, Small 2, Big 3.5, Huge 6, Giant 12, Massive 25, Colossal 50, Titanic 100 |
 | Mutation | none 1, Sunny 3, Stormy 5, Rainbow 25, Galaxy 100 |
 
 Examples (widened multipliers, 2026-12-14): Tiny Puff 1/s, Giant Galaxy Puff 1.2K/s, Small Sunny Flitwing 300/s, Giant Galaxy Secret on layer 8 93.7Qa/s.

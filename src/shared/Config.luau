@@ -137,8 +137,10 @@ Config.Bouncers = {
 -- when poked. In Studio, set the Workspace attribute HuntForce (e.g. "Giant Rainbow",
 -- "Big surprise", "Tiny none") to re-roll every critter that's out with those values.
 Config.Hunt = {
-	-- Size roll, Tiny .. Giant, as weights (design-plan.md: 50/30/14/5/1).
-	SizeWeights = { 50, 30, 14, 5, 1 },
+	-- Size roll, Tiny Small Big Huge Giant Massive Colossal Titanic, as weights (design-plan.md:
+	-- 50/30/14/5/1; Massive/Colossal/Titanic added 2026-12-18, each about 1/5 as likely as the last).
+	-- One entry per CritterRoll.SIZES.
+	SizeWeights = { 50, 30, 14, 5, 1, 0.2, 0.04, 0.008 },
 	-- Mutation roll, checked in this order. Chances are per catch (design-plan.md).
 	MutationOdds = {
 		{ name = "Galaxy", chance = 0.001 },
@@ -151,12 +153,12 @@ Config.Hunt = {
 	SkillLedgeLuck = 3,
 	-- Odds by zone (design-plan.md §4 "Odds by zone", v0.5.1). A spawn marker's Zone attribute
 	-- (Loop, Spur or Summit, set by the map builder) picks the row; a marker with no Zone uses the
-	-- Loop's. SizeWeights are Tiny .. Giant. MutationLuck multiplies MutationOdds. Decoys is the
+	-- Loop's. SizeWeights are Tiny .. Titanic. MutationLuck multiplies MutationOdds. Decoys is the
 	-- number of decoy clouds per spawn.
 	Zones = {
-		Loop = { SizeWeights = { 50, 30, 14, 5, 1 }, MutationLuck = 1, Decoys = 3, Feathers = 1 },
-		Spur = { SizeWeights = { 35, 32, 20, 10, 3 }, MutationLuck = 2, Decoys = 3, Feathers = 2 },
-		Summit = { SizeWeights = { 25, 30, 25, 14, 6 }, MutationLuck = 3, Decoys = 2, Feathers = 3 },
+		Loop = { SizeWeights = { 50, 30, 14, 5, 1, 0.2, 0.04, 0.008 }, MutationLuck = 1, Decoys = 3, Feathers = 1 },
+		Spur = { SizeWeights = { 35, 32, 20, 10, 3, 0.6, 0.12, 0.024 }, MutationLuck = 2, Decoys = 3, Feathers = 2 },
+		Summit = { SizeWeights = { 25, 30, 25, 14, 6, 1.2, 0.24, 0.05 }, MutationLuck = 3, Decoys = 2, Feathers = 3 },
 	},
 	-- Zone order, easiest first. A stray rolls one zone up from where it hides.
 	ZoneOrder = { "Loop", "Spur", "Summit" },
@@ -180,8 +182,9 @@ Config.Hunt = {
 	Buckets = {
 		small = { sizes = { 1, 2 }, scale = 0.75 },
 		medium = { sizes = { 2, 3, 4 }, scale = 1.05 },
-		-- large clouds are big enough to stand out from across the ledge
-		large = { sizes = { 4, 5 }, scale = 3.2 },
+		-- large clouds are big enough to stand out from across the ledge. Massive, Colossal and
+		-- Titanic hide in large clouds too: the cloud can't hint at 184 studs without giving it away.
+		large = { sizes = { 4, 5, 6, 7, 8 }, scale = 3.2 },
 	},
 	-- Chance the cloud undersells it: shown one bucket down, so the reveal lands one size above
 	-- the bucket ("Bigger than it looked!"). Only Big (shown small) and Giant (shown medium) can.
@@ -214,6 +217,9 @@ Config.Hunt = {
 	-- The carried critter is this fraction of its true size (a Giant still rides about 14 studs
 	-- tall; carried parts have CanQuery off, so they never push the camera in).
 	CarryScale = 0.6,
+	-- The carried critter's size scale never goes past this (Titanic is 64: ~110 studs on your
+	-- head at CarryScale). math.huge = no cap, as big as it is.
+	CarryMaxScale = math.huge,
 	-- Placeholder sounds from Roblox's built-in content. Swap for Creator Store sounds.
 	Sounds = {
 		Poof = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.35, pitch = 1.6 },
@@ -232,15 +238,15 @@ Config.Reveal = {
 	-- Cloud burst before the critter shows, then its pop out at Tiny.
 	Burst = 0.3,
 	Appear = 0.28,
-	-- How long it shakes when trying to grow out of size i (Tiny, Small, Big, Huge), +- jitter.
+	-- How long it shakes when trying to grow out of size i (Tiny .. Colossal), +- jitter.
 	-- The hold is the suspense: long enough to lean in, short enough not to drag.
-	Hold = { 0.45, 0.55, 0.7, 0.85 },
+	Hold = { 0.45, 0.55, 0.7, 0.85, 1.0, 1.1, 1.2 },
 	HoldJitter = 0.1,
 	-- Chance of a fake-out (a shake that fizzles) before each real pop out of size i, and the most
 	-- fake-outs in one reveal. Fake-outs only happen when there is a real pop still to come.
-	FakeOutChance = { 0.15, 0.25, 0.35, 0.45 },
+	FakeOutChance = { 0.15, 0.25, 0.35, 0.45, 0.25, 0.2, 0.15 },
 	MaxFakeOuts = 2,
-	-- Pops into this size and up (Huge, Giant) are the big moments: longer hold, camera push,
+	-- Pops into this size and up (Huge and bigger) are the big moments: longer hold, camera push,
 	-- the sound cuts out just before the pop, screen shake on landing.
 	DramaFrom = 4,
 	DramaHoldExtra = 0.25,
@@ -261,7 +267,7 @@ Config.Reveal = {
 	SkipAfter = 3,
 	-- Pop pitch climbs a scale: semitones above the base note for the size reached (major
 	-- pentatonic, so every climb sounds like it's going somewhere).
-	Notes = { 0, 2, 4, 7, 12 },
+	Notes = { 0, 2, 4, 7, 9, 12, 16, 24 },
 	-- Camera field of view change during drama charges (pushes in).
 	DramaFovPush = -7,
 	-- The reveal camera frames the critter from the side of where the player was looking
@@ -451,8 +457,9 @@ Config.Economy = {
 	FloorGrowth = 50,
 	-- Widened 2026-12-14 (Connor) so a good catch is worth much more.
 	Rarity = { Common = 1, Uncommon = 2.5, Rare = 6, Epic = 15, Legendary = 40, Secret = 100 },
-	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant). Widened 2026-12-14 (Connor).
-	Size = { 1, 2, 3.5, 6, 12 },
+	-- By size index (CritterRoll.SIZES: Tiny, Small, Big, Huge, Giant, Massive, Colossal, Titanic).
+	-- Widened 2026-12-14 (Connor); Massive/Colossal/Titanic (2026-12-18) double from Giant.
+	Size = { 1, 2, 3.5, 6, 12, 25, 50, 100 },
 	-- By mutation name; no mutation is x1. Widened 2026-12-14 (Connor).
 	Mutation = { Sunny = 3, Stormy = 5, Rainbow = 25, Galaxy = 100 },
 	-- Multiplies every player's income (a 2x Coins pass or event will set its own on top).

@@ -2,7 +2,7 @@
 	CritterRoll: what a caught critter turns out to be, and how its disguise hints at it.
 
 	Every critter hiding at a spawn is rolled when it appears (server only, see HuntService):
-	  size      1..5, an index into CritterRoll.SIZES (Tiny .. Giant)
+	  size      1..8, an index into CritterRoll.SIZES (Tiny .. Titanic)
 	  mutation  nil or a key of CritterRoll.MUTATIONS
 	  bucket    the rough size the disguise cloud shows: "small", "medium" or "large"
 	  surprise  true if the real size is one tier above the bucket ("bigger than it looked!")
@@ -33,6 +33,10 @@ CritterRoll.SIZES = {
 	{ name = "Big", scale = 1.0 },
 	{ name = "Huge", scale = 2.5 }, -- 7 studs, taller than an avatar
 	{ name = "Giant", scale = 8.0 }, -- 23 studs: obnoxiously huge, on purpose
+	-- Past Giant each size doubles (Connor, 2026-12-18: "obnoxiously big").
+	{ name = "Massive", scale = 16.0 }, -- 46 studs
+	{ name = "Colossal", scale = 32.0 }, -- 92 studs
+	{ name = "Titanic", scale = 64.0 }, -- 184 studs: taller than most of the map
 }
 
 -- Mutations recolour the critter's slots (see art/puff/puff-variants.md). sparkle adds a

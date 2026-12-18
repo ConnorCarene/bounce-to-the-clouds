@@ -530,7 +530,8 @@ function HuntService.makeCarriedVisual(player: Player, roll: Roll, root: BasePar
 	end
 	local model = template:Clone()
 	model.Name = "CarriedCritter"
-	model:ScaleTo(template:GetScale() * CritterRoll.SIZES[roll.size].scale * Config.Hunt.CarryScale)
+	local carried = math.min(CritterRoll.SIZES[roll.size].scale, Config.Hunt.CarryMaxScale or math.huge)
+	model:ScaleTo(template:GetScale() * carried * Config.Hunt.CarryScale)
 	CritterRoll.applyMutation(model, roll.mutation)
 	model:PivotTo(
 		root.CFrame

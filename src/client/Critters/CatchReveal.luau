@@ -698,7 +698,7 @@ local function pop(stage: Stage, step, plan)
 
 	playSound("Pop", semitones(R.Notes[to]))
 	if drama then
-		playSound("Boom", if to >= 5 then 0.8 else 1)
+		playSound("Boom", math.max(0.45, 1 - 0.12 * (to - 4)))
 	end
 	stage.size = to
 	local center = centerOf(stage)
@@ -706,8 +706,10 @@ local function pop(stage: Stage, step, plan)
 	poof(stage.ground + Vector3.new(0, heightAt(stage, to) * 0.3, 0), 0.35 + 0.25 * toScale, nil, true)
 	groundRing(stage.ground, Color3.new(1, 1, 1), heightAt(stage, to) * 1.4)
 	if drama then
-		screenShake(if to >= 5 then 1.2 else 0.6, 0.45)
-		sparkleBurst(center, Color3.fromHex("FFF4C2"), if to >= 5 then 60 else 30, 10 + 4 * toScale)
+		-- every size past Huge hits harder
+		local weight = to - 3
+		screenShake(math.min(3, 0.6 * 1.6 ^ (weight - 1)), 0.4 + 0.12 * weight)
+		sparkleBurst(center, Color3.fromHex("FFF4C2"), math.min(150, 30 * weight), 10 + 4 * math.min(toScale, 16))
 		tweenFov(baseFov, 0.35)
 	end
 	local surprise = plan.surpriseAt == to
@@ -1003,7 +1005,9 @@ local function flyToHead(stage: Stage, info)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local from = model:GetPivot()
 	local fromScale = model:GetScale()
-	local toScale = stage.baseScale * sizeScale(info.size) * Config.Hunt.CarryScale
+	local toScale = stage.baseScale
+		* math.min(sizeScale(info.size), Config.Hunt.CarryMaxScale or math.huge)
+		* Config.Hunt.CarryScale
 	animate(R.Fly, function(t)
 		local head = if root then root.CFrame * CFrame.new(0, root.Size.Y / 2 + 2.4, 0) else from
 		local target = head * CFrame.Angles(0, math.pi, 0) * template:GetPivot().Rotation

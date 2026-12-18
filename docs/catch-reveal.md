@@ -12,9 +12,9 @@ The critter always comes out **Tiny** and climbs one size at a time. Every climb
 
 Rules (`RevealPlan.make`):
 
-1. One charge per size climbed, in order. Tiny → Small → Big → Huge → Giant.
+1. One charge per size climbed, in order. Tiny → Small → Big → Huge → Giant → Massive → Colossal → Titanic.
 2. Before each real pop there may be a **fake-out** (a charge that fizzles): `FakeOutChance` per size (15/25/35/45%), at most `MaxFakeOuts` (2) per reveal. Fake-outs only happen when a real pop is still coming.
-3. At its real size, one last charge fizzles: the end. A Giant has nowhere to go, so it lands straight after its pop.
+3. At its real size, one last charge fizzles: the end. A Titanic has nowhere to go, so it lands straight after its pop.
 4. After a fake-out the next charge starts at once (`Gap`, 0.12 s). After the final fizzle the name comes up. That is the only difference.
 5. Shake hold and intensity depend on the size it's shaking at, never on whether it'll pop, so the shake gives nothing away.
 
@@ -34,10 +34,10 @@ Rules (`RevealPlan.make`):
 ### Reveal camera (`Config.Reveal.Camera`)
 The player's camera is taken over for the reveal: it swings 40° round from where they were looking and 12° above, so the avatar isn't between the camera and the critter, and keeps the critter at 42% of the screen height, low enough that the labels at the top never cover it. If scenery blocks the line to the critter it tries the other side, then wider swings, then straight on. The rest of the HUD (Plot/Spawn buttons, coins, menus) hides during the reveal. It follows every pop smoothly (a Giant pulls the camera far back) and glides back to the player's view during the hop onto the head. Screen shake is added on top. (First Studio demo, 2026-12-18: with the default camera the Tiny stage was hidden behind the avatar and "GIANT Puff!" covered the Giant's face.)
 
-### Big moments (pops into Huge and Giant, `DramaFrom = 4`)
+### Big moments (pops into Huge and bigger, `DramaFrom = 4`)
 - Hold is 0.25 s longer and the camera pushes in (FOV −7) during the charge.
 - The rattle cuts to **silence** for 0.25 s before the pop, and the critter freezes, swollen and glowing: the held breath.
-- The pop adds a Boom, screen shake (stronger for Giant) and a sparkle burst.
+- The pop adds a Boom (deeper each size), screen shake and a sparkle burst, both stronger every size past Huge.
 - The final fizzle never gets this treatment: drama means "something big is coming".
 
 ### Surprise ("Bigger than it looked!")
@@ -60,8 +60,11 @@ Each recolours the critter at its peak (`CritterRoll.applyMutation`; only Puff's
 | Tiny | 2.2 s | 2.1–2.3 |
 | Small | 3.3 s | 2.9–4.3 |
 | Big | 4.7 s | 4.0–6.4 |
-| Huge | 6.9 s | 5.7–8.8 |
-| Giant | 8.0 s | 6.3–9.9 |
+| Huge | 7.2 s | 6.0–9.0 |
+| Giant | 9.7 s | 8.0–11.7 |
+| Massive | 12.1 s | 10.0–14.0 |
+| Colossal | 14.4 s | 12.1–16.3 |
+| Titanic | 15.0 s | 12.6–17.0 |
 | + mutation | +1.5 to +2.9 s | |
 
 In Studio each reveal prints its real length to Output (`[Reveal] Huge Stormy: 8.4s (planned 8.2s)`).
@@ -95,3 +98,6 @@ Set each slot's `pitch` back to 1 when swapping in its file (the placeholders ar
 - Others nearby only see the name over the catcher's head; they could watch the critter grow too.
 - Per-species recolour slots, so mutations recolour every critter, not only Puff.
 - A short music duck (lower ambient sound) during reveals.
+
+## Sizes past Giant (2026-12-18)
+Massive (x16, 46 studs), Colossal (x32, 92 studs) and Titanic (x64, 184 studs) double from Giant (`CritterRoll.SIZES`). Odds (`Config.Hunt.SizeWeights` and each zone's row) make each about a fifth as likely as the last: Loop 1 in 500 / 2,500 / 12,500, Summit 1 in 85 / 420 / 2,000. Income x25 / x50 / x100. They hide in large clouds (no new hint). The carried copy is uncapped (`Config.Hunt.CarryMaxScale`), so a Titanic rides ~110 studs tall; the pen still shows everything at most x2.5.
