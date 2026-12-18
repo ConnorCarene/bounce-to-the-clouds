@@ -1,62 +1,132 @@
 --[[
 	CatchReveal: the cloud bursts and the critter inside is revealed (visual and sound only).
+	The beat sheet is docs/catch-reveal.md; all timings are in Config.Reveal.
 
 	Remotes.CloudPoof (position, scale): any cloud puffing away, seen by everyone.
-	Remotes.CatchReveal (info): someone caught a critter (see HuntService.catch).
-	  - The catcher gets the full reveal. Their controls pause while the critter pops out of the
-	    cloud and its size "rolls" through the sizes the cloud hinted at, slowing down, ticking up
-	    in pitch, until it lands on the real size. A surprise lands on the top of the hint first,
-	    hesitates, then jumps one size more: "Bigger than it looked!". A mutation then flashes on
-	    with its colours and a callout. Finally the critter hops up onto the player's head, where
-	    the server's carried copy takes over.
+	Remotes.CatchReveal (info): someone caught a critter (see HuntService.catch). The server has
+	already rolled it; this only performs the result.
+	  - The catcher gets the full reveal (RevealPlan works out the beats). Their controls pause.
+	    1. The cloud bursts and the critter pops out Tiny.
+	    2. Charges: it shakes harder and harder (rattle rising in pitch, a white glow building),
+	       then either POPS into the next size (squash, overshoot, a note one step up the scale)
+	       or FIZZLES (a sigh of smoke). Fake-outs fizzle too, so a fizzle is only the end once the
+	       name comes up. Pops into Huge and Giant push the camera in and cut the sound just
+	       before. Going past what the cloud hinted at calls out "Bigger than it looked!".
+	    3. It lands on its real size with its name.
+	    4. A mutation gets its own finale: Sunny flares, Stormy is struck by lightning, Rainbow
+	       rings sweep up it, Galaxy dims the world and pulls in a swirl of stars.
+	    5. It hops onto the player's head, where the server's carried copy takes over.
+	    After Config.Reveal.SkipAfter reveals in a session, a tap jumps to the result.
 	  - Everyone else sees a rare catch named above the catcher's head.
+
+	Studio: set the player attribute DevRevealPreview (e.g. "Huge Stormy", "Giant Galaxy Flitwing",
+	"Big surprise") on your own player in the client view to play a reveal in front of you.
 ]]
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
 
 local CatchReveal = {}
 
 local player = Players.LocalPlayer
+local R = Config.Reveal
 
--- Timing, seconds
-local POP_OUT = 0.25 -- critter pops out of the burst
-local TICKS = 7 -- size ticks before the final one
-local TICK_FIRST = 0.07
-local TICK_LAST = 0.26
-local SURPRISE_PAUSE = 0.55
-local LAND_HOLD = 0.55
-local MUTATION_HOLD = 0.9
-local FLY_TIME = 0.35
-
+local RAINBOW_COLORS = {
+	Color3.fromHex("FF6B6B"),
+	Color3.fromHex("FFD93D"),
+	Color3.fromHex("6BCB77"),
+	Color3.fromHex("4D96FF"),
+	Color3.fromHex("C77DFF"),
+}
 local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromHex("FF6B6B")),
-	ColorSequenceKeypoint.new(0.25, Color3.fromHex("FFD93D")),
-	ColorSequenceKeypoint.new(0.5, Color3.fromHex("6BCB77")),
-	ColorSequenceKeypoint.new(0.75, Color3.fromHex("4D96FF")),
-	ColorSequenceKeypoint.new(1, Color3.fromHex("C77DFF")),
+	ColorSequenceKeypoint.new(0, RAINBOW_COLORS[1]),
+	ColorSequenceKeypoint.new(0.25, RAINBOW_COLORS[2]),
+	ColorSequenceKeypoint.new(0.5, RAINBOW_COLORS[3]),
+	ColorSequenceKeypoint.new(0.75, RAINBOW_COLORS[4]),
+	ColorSequenceKeypoint.new(1, RAINBOW_COLORS[5]),
 })
+local SUN_GOLD = Color3.fromHex("FFD23F")
+local STORM_BOLT = Color3.fromHex("DDF3FF")
+local GALAXY_VIOLET = Color3.fromHex("B98CFF")
+local GALAXY_STAR = Color3.fromHex("E8DEFF")
 
 local gui: ScreenGui
 local sizeLabel: TextLabel
 local calloutLabel: TextLabel
+local skipLabel: TextLabel
 local revealing = false
+local revealsSeen = 0
+-- The camera's field of view when the reveal started; drama beats push away from it and back.
+local baseFov = 70
 
-local function playSound(name: string, pitch: number?, at: Vector3?)
-	local spec = Config.Hunt.Sounds[name]
+-- Set by a tap during a skippable reveal: every wait below returns early, and the reveal jumps
+-- to the result.
+local skipped = false
+local skippable = false
+
+---------------------------------------------------------------------------------------------------
+-- Small helpers
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+local function ease(t: number, style: Enum.EasingStyle, direction: Enum.EasingDirection?): number
+	return TweenService:GetValue(math.clamp(t, 0, 1), style, direction or Enum.EasingDirection.Out)
+end
+
+-- Waits `seconds`, or less if the reveal is skipped. Returns true if it was skipped.
+local function hold(seconds: number): boolean
+	local start = os.clock()
+	while os.clock() - start < seconds do
+		if skipped then
+			return true
+		end
+		task.wait()
+	end
+	return skipped
+end
+
+-- Runs `step(t)` every frame for `seconds` with t going 0 -> 1. Stops early on a skip (t never
+-- reaches 1 then). Returns true if it was skipped.
+local function animate(seconds: number, step: (number) -> (), unskippable: boolean?): boolean
+	local start = os.clock()
+	while true do
+		if skipped and not unskippable then
+			return true
+		end
+		local t = math.min(1, (os.clock() - start) / math.max(seconds, 1e-3))
+		step(t)
+		if t >= 1 then
+			return false
+		end
+		task.wait()
+	end
+end
+
+local function semitones(n: number): number
+	return 2 ^ (n / 12)
+end
+
+local function playSound(name: string, pitch: number?, at: Vector3?): Sound?
+	local spec = R.Sounds[name] or Config.Hunt.Sounds[name]
 	if not spec or spec.id == "" then
-		return
+		return nil
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = spec.id
 	sound.Volume = spec.volume
 	sound.PlaybackSpeed = spec.pitch * (pitch or 1)
+	sound.Looped = spec.loop == true
 	local holder: Instance = SoundService
 	if at then
 		local attachment = Instance.new("Attachment")
@@ -67,67 +137,180 @@ local function playSound(name: string, pitch: number?, at: Vector3?)
 	end
 	sound.Parent = holder
 	sound:Play()
-	task.delay(4, function()
-		(if holder == SoundService then sound else holder):Destroy()
-	end)
+	if not sound.Looped then
+		task.delay(6, function()
+			(if holder == SoundService then sound else holder):Destroy()
+		end)
+	end
+	return sound
 end
 
+local function fadeOut(sound: Sound?, seconds: number)
+	if not sound then
+		return
+	end
+	local tween = TweenService:Create(sound, TweenInfo.new(seconds), { Volume = 0 })
+	tween.Completed:Connect(function()
+		sound:Destroy()
+	end)
+	tween:Play()
+end
+
+local function effectPart(shape: Enum.PartType, color: Color3, material: Enum.Material?): Part
+	local part = Instance.new("Part")
+	part.Shape = shape
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Material = material or Enum.Material.Neon
+	part.Color = color
+	part.Parent = workspace.Terrain
+	return part
+end
+
+local function tweenAndDestroy(instance: Instance, seconds: number, props: { [string]: any }, style: Enum.EasingStyle?)
+	local tween = TweenService:Create(
+		instance,
+		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		props
+	)
+	tween.Completed:Connect(function()
+		instance:Destroy()
+	end)
+	tween:Play()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Effects
+
 -- A cloud bursting: a ring of puffs that fly out, swell and fade.
-local function poof(position: Vector3, scale: number)
-	playSound("Poof", 0.9 + math.random() * 0.2, position)
+local function poof(position: Vector3, scale: number, color: Color3?, quiet: boolean?)
+	if not quiet then
+		playSound("Poof", 0.9 + math.random() * 0.2, position)
+	end
 	local count = 7
 	for i = 1, count do
 		local angle = (i / count) * 2 * math.pi + math.random() * 0.4
 		local d = (1.1 + math.random() * 0.5) * scale
-		local ball = Instance.new("Part")
-		ball.Shape = Enum.PartType.Ball
-		ball.Anchored = true
-		ball.CanCollide = false
-		ball.CanTouch = false
-		ball.CanQuery = false
-		ball.CastShadow = false
-		ball.Material = Enum.Material.SmoothPlastic
-		ball.Color = Color3.fromHex("F4F7FC")
+		local ball = effectPart(Enum.PartType.Ball, color or Color3.fromHex("F4F7FC"), Enum.Material.SmoothPlastic)
 		ball.Size = Vector3.new(d, d, d)
 		ball.Position = position
-		ball.Parent = workspace.Terrain
 		local out = Vector3.new(math.cos(angle), 0.35 + math.random() * 0.5, math.sin(angle)) * 2.4 * scale
-		local tween = TweenService:Create(
-			ball,
-			TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Position = position + out, Size = ball.Size * 1.6, Transparency = 1 }
-		)
-		tween.Completed:Connect(function()
-			ball:Destroy()
-		end)
-		tween:Play()
+		tweenAndDestroy(ball, 0.55, { Position = position + out, Size = ball.Size * 1.6, Transparency = 1 })
 	end
 end
 
-local function flash(position: Vector3, color: Color3, size: number)
-	local ball = Instance.new("Part")
-	ball.Shape = Enum.PartType.Ball
-	ball.Anchored = true
-	ball.CanCollide = false
-	ball.CanTouch = false
-	ball.CanQuery = false
-	ball.CastShadow = false
-	ball.Material = Enum.Material.Neon
-	ball.Color = color
+local function flash(position: Vector3, color: Color3, size: number, seconds: number?)
+	local ball = effectPart(Enum.PartType.Ball, color)
 	ball.Transparency = 0.2
 	ball.Size = Vector3.one * size * 0.5
 	ball.Position = position
-	ball.Parent = workspace.Terrain
-	local tween = TweenService:Create(
-		ball,
-		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * size * 2.2, Transparency = 1 }
-	)
-	tween.Completed:Connect(function()
-		ball:Destroy()
-	end)
-	tween:Play()
+	tweenAndDestroy(ball, seconds or 0.45, { Size = Vector3.one * size * 2.2, Transparency = 1 })
 end
+
+-- A flat ring on the ground that spreads out and fades (each pop, bigger for bigger sizes).
+local function groundRing(position: Vector3, color: Color3, diameter: number)
+	local ring = effectPart(Enum.PartType.Cylinder, color)
+	ring.Transparency = 0.35
+	ring.Size = Vector3.new(0.12, diameter * 0.4, diameter * 0.4)
+	ring.CFrame = CFrame.new(position + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	tweenAndDestroy(ring, 0.5, { Size = Vector3.new(0.12, diameter * 1.6, diameter * 1.6), Transparency = 1 })
+end
+
+-- A burst of sparkle particles (one-off).
+local function sparkleBurst(position: Vector3, color: Color3, count: number, speed: number)
+	local attachment = Instance.new("Attachment")
+	attachment.WorldPosition = position
+	attachment.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Transparency = NumberSequence.new(0)
+	emitter.Lifetime = NumberRange.new(0.5, 0.9)
+	emitter.Speed = NumberRange.new(speed * 0.6, speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 3
+	emitter.Enabled = false
+	emitter.Parent = attachment
+	emitter:Emit(count)
+	task.delay(1.5, function()
+		attachment:Destroy()
+	end)
+end
+
+-- A world colour grade on this screen only, tweened in, held by the caller, and faded by the
+-- returned function.
+local function colorGrade(props: { [string]: any }, seconds: number): (number) -> ()
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "RevealGrade"
+	grade.Parent = Lighting
+	TweenService:Create(grade, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+	return function(out: number)
+		tweenAndDestroy(grade, out, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
+	end
+end
+
+-- Screen shake through the humanoid's camera offset (works with the default camera).
+local function screenShake(strength: number, seconds: number)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	task.spawn(function()
+		animate(seconds, function(t)
+			local a = strength * (1 - t) ^ 2
+			humanoid.CameraOffset = Vector3.new((math.random() * 2 - 1) * a, (math.random() * 2 - 1) * a, 0)
+		end, true)
+		humanoid.CameraOffset = Vector3.zero
+	end)
+end
+
+local function tweenFov(fov: number, seconds: number)
+	local camera = workspace.CurrentCamera
+	if camera then
+		TweenService:Create(
+			camera,
+			TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+			{ FieldOfView = fov }
+		):Play()
+	end
+end
+
+-- A jagged lightning bolt from `from` to `to`, gone in a moment.
+local function bolt(from: Vector3, to: Vector3, width: number)
+	local segments = 7
+	local points = { from }
+	local side = (to - from).Unit:Cross(Vector3.new(1, 0, 0))
+	if side.Magnitude < 0.1 then
+		side = Vector3.new(0, 0, 1)
+	end
+	side = side.Unit
+	local side2 = (to - from).Unit:Cross(side).Unit
+	local length = (to - from).Magnitude
+	for i = 1, segments - 1 do
+		local base = from:Lerp(to, i / segments)
+		local wiggle = length * 0.07
+		table.insert(points, base + side * (math.random() * 2 - 1) * wiggle + side2 * (math.random() * 2 - 1) * wiggle)
+	end
+	table.insert(points, to)
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local piece = effectPart(Enum.PartType.Block, STORM_BOLT)
+		piece.Size = Vector3.new(width, width, (b - a).Magnitude + width)
+		piece.CFrame = CFrame.lookAt((a + b) / 2, b)
+		task.delay(0.07, function()
+			tweenAndDestroy(piece, 0.18, { Transparency = 1 })
+		end)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- UI
 
 local function popLabel(label: TextLabel, text: string, color: Color3, big: boolean)
 	label.Text = text
@@ -171,6 +354,9 @@ local function makeLabel(name: string, y: number, height: number): TextLabel
 	return label
 end
 
+---------------------------------------------------------------------------------------------------
+-- The player and their carried critter
+
 local function groundUnder(position: Vector3): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -184,17 +370,6 @@ local function groundUnder(position: Vector3): Vector3
 	params.RespectCanCollide = true
 	local hit = workspace:Raycast(position, Vector3.new(0, -10, 0), params)
 	return if hit then hit.Position else position - Vector3.new(0, 1, 0)
-end
-
--- The size ticks, ending on `target`: steps backwards through the hinted sizes from the target.
-local function tickSequence(sizes: { number }, target: number): { number }
-	local index = table.find(sizes, target) or #sizes
-	local seq = { target }
-	for _ = 1, TICKS do
-		index = if index == 1 then #sizes else index - 1
-		table.insert(seq, 1, sizes[index])
-	end
-	return seq
 end
 
 -- Pause the player's walking and jumping (the default controls are core scripts, so this goes
@@ -242,24 +417,60 @@ local function setCarriedHidden(hidden: boolean)
 	end
 end
 
-local function playReveal(info)
-	if revealing then
+---------------------------------------------------------------------------------------------------
+-- The critter on stage
+
+type Stage = {
+	model: Model?,
+	template: Model?,
+	baseScale: number,
+	place: CFrame, -- standing spot, facing the camera
+	ground: Vector3,
+	size: number, -- size index it's showing now
+	glow: Highlight?,
+}
+
+local function sizeScale(size: number): number
+	return CritterRoll.SIZES[size].scale
+end
+
+-- Studs tall at a size (Puff is ~3 studs at scale 1; other species are close enough for effects).
+local function heightAt(stage: Stage, size: number): number
+	if stage.model and stage.template then
+		local extents = stage.template:GetExtentsSize()
+		return extents.Y * sizeScale(size)
+	end
+	return 3 * sizeScale(size)
+end
+
+local function centerOf(stage: Stage): Vector3
+	return stage.ground + Vector3.new(0, heightAt(stage, stage.size) / 2, 0)
+end
+
+local function pose(stage: Stage, scale: number, offset: CFrame?)
+	local model = stage.model
+	local template = stage.template
+	if not model or not template then
 		return
 	end
-	revealing = true
-	local unfreeze = freeze()
-	local character = player.Character
-	-- the carried copy is made right after the reveal is sent; wait for it so it can be hidden
-	if character and not character:FindFirstChild("CarriedCritter") then
-		character:WaitForChild("CarriedCritter", 1)
-	end
-	setCarriedHidden(true)
+	model:ScaleTo(stage.baseScale * math.max(0.02, scale))
+	model:PivotTo(stage.place * (offset or CFrame.identity) * template:GetPivot().Rotation)
+end
 
-	local models = ReplicatedStorage:FindFirstChild("CritterModels")
-	local template = models and models:FindFirstChild(info.species) or (models and models:FindFirstChild("Puff"))
-	local model: Model? = nil
-	local baseScale = 1
+local function setGlow(stage: Stage, transparency: number, color: Color3?)
+	if stage.glow then
+		stage.glow.FillTransparency = math.clamp(transparency, 0, 1)
+		if color then
+			stage.glow.FillColor = color
+		end
+	end
+end
+
+local function makeStage(info): Stage
+	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local models = ReplicatedStorage:FindFirstChild("CritterModels")
+	local template = models and (models:FindFirstChild(info.species) or models:FindFirstChild("Puff"))
 	local ground = groundUnder(info.position)
 	local place = CFrame.new(ground)
 	-- face the camera, so the face is seen whichever side of the cloud the player stands
@@ -271,116 +482,540 @@ local function playReveal(info)
 			place = CFrame.lookAt(ground, ground + to)
 		end
 	end
+	local stage: Stage = {
+		model = nil,
+		template = nil,
+		baseScale = 1,
+		place = place,
+		ground = ground,
+		size = 1,
+		glow = nil,
+	}
 	if template and template:IsA("Model") then
-		model = template:Clone()
-		baseScale = template:GetScale()
+		local model = template:Clone()
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
 			end
 		end
-		model:PivotTo(place * template:GetPivot().Rotation)
-		model:ScaleTo(baseScale * 0.05)
+		stage.model = model
+		stage.template = template
+		stage.baseScale = template:GetScale()
+		pose(stage, 0.02)
+		local glow = Instance.new("Highlight")
+		glow.FillColor = Color3.new(1, 1, 1)
+		glow.FillTransparency = 1
+		glow.OutlineTransparency = 1
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Adornee = model
+		glow.Parent = model
+		stage.glow = glow
 		model.Parent = workspace
 	end
+	return stage
+end
 
-	local function setSize(size: number, squash: number?)
-		if model then
-			model:ScaleTo(baseScale * CritterRoll.SIZES[size].scale * (squash or 1))
+---------------------------------------------------------------------------------------------------
+-- Beats
+
+-- 1. The critter pops out of the burst at Tiny.
+local function appear(stage: Stage)
+	local target = sizeScale(1)
+	animate(R.Appear, function(t)
+		local s = target * ease(t, Enum.EasingStyle.Back)
+		pose(stage, s, CFrame.new(0, math.sin(t * math.pi) * 1.2, 0))
+	end)
+	pose(stage, target)
+	playSound("Pop", semitones(R.Notes[1] - 5))
+	popLabel(sizeLabel, string.upper(CritterRoll.SIZES[1].name) .. "...", Color3.new(1, 1, 1), false)
+end
+
+-- 2a. A charge: shake harder and harder for step.hold seconds. Returns the charge sound (still
+-- playing) and whether the reveal was skipped.
+local function shake(stage: Stage, step): (Sound?, boolean)
+	local rattle = playSound("Charge", 0.85)
+	local baseVolume = if rattle then rattle.Volume else 0
+	local height = heightAt(stage, stage.size)
+	local scale = sizeScale(stage.size)
+	if step.drama then
+		tweenFov(baseFov + R.DramaFovPush, step.hold)
+	end
+	local silenceAt = if step.drama and step.pops then step.hold - R.Silence else math.huge
+	local phase = 0
+	local last = os.clock()
+	local wasSkipped = animate(step.hold + (if step.drama and step.pops then R.Silence else 0), function(t)
+		local now = os.clock()
+		local elapsed = t * (step.hold + (if step.drama and step.pops then R.Silence else 0))
+		local p = math.min(1, elapsed / step.hold)
+		local amp = step.intensity * (0.2 + 0.8 * p * p)
+		local freq = 7 + 15 * p -- rattles faster as it builds
+		phase += (now - last) * freq * 2 * math.pi
+		last = now
+		if elapsed >= silenceAt then
+			-- the held breath before a big pop: everything goes still and quiet
+			if rattle and rattle.Volume > 0 then
+				rattle.Volume = 0
+			end
+			pose(stage, scale * (1 + 0.1 * step.intensity))
+			setGlow(stage, 0.25)
+			return
 		end
-	end
-
-	local bucket = Config.Hunt.Buckets[info.bucket]
-	local hinted = if bucket then bucket.sizes else { info.size }
-	local landOn = if info.surprise then hinted[#hinted] else info.size
-	local seq = tickSequence(hinted, landOn)
-
-	-- 1. Pop out of the burst, growing to the first size it tries.
-	local start = os.clock()
-	while model do
-		local t = math.min(1, (os.clock() - start) / POP_OUT)
-		local overshoot = 1 + math.sin(t * math.pi) * 0.25
-		model:ScaleTo(baseScale * math.max(0.05, CritterRoll.SIZES[seq[1]].scale * t * overshoot))
-		if t >= 1 then
-			break
+		local tilt = math.sin(phase) * amp * 0.2
+		local nod = math.sin(phase * 1.7 + 1) * amp * 0.08
+		local hop = math.abs(math.sin(phase * 0.5)) * amp * 0.08 * height
+		local swell = 1 + 0.1 * p * p * step.intensity
+		pose(stage, scale * swell, CFrame.new(0, hop, 0) * CFrame.Angles(nod, 0, tilt))
+		setGlow(stage, 1 - 0.6 * p * p * step.intensity)
+		if rattle then
+			rattle.PlaybackSpeed = R.Sounds.Charge.pitch * (0.8 + 0.7 * p + 0.06 * stage.size)
+			rattle.Volume = baseVolume * (0.5 + 0.5 * p)
 		end
-		task.wait()
+	end)
+	return rattle, wasSkipped
+end
+
+-- 2b. A pop into the next size.
+local function pop(stage: Stage, step, plan)
+	local fromScale = sizeScale(stage.size)
+	local to = stage.size + 1
+	local toScale = sizeScale(to)
+	local drama = step.drama
+
+	playSound("Pop", semitones(R.Notes[to]))
+	if drama then
+		playSound("Boom", if to >= 5 then 0.8 else 1)
+	end
+	stage.size = to
+	local center = centerOf(stage)
+	flash(center, Color3.new(1, 1, 1), heightAt(stage, to) * 0.9, 0.35)
+	poof(stage.ground + Vector3.new(0, heightAt(stage, to) * 0.3, 0), 0.35 + 0.25 * toScale, nil, true)
+	groundRing(stage.ground, Color3.new(1, 1, 1), heightAt(stage, to) * 1.4)
+	if drama then
+		screenShake(if to >= 5 then 1.2 else 0.6, 0.45)
+		sparkleBurst(center, Color3.fromHex("FFF4C2"), if to >= 5 then 60 else 30, 10 + 4 * toScale)
+		tweenFov(if to >= 5 then baseFov + R.GiantFovPull else baseFov, 0.35)
+	end
+	local surprise = plan.surpriseAt == to
+	popLabel(sizeLabel, string.upper(CritterRoll.SIZES[to].name) .. "!", Color3.new(1, 1, 1), drama or surprise)
+	if surprise then
+		playSound("Surprise", 1)
+		popLabel(calloutLabel, "Bigger than it looked!", SUN_GOLD, true)
 	end
 
-	-- 2. Roll through the hinted sizes.
-	for i, size in seq do
-		setSize(size)
-		playSound("Tick", 0.8 + 0.12 * size)
-		popLabel(sizeLabel, CritterRoll.SIZES[size].name .. "?", Color3.new(1, 1, 1), false)
-		local t = (i - 1) / math.max(1, #seq - 1)
-		task.wait(TICK_FIRST + (TICK_LAST - TICK_FIRST) * t * t)
-	end
+	-- squash down, spring up past the new size, settle
+	local squash = 0.06
+	animate(R.Pop, function(t)
+		local s
+		if t * R.Pop < squash then
+			s = lerp(fromScale * 1.1, fromScale * 0.85, (t * R.Pop) / squash)
+		else
+			local u = (t * R.Pop - squash) / (R.Pop - squash)
+			s = lerp(fromScale * 0.85, toScale, ease(u, Enum.EasingStyle.Back))
+		end
+		pose(stage, s)
+		setGlow(stage, lerp(0.15, 1, t))
+	end, true)
+	pose(stage, toScale)
+	setGlow(stage, 1)
+end
 
-	-- 3. Surprise: hesitate on the top of the hint, then go one bigger.
-	if info.surprise then
-		popLabel(sizeLabel, CritterRoll.SIZES[landOn].name .. "...?", Color3.new(1, 1, 1), false)
-		task.wait(SURPRISE_PAUSE)
-		popLabel(calloutLabel, "Bigger than it looked!", Color3.fromHex("FFD23F"), true)
-		playSound("Rare", 1)
-	end
+-- 2c. A fizzle: the shaking stops with a little sigh of smoke.
+local function fizzle(stage: Stage, step)
+	local scale = sizeScale(stage.size)
+	local top = stage.ground + Vector3.new(0, heightAt(stage, stage.size) * 1.05, 0)
+	playSound("Fizzle", 0.9 + math.random() * 0.2)
+	poof(top, 0.2 + 0.12 * scale, Color3.fromHex("DADFEA"), true)
+	animate(R.Fizzle, function(t)
+		-- deflate a touch, then puff back to normal
+		local dip = math.sin(t * math.pi) * 0.07
+		pose(stage, scale * (1 + 0.1 * step.intensity * (1 - t) - dip))
+		setGlow(stage, lerp(0.5, 1, t))
+	end, true)
+	pose(stage, scale)
+	setGlow(stage, 1)
+end
 
-	-- 4. Land on the real size with a squash.
-	local sizeName = string.upper(CritterRoll.SIZES[info.size].name)
-	setSize(info.size, 1.18)
+-- 3. The real size, with its name.
+local function land(stage: Stage, info)
+	local big = info.size >= Config.Hunt.RareSizeFrom
 	playSound("Land", 1)
 	popLabel(
 		sizeLabel,
-		sizeName .. " " .. info.species .. "!",
+		string.upper(CritterRoll.SIZES[info.size].name) .. " " .. info.species .. "!",
 		Color3.new(1, 1, 1),
-		info.size >= Config.Hunt.RareSizeFrom
+		big
 	)
-	task.wait(0.08)
-	setSize(info.size, 0.92)
-	task.wait(0.08)
-	setSize(info.size)
-	task.wait(LAND_HOLD)
+	local scale = sizeScale(stage.size)
+	animate(0.28, function(t)
+		local bounce = math.sin(t * math.pi * 2) * (1 - t) * 0.08
+		pose(stage, scale * (1 + bounce))
+	end, true)
+	pose(stage, scale)
+	if big then
+		sparkleBurst(centerOf(stage), Color3.new(1, 1, 1), 20, 8)
+	end
+end
 
-	-- 5. Mutation.
-	if info.mutation then
-		local look = CritterRoll.MUTATIONS[info.mutation]
-		local color = Color3.fromHex(look.callout)
-		local position = ground + Vector3.new(0, 1.5 * CritterRoll.SIZES[info.size].scale, 0)
-		flash(position, color, 4 * CritterRoll.SIZES[info.size].scale)
-		if model then
-			CritterRoll.applyMutation(model, info.mutation)
+---------------------------------------------------------------------------------------------------
+-- 4. Mutation finales. Each recolours the critter at its peak (CritterRoll.applyMutation).
+
+local function recolor(stage: Stage, mutation: string)
+	if stage.model then
+		CritterRoll.applyMutation(stage.model, mutation)
+	end
+end
+
+local Finales = {}
+
+-- Sunny: a warm flare, rays fanning out and spinning, a bright chime.
+function Finales.Sunny(stage: Stage)
+	local center = centerOf(stage)
+	local h = heightAt(stage, stage.size)
+	local fade = colorGrade({ Brightness = 0.12, TintColor = Color3.fromHex("FFF1CF") }, 0.3)
+	playSound("Sunny", 1)
+	local rays = {}
+	local count = 10
+	for i = 1, count do
+		local ray = effectPart(Enum.PartType.Block, SUN_GOLD)
+		ray.Transparency = 0.25
+		rays[i] = ray
+	end
+	local facing = stage.place.Rotation
+	local recolored = false
+	animate(R.MutationLength.Sunny, function(t)
+		local length = h * (0.4 + 1.4 * ease(t, Enum.EasingStyle.Quad))
+		for i, ray in rays do
+			local angle = (i / count) * 2 * math.pi + t * 1.6
+			ray.Size = Vector3.new(0.18 * math.max(1, h / 3), length, 0.05)
+			ray.CFrame = CFrame.new(center)
+				* facing
+				* CFrame.Angles(0, 0, angle)
+				* CFrame.new(0, h * 0.45 + length / 2, h * 0.2) -- behind it, as seen from the camera
+			ray.Transparency = lerp(0.2, 1, t ^ 2)
 		end
-		playSound("Rare", 1.2)
+		setGlow(stage, lerp(0.3, 1, t), SUN_GOLD)
+		if t > 0.25 and not recolored then
+			recolored = true
+			recolor(stage, "Sunny")
+			flash(center, SUN_GOLD, h, 0.4)
+		end
+	end, true)
+	for _, ray in rays do
+		ray:Destroy()
+	end
+	fade(0.5)
+end
+
+-- Stormy: the sky darkens, two bolts strike it, thunder, sparks linger.
+function Finales.Stormy(stage: Stage)
+	local center = centerOf(stage)
+	local h = heightAt(stage, stage.size)
+	local fade = colorGrade({ Brightness = -0.22, Saturation = -0.45, TintColor = Color3.fromHex("C9D3EE") }, 0.25)
+	hold(0.3)
+	local function strike(final: boolean)
+		local top = center + Vector3.new((math.random() * 2 - 1) * 4, 28 + h, (math.random() * 2 - 1) * 4)
+		bolt(top, center, 0.35 * math.max(1, h / 3))
+		flash(center, STORM_BOLT, h * (if final then 1.3 else 0.7), 0.25)
+		local white = colorGrade({ Brightness = 0.5 }, 0.03)
+		task.delay(0.06, function()
+			white(0.15)
+		end)
+		if final then
+			playSound("Stormy", 1)
+			screenShake(0.5, 0.35)
+			recolor(stage, "Stormy")
+		end
+	end
+	strike(false)
+	hold(0.22)
+	strike(true)
+	setGlow(stage, 0.4, STORM_BOLT)
+	local scale = sizeScale(stage.size)
+	animate(R.MutationLength.Stormy - 0.52, function(t)
+		-- jolted: a fast buzz that dies away
+		local a = (1 - t) ^ 2 * 0.06
+		pose(stage, scale, CFrame.Angles(0, 0, math.sin(t * 90) * a))
+		setGlow(stage, lerp(0.4, 1, t))
+		if math.random() < 0.15 then
+			local spark = center
+				+ Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * h * 0.5
+			bolt(
+				spark,
+				spark + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * h * 0.4,
+				0.08
+			)
+		end
+	end, true)
+	pose(stage, scale)
+	fade(0.6)
+end
+
+-- Rainbow: coloured rings sweep up it one after another, its glow cycles through them, then it
+-- takes its new colours with a rising run of notes.
+function Finales.Rainbow(stage: Stage)
+	local h = heightAt(stage, stage.size)
+	local width = h * 1.25
+	local length = R.MutationLength.Rainbow
+	local rings = {}
+	for i, color in RAINBOW_COLORS do
+		local ring = effectPart(Enum.PartType.Cylinder, color)
+		ring.Size = Vector3.new(0.15 * math.max(1, h / 3), width, width)
+		ring.Transparency = 1
+		rings[i] = ring
+	end
+	local notesPlayed = 0
+	local recolored = false
+	animate(length, function(t)
+		for i, ring in rings do
+			local start = (i - 1) * 0.11
+			local u = math.clamp((t - start) / 0.45, 0, 1)
+			ring.CFrame = CFrame.new(stage.ground + Vector3.new(0, h * 1.1 * u, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			ring.Transparency = if u <= 0 or u >= 1 then 1 else lerp(0.1, 0.8, u)
+			if u > 0 and notesPlayed < i then
+				notesPlayed = i
+				playSound("Pop", semitones(R.Notes[math.min(i, #R.Notes)] + 12))
+			end
+		end
+		local hue = (t * 2) % 1
+		setGlow(stage, lerp(0.35, 1, math.max(0, t - 0.6) / 0.4), Color3.fromHSV(hue, 0.6, 1))
+		if t > 0.65 and not recolored then
+			recolored = true
+			recolor(stage, "Rainbow")
+			playSound("Rainbow", 1)
+			sparkleBurst(centerOf(stage), Color3.new(1, 1, 1), 40, 10)
+		end
+	end, true)
+	for _, ring in rings do
+		ring:Destroy()
+	end
+end
+
+-- Galaxy: the world dims, the critter lifts, a swirl of stars spirals into it, it implodes and
+-- bursts in violet.
+function Finales.Galaxy(stage: Stage)
+	local h = heightAt(stage, stage.size)
+	local length = R.MutationLength.Galaxy
+	local fade =
+		colorGrade({ Brightness = -0.4, Contrast = 0.15, Saturation = -0.5, TintColor = Color3.fromHex("C9B8FF") }, 0.4)
+	playSound("Galaxy", 1)
+	local count = 28
+	local stars = {}
+	for i = 1, count do
+		local star = effectPart(Enum.PartType.Ball, if i % 3 == 0 then GALAXY_VIOLET else GALAXY_STAR)
+		local d = (0.15 + math.random() * 0.2) * math.max(1, h / 3)
+		star.Size = Vector3.new(d, d, d)
+		star.Transparency = 1
+		stars[i] = { part = star, angle = (i / count) * 2 * math.pi, tilt = (math.random() * 2 - 1) * 0.5 }
+	end
+	local scale = sizeScale(stage.size)
+	local swirlEnd = 0.62
+	local burstDone = false
+	animate(length, function(t)
+		local lift = h * 0.15 * math.sin(math.min(1, t / 0.9) * math.pi)
+		local center = stage.ground + Vector3.new(0, h / 2 + lift, 0)
+		-- stars spiral in, faster as they close
+		local u = math.clamp(t / swirlEnd, 0, 1)
+		local radius = h * 1.6 * (1 - ease(u, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
+		for _, s in stars do
+			local a = s.angle + u * u * 9
+			local offset = Vector3.new(math.cos(a) * radius, math.sin(a * 0.5) * radius * s.tilt, math.sin(a) * radius)
+			s.part.Position = center + offset
+			s.part.Transparency = if u >= 1 then 1 else lerp(0.6, 0, math.min(1, u * 3))
+		end
+		-- implode as they arrive, then burst
+		local s = scale
+		if t > swirlEnd - 0.12 and t < swirlEnd then
+			s = scale * lerp(1, 0.82, (t - (swirlEnd - 0.12)) / 0.12)
+		elseif t >= swirlEnd then
+			if not burstDone then
+				burstDone = true
+				recolor(stage, "Galaxy")
+				flash(center, GALAXY_VIOLET, h * 1.6, 0.6)
+				sparkleBurst(center, GALAXY_STAR, 70, 14)
+				screenShake(0.4, 0.3)
+			end
+			local v = (t - swirlEnd) / (1 - swirlEnd)
+			s = lerp(scale * 0.82, scale, ease(v * 2.5, Enum.EasingStyle.Back))
+		end
+		pose(stage, s, CFrame.new(0, lift, 0) * CFrame.Angles(0, t * 0.6, 0))
+		setGlow(
+			stage,
+			if t < swirlEnd then lerp(1, 0.3, u) else lerp(0.3, 1, (t - swirlEnd) / (1 - swirlEnd)),
+			GALAXY_VIOLET
+		)
+	end, true)
+	for _, s in stars do
+		s.part:Destroy()
+	end
+	pose(stage, scale)
+	fade(0.8)
+end
+
+local function mutationFinale(stage: Stage, info)
+	local mutation = info.mutation
+	local look = CritterRoll.MUTATIONS[mutation]
+	hold(R.MutationPause)
+	sizeLabel.Visible = false
+	calloutLabel.Visible = false
+	setGradient(calloutLabel, nil)
+	local finale = Finales[mutation]
+	if finale and stage.model then
+		finale(stage)
+	else
+		recolor(stage, mutation)
+		flash(centerOf(stage), Color3.fromHex(look.callout), heightAt(stage, stage.size))
+	end
+	setGlow(stage, 1, Color3.new(1, 1, 1))
+	setGradient(calloutLabel, mutation)
+	popLabel(calloutLabel, "✨ " .. string.upper(mutation) .. " ✨", Color3.fromHex(look.callout), true)
+	popLabel(
+		sizeLabel,
+		string.upper(CritterRoll.SIZES[info.size].name) .. " " .. info.species .. "!",
+		Color3.new(1, 1, 1),
+		false
+	)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 5. Hop up onto the player's head, shrinking to the carried size.
+
+local function flyToHead(stage: Stage, info)
+	local model, template = stage.model, stage.template
+	if not model or not template then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local from = model:GetPivot()
+	local fromScale = model:GetScale()
+	local toScale = stage.baseScale * sizeScale(info.size) * Config.Hunt.CarryScale
+	animate(R.Fly, function(t)
+		local head = if root then root.CFrame * CFrame.new(0, root.Size.Y / 2 + 2.4, 0) else from
+		local target = head * CFrame.Angles(0, math.pi, 0) * template:GetPivot().Rotation
+		local arc = CFrame.new(0, math.sin(t * math.pi) * 3, 0)
+		model:PivotTo(arc * from:Lerp(target, t))
+		model:ScaleTo(fromScale + (toScale - fromScale) * t)
+	end, true)
+end
+
+---------------------------------------------------------------------------------------------------
+-- The whole reveal
+
+-- Jump straight to the result after a skip.
+local function jumpToResult(stage: Stage, info)
+	stage.size = info.size
+	pose(stage, sizeScale(info.size))
+	setGlow(stage, 1)
+	if info.mutation then
+		recolor(stage, info.mutation)
+		local look = CritterRoll.MUTATIONS[info.mutation]
+		flash(centerOf(stage), Color3.fromHex(look.callout), heightAt(stage, info.size))
 		setGradient(calloutLabel, info.mutation)
-		popLabel(calloutLabel, "✨ " .. string.upper(info.mutation) .. " ✨", color, true)
-		task.wait(MUTATION_HOLD)
+		popLabel(calloutLabel, "✨ " .. string.upper(info.mutation) .. " ✨", Color3.fromHex(look.callout), true)
+	else
+		calloutLabel.Visible = false
+	end
+	playSound("Pop", semitones(R.Notes[info.size]))
+	land(stage, info)
+	task.wait(0.7)
+end
+
+local function playReveal(info, preview: boolean?)
+	if revealing then
+		return
+	end
+	revealing = true
+	revealsSeen += 1
+	skipped = false
+	skippable = revealsSeen > R.SkipAfter
+	skipLabel.Visible = skippable
+
+	local unfreeze = if preview then function() end else freeze()
+	local character = player.Character
+	if not preview then
+		-- the carried copy is made right after the reveal is sent; wait for it so it can be hidden
+		if character and not character:FindFirstChild("CarriedCritter") then
+			character:WaitForChild("CarriedCritter", 1)
+		end
+		setCarriedHidden(true)
+	end
+	local camera = workspace.CurrentCamera
+	baseFov = if camera then camera.FieldOfView else 70
+
+	local plan = RevealPlan.make(info, Random.new())
+	local stage = makeStage(info)
+
+	-- 1. Burst, then Tiny pops out.
+	playSound("Burst", 1)
+	local wasSkipped = hold(R.Burst)
+	if not wasSkipped then
+		appear(stage)
+		wasSkipped = skipped
 	end
 
-	-- 6. Hop up onto the player's head, shrinking to the carried size.
-	if model then
-		local from = model:GetPivot()
-		local fromScale = model:GetScale()
-		local toScale = baseScale * CritterRoll.SIZES[info.size].scale * Config.Hunt.CarryScale
-		start = os.clock()
-		while true do
-			local t = math.min(1, (os.clock() - start) / FLY_TIME)
-			local head = if root then root.CFrame * CFrame.new(0, root.Size.Y / 2 + 2.4, 0) else from
-			local target = head * CFrame.Angles(0, math.pi, 0) * (template :: Model):GetPivot().Rotation
-			local arc = CFrame.new(0, math.sin(t * math.pi) * 3, 0)
-			model:PivotTo(arc * from:Lerp(target, t))
-			model:ScaleTo(fromScale + (toScale - fromScale) * t)
-			if t >= 1 then
+	-- 2. The charges.
+	if not wasSkipped then
+		for i, step in plan.steps do
+			local rattle, s = shake(stage, step)
+			fadeOut(rattle, 0.06)
+			if s then
+				wasSkipped = true
 				break
 			end
-			task.wait()
+			if step.pops then
+				pop(stage, step, plan)
+			else
+				fizzle(stage, step)
+				if step.drama then
+					tweenFov(baseFov, 0.3)
+				end
+			end
+			if skipped then
+				wasSkipped = true
+				break
+			end
+			if i < #plan.steps and hold(R.Gap) then
+				wasSkipped = true
+				break
+			end
 		end
-		model:Destroy()
 	end
 
-	setCarriedHidden(false)
+	skipLabel.Visible = false
+	if wasSkipped then
+		jumpToResult(stage, info)
+	else
+		-- 3. Land (no skipping from here: it's nearly over).
+		skippable = false
+		land(stage, info)
+		hold(R.LandHold)
+		-- 4. Mutation.
+		if info.mutation then
+			mutationFinale(stage, info)
+			task.wait(R.MutationHold)
+		end
+	end
+
+	-- 5. Hop onto the head (a preview just puffs away).
+	if preview then
+		task.wait(0.4)
+		poof(centerOf(stage), 0.5 + 0.3 * sizeScale(info.size))
+	else
+		flyToHead(stage, info)
+	end
+	if stage.model then
+		stage.model:Destroy()
+	end
+	tweenFov(baseFov, if info.size < 5 then 0.3 else 0.8)
+
+	if not preview then
+		setCarriedHidden(false)
+	end
 	sizeLabel.Visible = false
 	calloutLabel.Visible = false
 	setGradient(calloutLabel, nil)
 	unfreeze()
+	skippable = false
 	revealing = false
 end
 
@@ -414,6 +1049,44 @@ local function showOthersCatch(info)
 	end)
 end
 
+-- Studio: "Huge Stormy", "Giant Galaxy Flitwing", "Big surprise" -> a reveal in front of you.
+local function previewFromText(text: string)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local info = { species = "Puff", size = 3, mutation = nil, surprise = false, bucket = nil }
+	for word in string.gmatch(text, "%S+") do
+		local lower = string.lower(word)
+		local known = lower == "surprise" or lower == "none"
+		if lower == "surprise" then
+			info.surprise = true
+		end
+		for i, size in CritterRoll.SIZES do
+			if string.lower(size.name) == lower then
+				info.size = i
+				known = true
+			end
+		end
+		for name in CritterRoll.MUTATIONS do
+			if string.lower(name) == lower then
+				info.mutation = name
+				known = true
+			end
+		end
+		if not known then
+			info.species = word
+		end
+	end
+	if info.surprise then
+		info.bucket = CritterRoll.surpriseBucketFor(info.size)
+	end
+	info.bucket = info.bucket or CritterRoll.bucketsFor(info.size)[1]
+	info.position = root.Position + root.CFrame.LookVector * (6 + 2 * CritterRoll.SIZES[info.size].scale)
+	task.spawn(playReveal, info, true)
+end
+
 function CatchReveal.start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "CatchReveal"
@@ -421,7 +1094,25 @@ function CatchReveal.start()
 	gui.IgnoreGuiInset = true
 	sizeLabel = makeLabel("Size", 0.24, 0.09)
 	calloutLabel = makeLabel("Callout", 0.34, 0.08)
+	skipLabel = makeLabel("Skip", 0.9, 0.035)
+	skipLabel.Text = "Tap to skip"
+	skipLabel.TextTransparency = 0.3
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not skippable or processed then
+			return
+		end
+		local t = input.UserInputType
+		if
+			t == Enum.UserInputType.MouseButton1
+			or t == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA
+			or input.KeyCode == Enum.KeyCode.Space
+		then
+			skipped = true
+		end
+	end)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local poofRemote = remotes:WaitForChild("CloudPoof") :: RemoteEvent
@@ -438,6 +1129,15 @@ function CatchReveal.start()
 			showOthersCatch(info)
 		end
 	end)
+
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("DevRevealPreview"):Connect(function()
+			local text = player:GetAttribute("DevRevealPreview")
+			if typeof(text) == "string" and text ~= "" then
+				previewFromText(text)
+			end
+		end)
+	end
 end
 
 return CatchReveal

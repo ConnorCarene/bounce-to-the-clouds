@@ -223,6 +223,66 @@ Config.Hunt = {
 	},
 }
 
+-- The catch reveal (src/client/Critters/CatchReveal, src/shared/RevealPlan, docs/catch-reveal.md):
+-- the critter comes out Tiny and shakes its way up one size at a time, sometimes faking out,
+-- then a mutation gets its own finale. All times are seconds. Studio: set the Workspace attribute
+-- HuntForce (e.g. "Giant Galaxy") to test a result, or the player attribute DevRevealPreview
+-- (e.g. "Huge Stormy") to play a reveal in front of you without catching anything.
+Config.Reveal = {
+	-- Cloud burst before the critter shows, then its pop out at Tiny.
+	Burst = 0.3,
+	Appear = 0.28,
+	-- How long it shakes when trying to grow out of size i (Tiny, Small, Big, Huge), +- jitter.
+	-- The hold is the suspense: long enough to lean in, short enough not to drag.
+	Hold = { 0.45, 0.6, 0.78, 1.0 },
+	HoldJitter = 0.1,
+	-- Chance of a fake-out (a shake that fizzles) before each real pop out of size i, and the most
+	-- fake-outs in one reveal. Fake-outs only happen when there is a real pop still to come.
+	FakeOutChance = { 0.15, 0.25, 0.35, 0.45 },
+	MaxFakeOuts = 2,
+	-- Pops into this size and up (Huge, Giant) are the big moments: longer hold, camera push,
+	-- the sound cuts out just before the pop, screen shake on landing.
+	DramaFrom = 4,
+	DramaHoldExtra = 0.35,
+	Silence = 0.25,
+	-- The pop (squash, overshoot, settle), a fizzle, and the pause between two charges.
+	Pop = 0.32,
+	Fizzle = 0.32,
+	Gap = 0.12,
+	-- Final size held with its name up, before the mutation (or the hop onto the head).
+	LandHold = 0.45,
+	-- Mutation finale: a beat of quiet, the effect (length per mutation), then the name held up.
+	MutationPause = 0.3,
+	MutationLength = { Sunny = 0.9, Stormy = 1.1, Rainbow = 1.2, Galaxy = 1.9 },
+	MutationHold = 0.9,
+	-- Hop onto the head.
+	Fly = 0.35,
+	-- After this many reveals in a session, a tap jumps to the result. 0 = always skippable.
+	SkipAfter = 3,
+	-- Pop pitch climbs a scale: semitones above the base note for the size reached (major
+	-- pentatonic, so every climb sounds like it's going somewhere).
+	Notes = { 0, 2, 4, 7, 12 },
+	-- Camera field of view change during drama charges (pushes in) and after a Giant lands (pulls
+	-- out so it fits).
+	DramaFovPush = -7,
+	GiantFovPull = 12,
+	-- Sounds. Ids starting rbxasset:// are Roblox built-ins standing in until the files in
+	-- art/audio/reveal (project files) are uploaded; paste their rbxassetid:// ids here.
+	Sounds = {
+		Burst = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 1.4 },
+		Charge = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, pitch = 1, loop = true },
+		Pop = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.9 },
+		Fizzle = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.3, pitch = 0.7 },
+		Land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.3 },
+		Boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 0.8 },
+		Surprise = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.25, pitch = 1.8 },
+		Sunny = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 1.5 },
+		Stormy = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 1.1 },
+		Rainbow = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 1.2 },
+		Galaxy = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.45, pitch = 0.5 },
+	},
+}
+
 -- Checkpoints on the courses (src/server/Services/CheckpointService, design-plan.md §4 Zones):
 -- standing on a spawn ledge or rest pad sets your checkpoint; a fall into the layer's catch cloud
 -- puts you back on it. Walking back onto the hub ground (or a Home Cloud ride, or the Plot button)
