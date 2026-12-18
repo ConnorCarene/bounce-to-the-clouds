@@ -43,6 +43,13 @@ MutationTextures.IDS = {
 		Fluffkin_Paw = { 116853203722438, 106242055035374 },
 		Fluffkin_Tail = { 117261379347589, 99778880543654 },
 		Fluffkin_Green = { 92080577358450, 131560783584282 },
+		-- Fluffkin split parts (baked from the split build, galaxy-critters/fluffkin-split)
+		Fluffkin_FootL = { 83471530423393, 71006465603769 },
+		Fluffkin_FootR = { 116251025558111, 108466147331304 },
+		Fluffkin_PawL = { 102106269050765, 124484899081840 },
+		Fluffkin_PawR = { 78856728552059, 139623719550926 },
+		Fluffkin_FootL_Pads = { 79459260588038, 123479353363267 },
+		Fluffkin_FootR_Pads = { 85693749835759, 134632661228161 },
 		-- Flitwing
 		Flitwing_Coral = { 93560839512644, 114010265921906 },
 		Flitwing_Cream = { 97930087780385, 100216593647954 },
