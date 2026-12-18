@@ -6,7 +6,7 @@
 	  A transparent square Frame (Size 1x1 scale: size it yourself). Every piece uses scale
 	  coordinates, so the icon scales with its frame. Names: coin, fence, sort, chevronDown,
 	  chevronLeft, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
-	  sparkle, spin.
+	  sparkle, spin, feather, check.
 ]]
 
 local UiIcons = {}
@@ -171,6 +171,19 @@ local DRAW: { [string]: (Frame, Color3) -> () } = {
 	end,
 	sparkle = function(f, c)
 		star(f, 0.5, 0.5, 0.9, c)
+	end,
+	feather = function(f)
+		-- A pale blue plume with a darker quill: Feathers, the scarce currency.
+		local plume = bar(f, 0.54, 0.44, 0.38, 0.78, Color3.fromHex("BFE3FF"), 35)
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.fromHex("4E8FC9")
+		s.Thickness = 1.6
+		s.Parent = plume
+		bar(f, 0.47, 0.54, 0.07, 0.8, Color3.fromHex("4E8FC9"), 35)
+	end,
+	check = function(f, c)
+		bar(f, 0.36, 0.58, 0.32, 0.14, c, 45)
+		bar(f, 0.6, 0.48, 0.56, 0.14, c, -50)
 	end,
 	spin = function(f, c)
 		local r = ring(f, 0.48, 0.52, 0.64, c, 2.4)

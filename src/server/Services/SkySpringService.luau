@@ -40,6 +40,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CarryService = require(script.Parent.CarryService)
 local CheckpointService = require(script.Parent.CheckpointService)
 local PlayerData = require(script.Parent.PlayerData)
+local QuestEvents = require(script.Parent.QuestEvents)
 
 local SkySpringService = {}
 
@@ -377,6 +378,7 @@ local function finishFlight(player: Player)
 	player:SetAttribute("LaunchOutcome", flight.outcome)
 	player:SetAttribute("LaunchCount", (player:GetAttribute("LaunchCount") or 0) + 1)
 	print(string.format("[SkySpring] %s launch %s", player.Name, flight.outcome or "?"))
+	QuestEvents.fire(player, "launchTry", { layer = flight.layer })
 	if flight.outcome == "short" then
 		-- Fell short onto the cloud: it rides you home straight away (no gap for the height ceiling).
 		flights[player] = nil

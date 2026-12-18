@@ -47,6 +47,7 @@ local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.PlotService)
+local QuestEvents = require(script.Parent.QuestEvents)
 local Zones = require(script.Parent.Zones)
 
 local CarryService = {}
@@ -242,6 +243,11 @@ local function grab(player: Player, spawn: BasePart)
 	player:SetAttribute("CarryingMutation", roll.mutation)
 	player:SetAttribute("Carrying", species)
 	print(string.format("[Carry] %s grabbed %s", player.Name, CritterRoll.describe(roll)))
+	QuestEvents.fire(player, "catch", {
+		layer = spawn:GetAttribute("Layer"),
+		zone = spawn:GetAttribute("Zone"),
+		stray = spawn:GetAttribute("Stray") == true,
+	})
 end
 
 -- Skip the drop checks for `seconds` (default Config.Carry.DropImmuneSeconds). Call it before

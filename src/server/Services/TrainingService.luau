@@ -33,6 +33,7 @@ local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.PlotService)
+local QuestEvents = require(script.Parent.QuestEvents)
 local SkySpringService = require(script.Parent.SkySpringService)
 
 local TrainingService = {}
@@ -457,6 +458,7 @@ local function onTap(player: Player, kind: string, angle: number, seq: number)
 		local perfect = result == "perfect"
 		if perfect then
 			session.perfects += 1
+			QuestEvents.fire(player, "perfect")
 		end
 		-- The streak multiplier counts this hit too.
 		gained = TrainingConfig.gain(tierOf(player), state.streak + 1, perfect)

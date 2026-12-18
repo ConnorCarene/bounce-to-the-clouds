@@ -2,7 +2,8 @@
 	CoinHud: the Coins counter, top left under Roblox's menu buttons (design-plan.md §7: Coins
 	with abbreviated numbers, 12.4K). Shows the balance and the current income ("+6/s"), both
 	from the player's attributes Coins and CoinsPerSecond (set by EconomyService). Every payout
-	(once a second) pops "+N" under the balance. Placeholder look until the real HUD.
+	(once a second) pops "+N" under the balance. Feathers (the Feathers attribute, set by
+	QuestService) show at the top right of the box. Placeholder look until the real HUD.
 ]]
 
 local Players = game:GetService("Players")
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Income = require(ReplicatedStorage.Shared.Income)
+local UiIcons = require(script.Parent.UiIcons)
 
 local CoinHud = {}
 
@@ -66,7 +68,7 @@ function CoinHud.start()
 	amount.Name = "Amount"
 	amount.BackgroundTransparency = 1
 	amount.Position = UDim2.fromOffset(46, 4)
-	amount.Size = UDim2.new(1, -54, 0, 30)
+	amount.Size = UDim2.new(1, -124, 0, 30)
 	amount.Font = Enum.Font.GothamBlack
 	amount.TextSize = 26
 	amount.TextXAlignment = Enum.TextXAlignment.Left
@@ -85,6 +87,31 @@ function CoinHud.start()
 	rate.TextColor3 = Color3.fromRGB(120, 100, 40)
 	rate.Text = "Put critters in your pen to earn"
 	rate.Parent = box
+
+	-- Feathers: icon + count, top right of the box.
+	local feathers = Instance.new("TextLabel")
+	feathers.Name = "Feathers"
+	feathers.BackgroundTransparency = 1
+	feathers.AnchorPoint = Vector2.new(1, 0)
+	feathers.Position = UDim2.new(1, -10, 0, 6)
+	feathers.Size = UDim2.fromOffset(52, 26)
+	feathers.Font = Enum.Font.GothamBlack
+	feathers.TextSize = 18
+	feathers.TextXAlignment = Enum.TextXAlignment.Left
+	feathers.TextColor3 = Color3.fromRGB(40, 95, 150)
+	feathers.Text = "0"
+	feathers.Parent = box
+	local featherIcon = UiIcons.make("feather")
+	featherIcon.AnchorPoint = Vector2.new(1, 0.5)
+	featherIcon.Position = UDim2.new(0, -2, 0.5, 0)
+	featherIcon.Size = UDim2.fromOffset(22, 22)
+	featherIcon.Parent = feathers
+	local function refreshFeathers()
+		local n = player:GetAttribute("Feathers")
+		feathers.Text = if type(n) == "number" then Income.format(n) else "0"
+	end
+	player:GetAttributeChangedSignal("Feathers"):Connect(refreshFeathers)
+	refreshFeathers()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
