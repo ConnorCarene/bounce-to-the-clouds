@@ -64,6 +64,11 @@ local gui: ScreenGui
 local sizeLabel: TextLabel
 local calloutLabel: TextLabel
 local skipLabel: TextLabel
+-- The mutation showcase: an invisible full-screen button (any click or tap carries on), with dark
+-- shades top and bottom so the critter stays bright in the middle, and a "Tap to continue".
+local backdrop: TextButton
+local shades: { Frame } = {}
+local continueLabel: TextLabel
 local revealing = false
 local revealsSeen = 0
 -- The camera's field of view when the reveal started; drama beats push away from it and back.
@@ -434,6 +439,7 @@ type Stage = {
 	scale: number, -- the size scale it's posed at right now (swells and pops included)
 	unitHeight: number, -- studs tall at scale 1
 	unitCenter: Vector3, -- middle of its box at scale 1, in `place` space (floaters, odd pivots)
+	yaw: number, -- turn about its own middle, radians (the Galaxy turn, the showcase spin)
 }
 
 local function sizeScale(size: number): number
@@ -457,7 +463,14 @@ local function pose(stage: Stage, scale: number, offset: CFrame?)
 	end
 	stage.scale = math.max(0.02, scale)
 	model:ScaleTo(stage.baseScale * stage.scale)
-	model:PivotTo(stage.place * (offset or CFrame.identity) * template:GetPivot().Rotation)
+	local spin = CFrame.identity
+	if stage.yaw ~= 0 then
+		-- turn about the middle of its box, not its pivot (Flitwing's is under its tail tip)
+		local c = stage.unitCenter * stage.scale
+		local axis = CFrame.new(c.X, 0, c.Z)
+		spin = axis * CFrame.Angles(0, stage.yaw, 0) * axis:Inverse()
+	end
+	model:PivotTo(stage.place * spin * (offset or CFrame.identity) * template:GetPivot().Rotation)
 end
 
 local function setGlow(stage: Stage, transparency: number, color: Color3?)
@@ -496,6 +509,7 @@ local function makeStage(info): Stage
 		scale = 0.02,
 		unitHeight = 3,
 		unitCenter = Vector3.new(0, 1.5, 0),
+		yaw = 0,
 	}
 	if template and template:IsA("Model") then
 		local model = template:Clone()
@@ -988,7 +1002,8 @@ function Finales.Galaxy(stage: Stage)
 			local v = (t - swirlEnd) / (1 - swirlEnd)
 			s = lerp(scale * 0.82, scale, ease(v * 2.5, Enum.EasingStyle.Back))
 		end
-		pose(stage, s, CFrame.new(0, lift, 0) * CFrame.Angles(0, t * 0.6, 0))
+		stage.yaw = t * 0.9
+		pose(stage, s, CFrame.new(0, lift, 0))
 		setGlow(
 			stage,
 			if t < swirlEnd then lerp(1, 0.3, u) else lerp(0.3, 1, (t - swirlEnd) / (1 - swirlEnd)),
@@ -1054,6 +1069,69 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The whole reveal
 
+-- A mutated catch stays on show: it keeps turning slowly, the world behind dims, and it waits
+-- for a click or tap (or Space, Enter, gamepad A) before hopping onto the head.
+local function showcase(stage: Stage, info)
+	local look = CritterRoll.MUTATIONS[info.mutation]
+	local color = Color3.fromHex(look.callout)
+	backdrop.Visible = true
+	for _, shade in shades do
+		shade.BackgroundTransparency = 1
+		TweenService:Create(shade, TweenInfo.new(0.4), { BackgroundTransparency = 0.15 }):Play()
+	end
+	continueLabel.Visible = false
+	task.delay(R.ShowcaseMinSeconds, function()
+		if continueLabel.Parent then
+			continueLabel.Visible = true
+		end
+	end)
+	local scale = sizeScale(stage.size)
+	local shownAt = os.clock()
+	local speed = 0
+	local dismissed = false
+	local function dismiss()
+		if os.clock() - shownAt >= R.ShowcaseMinSeconds then
+			dismissed = true
+		end
+	end
+	local clicks = backdrop.Activated:Connect(dismiss)
+	local keys = UserInputService.InputBegan:Connect(function(input)
+		local k = input.KeyCode
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+			or k == Enum.KeyCode.Space
+			or k == Enum.KeyCode.Return
+			or k == Enum.KeyCode.ButtonA
+		then
+			dismiss()
+		end
+	end)
+	local last = os.clock()
+	while not dismissed and stage.model and stage.model.Parent do
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		-- ease up to full turning speed, so it carries on from the finale without a jolt
+		speed = math.min(R.ShowcaseSpin, speed + R.ShowcaseSpin * dt * 2)
+		stage.yaw += speed * dt
+		local bob = math.sin((now - shownAt) * 2) * 0.03 * heightAt(stage, stage.size)
+		pose(stage, scale, CFrame.new(0, bob, 0))
+		setGlow(stage, 0.75 + 0.15 * math.sin((now - shownAt) * 3), color)
+		task.wait()
+	end
+	clicks:Disconnect()
+	keys:Disconnect()
+	continueLabel.Visible = false
+	for _, shade in shades do
+		TweenService:Create(shade, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+	end
+	task.delay(0.25, function()
+		backdrop.Visible = false
+	end)
+	setGlow(stage, 1, Color3.new(1, 1, 1))
+end
+
 -- Jump straight to the result after a skip.
 local function jumpToResult(stage: Stage, info)
 	stage.size = info.size
@@ -1070,7 +1148,9 @@ local function jumpToResult(stage: Stage, info)
 	end
 	playSound("Pop", semitones(R.Notes[info.size]))
 	land(stage, info)
-	task.wait(0.7)
+	if not info.mutation then
+		task.wait(0.7)
+	end
 end
 
 local function playReveal(info, preview: boolean?)
@@ -1150,8 +1230,14 @@ local function playReveal(info, preview: boolean?)
 		-- 4. Mutation.
 		if info.mutation then
 			mutationFinale(stage, info)
-			task.wait(R.MutationHold)
+			task.wait(0.15)
 		end
+	end
+
+	-- 4b. A mutated catch stays on show until the player clicks.
+	if info.mutation then
+		skippable = false
+		showcase(stage, info)
 	end
 
 	-- 5. Hop onto the head (a preview just puffs away) as the camera glides back.
@@ -1267,9 +1353,35 @@ function CatchReveal.start()
 	gui.Name = "CatchReveal"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	backdrop = Instance.new("TextButton")
+	backdrop.Name = "Showcase"
+	backdrop.Text = ""
+	backdrop.AutoButtonColor = false
+	backdrop.BackgroundTransparency = 1
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.Visible = false
+	backdrop.Parent = gui
+	for i, y in { 0, 1 } do
+		local shade = Instance.new("Frame")
+		shade.Name = if i == 1 then "TopShade" else "BottomShade"
+		shade.AnchorPoint = Vector2.new(0, y)
+		shade.Position = UDim2.fromScale(0, y)
+		shade.Size = UDim2.fromScale(1, 0.38)
+		shade.BackgroundColor3 = Color3.fromHex("0E1022")
+		shade.BackgroundTransparency = 1
+		shade.BorderSizePixel = 0
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = if i == 1 then 90 else -90 -- opaque at the screen edge, clear toward the middle
+		fade.Transparency = NumberSequence.new(0, 1)
+		fade.Parent = shade
+		shade.Parent = backdrop
+		shades[i] = shade
+	end
 	sizeLabel = makeLabel("Size", 0.14, 0.09)
 	calloutLabel = makeLabel("Callout", 0.23, 0.07)
 	skipLabel = makeLabel("Skip", 0.9, 0.035)
+	continueLabel = makeLabel("Continue", 0.88, 0.045)
+	continueLabel.Text = "Tap to continue"
 	skipLabel.Text = "Tap to skip"
 	skipLabel.TextTransparency = 0.3
 	gui.Parent = player:WaitForChild("PlayerGui")
