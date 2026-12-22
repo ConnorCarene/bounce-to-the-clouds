@@ -4,8 +4,9 @@
 	IslandBuilder works out heights from the island data, but smoothed terrain comes out up to a few
 	studs different, and an island's props don't know about the next plateau's rock. This measures the
 	terrain instead and fixes what doesn't fit:
-	  - paths, joints and steps come up out of the ground, over the crop soil, and wheat rows are cut
-	    where a path runs through them
+	  - paths, joints and steps come up out of the ground, over the crop soil; paths tilt with it, steep
+	    flights of steps are evened out, and a path corner out past the island's edge is made solid
+	  - wheat rows are cut where a path runs through them
 	  - the grass under paving is repainted, so no blades grow through it
 	  - trees, rocks and flowers sit on the ground; anything sealed in rock, over water or hanging over
 	    an edge goes
@@ -36,6 +37,7 @@ local PAVING = {
 	Step = { clear = 0.25, thick = 2 },
 }
 local OVER_SOIL = 0.08
+local MAX_RISER = 1.8 -- a character walks up this without jumping
 local STREET = { Ams_StreetLamp_Std = true, Ams_Planter_Std = true, Ams_BikeRack_Std = true }
 -- Containers whose children are props of their own.
 local GROUPS = { Daisies = true, Rocks = true }
@@ -99,7 +101,94 @@ local function slab(p: BasePart)
 	return p.CFrame.UpVector, p.Size.Y, p.CFrame.RightVector * p.Size.X / 2, p.CFrame.LookVector * p.Size.Z / 2
 end
 
+-- A slab's outline seen from above: which way it runs, and its half width and length. Tilting it with
+-- `lay` keeps this the same, so a second run measures the same ground.
+local function outline(p: BasePart): (Vector3, Vector3, number, number)
+	local _, _, across, along = slab(p)
+	local heading = (along * Vector3.new(1, 0, 1)).Unit
+	local side = heading:Cross(Vector3.yAxis)
+	if p.Name == "Joint" then
+		return heading, side, p.Size.Y / 2, p.Size.Y / 2
+	end
+	return heading, side, math.abs(across:Dot(side)), along:Dot(heading)
+end
+
+-- Lays a paver or joint along the slope of the ground under it (a level one would hang in the air on
+-- the low side of a hill). Returns whether it moved, or nil where there's no plain ground to lie on.
+local function lay(p: BasePart, onGround: RaycastParams, onSoil: RaycastParams): boolean?
+	local rule = PAVING[p.Name]
+	local heading, side, halfWidth, halfLength = outline(p)
+	local centre = p.Position
+	local spots = {}
+	local mean, slopeSide, slopeAlong, sideSum, alongSum = 0, 0, 0, 0, 0
+	for _, a in { -0.95, 0, 0.95 } do
+		for _, b in { -0.95, -0.5, 0, 0.5, 0.95 } do
+			if p.Name == "Joint" and a * a + b * b > 1 then
+				continue
+			end
+			local x, z = a * halfWidth, b * halfLength
+			local from = centre + side * x + heading * z + Vector3.new(0, 10, 0)
+			local hit = Workspace:Raycast(from, Vector3.new(0, -20, 0), onGround)
+			if not hit then
+				return nil
+			end
+			local y = hit.Position.Y
+			local field = Workspace:Raycast(from, Vector3.new(0, -20, 0), onSoil)
+			if field then
+				y = math.max(y, field.Position.Y + OVER_SOIL - rule.clear)
+			end
+			table.insert(spots, { x, z, y })
+			-- The spots are even about the centre, so each slope of the best plane is a plain ratio.
+			mean += y
+			slopeSide += x * y
+			slopeAlong += z * y
+			sideSum += x * x
+			alongSum += z * z
+		end
+	end
+	mean /= #spots
+	slopeSide /= sideSum
+	slopeAlong /= alongSum
+	if math.max(math.abs(slopeSide), math.abs(slopeAlong)) > 1.2 then
+		return nil
+	end
+	local above = 0
+	for _, spot in spots do
+		above = math.max(above, spot[3] - (mean + slopeSide * spot[1] + slopeAlong * spot[2]))
+	end
+	local up = (Vector3.yAxis - side * slopeSide - heading * slopeAlong).Unit
+	local look = (heading + Vector3.new(0, slopeAlong, 0)).Unit
+	local right = look:Cross(up)
+	local at = Vector3.new(centre.X, mean + above + rule.clear - rule.thick / 2 / up.Y, centre.Z)
+	local size, cf
+	if p.Name == "Joint" then
+		size = Vector3.new(rule.thick, p.Size.Y, p.Size.Z)
+		cf = CFrame.fromMatrix(at, up, -right, -look)
+	else
+		size = Vector3.new(2 * halfWidth / math.abs(right:Dot(side)), rule.thick, 2 * halfLength / look:Dot(heading))
+		cf = CFrame.fromMatrix(at, right, up, -look)
+	end
+	local _, thick = slab(p)
+	local moved = (at - centre).Magnitude > 0.02
+		or (cf.LookVector - p.CFrame.LookVector).Magnitude > 0.005
+		or (cf.RightVector - p.CFrame.RightVector).Magnitude > 0.005
+	if moved or math.abs(thick - rule.thick) > 0.01 then
+		p.Size, p.CFrame = size, cf
+	end
+	return moved
+end
+
 local function settlePaving(p: BasePart, ground: RaycastParams, soil: RaycastParams): boolean
+	if p.Name ~= "Step" then
+		local moved = lay(p, ground, soil)
+		if moved ~= nil then
+			return moved
+		end
+		-- A path corner out past the island's edge: paths aren't solid, so you'd fall through it.
+		if not Workspace:Raycast(p.Position + Vector3.new(0, 10, 0), Vector3.new(0, -30, 0), ground) then
+			p.CanCollide = true
+		end
+	end
 	local rule = PAVING[p.Name]
 	local up, thick, across, along = slab(p)
 	if up.Y < 0 then
@@ -138,12 +227,44 @@ local function settlePaving(p: BasePart, ground: RaycastParams, soil: RaycastPar
 	return moved
 end
 
+-- How far a step is below the next one up: the nearest higher step (a saved map lists them in any order).
+local function riserOver(p: BasePart, steps: { BasePart }): number
+	local nearest, rise = 4, 0
+	for _, other in steps do
+		local offset = other.Position - p.Position
+		local distance = (offset * Vector3.new(1, 0, 1)).Magnitude
+		if offset.Y > 0.05 and distance < nearest then
+			nearest, rise = distance, offset.Y
+		end
+	end
+	return rise
+end
+
+-- Evens out a flight on steep ground, from the top down: steps too far below the next come up.
+-- Returns how many moved and the tallest riser left.
+local function evenSteps(steps: { BasePart }): (number, number)
+	table.sort(steps, function(a, b)
+		return a.Position.Y > b.Position.Y
+	end)
+	local moved, tallest = 0, 0
+	for _, p in steps do
+		local rise = riserOver(p, steps)
+		if rise > MAX_RISER + 0.01 then
+			p.CFrame += Vector3.new(0, rise - MAX_RISER, 0)
+			moved += 1
+			rise = MAX_RISER
+		end
+		tallest = math.max(tallest, rise)
+	end
+	return moved, tallest
+end
+
 -- Repaints the grass voxels under a flat part (its footprint and a stud round it).
 local function paintUnder(p: BasePart, done: { [Vector3]: boolean })
 	local _, _, across, along = slab(p)
 	local centre = p.Position
-	local acrossUnit, alongUnit = across.Unit, along.Unit
-	local halfA, halfB = across.Magnitude + 1, along.Magnitude + 1
+	local alongUnit, acrossUnit, halfWidth, halfLength = outline(p)
+	local halfA, halfB = halfWidth + 1, halfLength + 1
 	local reach = halfA + halfB
 	local x0, x1 = math.floor((centre.X - reach) / VOXEL), math.floor((centre.X + reach) / VOXEL)
 	local z0, z1 = math.floor((centre.Z - reach) / VOXEL), math.floor((centre.Z + reach) / VOXEL)
@@ -194,18 +315,19 @@ local function cutRow(row: BasePart, paving: { BasePart }): boolean
 		end
 		return false
 	end
-	local pieces, start, cut = {}, nil, false
+	local pieces, start, last, cut = {}, nil, 0, false
 	local count = math.floor(row.Size.X * 2)
 	for i = 0, count do
 		local t = -half + i / count * row.Size.X
 		if blocked(t) then
 			cut = true
 			if start then
-				table.insert(pieces, { start, t })
+				table.insert(pieces, { start, last }) -- ends on a clear point, or the next run cuts it again
 			end
 			start = nil
-		elseif not start then
-			start = t
+		else
+			start = start or t
+			last = t
 		end
 	end
 	if not cut then
@@ -352,21 +474,23 @@ function MapTidy.run(layer: Instance): { [string]: number }
 			table.insert(paving, p)
 		end
 
+		-- Paint first: a new material changes the ground's shape by up to half a stud.
 		local painted = {}
-		local lastStep: BasePart? = nil
+		for _, p in paving do
+			paintUnder(p, painted)
+		end
+		local steps: { BasePart } = {}
 		for _, p in paving do
 			if settlePaving(p, onGround, onSoil) then
 				report.paving += 1
 			end
-			paintUnder(p, painted)
 			if p.Name == "Step" then
-				local previous = lastStep
-				if previous and ((previous.Position - p.Position) * Vector3.new(1, 0, 1)).Magnitude < 4 then
-					report.tallestRiser = math.max(report.tallestRiser, math.abs(p.Position.Y - previous.Position.Y))
-				end
-				lastStep = p
+				table.insert(steps, p)
 			end
 		end
+		local evened, tallest = evenSteps(steps)
+		report.paving += evened
+		report.tallestRiser = math.max(report.tallestRiser, tallest)
 		for _, row in rows do
 			if cutRow(row, paving) then
 				report.rows += 1
