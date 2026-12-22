@@ -355,11 +355,15 @@ function TrainingConfig.judgedAngle(state: State, angle: number): number
 end
 
 -- How a tap with the hand at `angle` scores: "perfect", "good" or "miss".
+-- Perfect uses the lag-corrected angle; a hit counts if either that or the hand as drawn is in the
+-- zone, so the correction only ever adds room (a hand visibly in the green never says miss).
 function TrainingConfig.judge(state: State, angle: number): string
 	local off = math.abs(TrainingConfig.angleDiff(TrainingConfig.judgedAngle(state, angle), state.zone))
+	local raw = math.abs(TrainingConfig.angleDiff(angle, state.zone))
+	local half = TrainingConfig.zoneHalf(state.streak)
 	if off <= TrainingConfig.Game.PerfectHalf then
 		return "perfect"
-	elseif off <= TrainingConfig.zoneHalf(state.streak) then
+	elseif off <= half or raw <= half then
 		return "good"
 	end
 	return "miss"
