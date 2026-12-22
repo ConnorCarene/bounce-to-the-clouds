@@ -56,7 +56,7 @@ HidingSpots.KINDS = {
 			PetalR = { hinge = Vector3.new(0, 1.15, 0), axis = Vector3.new(-0.866, 0, 0.5), turn = 50 },
 		},
 	},
-	-- The cap lifts and tips; eyes peek from under it.
+	-- The cap tips back like a lid (far enough to see the eyes from a player's height).
 	Toadstool = {
 		layer = 1,
 		noun = "toadstool",
@@ -65,14 +65,14 @@ HidingSpots.KINDS = {
 		sway = 0.8,
 		groups = {
 			Cap = {
-				hinge = Vector3.new(0, 1.55, 0),
-				axis = Vector3.new(0, 0, 1),
-				turn = -9,
-				slide = Vector3.new(0, 0.42, 0),
+				hinge = Vector3.new(0, 1.5, 1.1),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -26,
+				slide = Vector3.new(0, 0.12, 0),
 			},
 		},
 	},
-	-- Blue feet poke out underneath and it rocks a little.
+	-- A white head pops up on top, blue feet poke out underneath and it rocks a little.
 	Bale = {
 		layer = 1,
 		noun = "hay bale",
@@ -82,6 +82,8 @@ HidingSpots.KINDS = {
 		rock = 2.5,
 		groups = {
 			TellFeet = { hide = Vector3.new(0, 0, 0.8) },
+			TellHead = { hide = Vector3.new(0, -1.1, 0) },
+			TellFace = { hide = Vector3.new(0, -1.1, 0) },
 		},
 	},
 	-- The tail swings round against the wind.

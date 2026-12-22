@@ -9,8 +9,8 @@ Clouds stay on both floors. Six other things join them, listed with their poses 
 | Floor | Kind | Tell (the critter's own one only) |
 |---|---|---|
 | Meadow Hills | Bloom | two petals open, eyes look out |
-| Meadow Hills | Toadstool | the cap lifts, eyes under it |
-| Meadow Hills | Bale | blue feet poke out, it rocks |
+| Meadow Hills | Toadstool | the cap tips back, eyes under it |
+| Meadow Hills | Bale | a white head pops up on top, blue feet poke out, it rocks |
 | Kite Cliffs | KitePost | the tail swings against the wind |
 | Kite Cliffs | Basket | the cloth lifts, eyes look out |
 | Kite Cliffs | Pinwheel | the wheel spins backwards, ears and eyes pop up |
