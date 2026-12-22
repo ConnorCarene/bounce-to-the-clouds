@@ -351,6 +351,9 @@ function TrainingConfig.apply(state: State, result: string)
 	if result == "miss" then
 		state.streak = 0
 		state.speed = g.StartSpeed
+		-- Start again as at the beginning: the zone straight across from the hand, so the hand
+		-- can't sweep through it during the miss lockout and count a second miss.
+		state.zone = (state.angle + state.dir * g.StartZoneOffset) % 360
 	else
 		state.streak += 1
 		state.speed = math.min(state.speed * g.SpeedUp, g.MaxSpeed)

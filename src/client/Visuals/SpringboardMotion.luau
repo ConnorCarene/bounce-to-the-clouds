@@ -108,9 +108,15 @@ local function emitterFor(kind: string): ParticleEmitter
 		local color = if kind == "motes" or kind == "glow"
 			then Color3.fromRGB(227, 217, 248)
 			elseif kind == "trail" then Color3.fromRGB(248, 181, 143)
-			elseif kind == "confetti" then Color3.fromRGB(255, 255, 255)
 			else Color3.fromRGB(191, 230, 245)
-		e.Color = ColorSequence.new(color)
+		e.Color = if kind == "confetti"
+			then ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(242, 123, 107)),
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(159, 227, 201)),
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(126, 200, 240)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(201, 184, 236)),
+			})
+			else ColorSequence.new(color)
 		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
 		e.Transparency = NumberSequence.new(0.1)
 		e.Lifetime = NumberRange.new(0.8, 1.6)

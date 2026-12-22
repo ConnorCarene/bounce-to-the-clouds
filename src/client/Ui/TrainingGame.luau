@@ -89,9 +89,6 @@ local bobClock = 0
 -- starts to squash.
 local boardModel: Model? = nil
 local SQUASH_LIFT = 0.7
--- When the game state was last moved on (os.clock). A tap moves it on to the moment of the tap
--- before judging, so a tap counts where the hand really is, not where the last frame drew it.
-local lastAdvance = 0
 local steppedConnection: RBXScriptConnection? = nil
 -- Studio only: Workspace attribute TrainAutoplay = "perfect" | "good" | "miss" taps for you.
 local autoplay = RunService:IsStudio()
@@ -465,16 +462,8 @@ local function tap()
 	if not active or not s then
 		return
 	end
-	local now = os.clock()
-	if now < lockUntil then
-		return
-	end
-	-- Catch the hand up to this instant (input arrives between frames; at full speed a frame is
-	-- several degrees of travel, as wide as the Perfect zone's half).
-	local dt = now - lastAdvance
-	lastAdvance = now
-	if dt > 0 and TrainingConfig.advance(s, dt) then
-		miss("pass")
+	-- Judged where the hand was last drawn: that's what the player saw when they tapped.
+	if os.clock() < lockUntil then
 		return
 	end
 	local result = TrainingConfig.judge(s, s.angle)
@@ -555,9 +544,7 @@ local function step(dt: number)
 	if not active or not s then
 		return
 	end
-	local now = os.clock()
-	local swept = TrainingConfig.advance(s, math.max(now - lastAdvance, 0))
-	lastAdvance = now
+	local swept = TrainingConfig.advance(s, dt)
 	if autoplay then
 		-- Studio test: tap by itself ("perfect": at the zone's centre, "good": near its edge,
 		-- "miss": just outside it, "none": never).
@@ -659,7 +646,6 @@ local function startLocal(snap: { [string]: any })
 	hop = 0
 	bobClock = 0
 	sync(snap)
-	lastAdvance = os.clock()
 	refreshLabels(snap.bounce)
 	refreshUpgrade()
 	resultLabel.TextTransparency = 1

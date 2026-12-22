@@ -259,8 +259,8 @@ local function buildBoard(base: CFrame, tierIndex: number): Model
 	part({
 		Name = "SignPost",
 		Shape = "Cylinder",
-		Size = Vector3.new(3.4, 0.4, 0.4),
-		CFrame = base * CFrame.new(-w / 2 - 0.3, 1.7, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(90)),
+		Size = Vector3.new(3, 0.4, 0.4),
+		CFrame = base * CFrame.new(-w / 2 - 0.3, 1.5, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = sc.Post or look.Frame,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
