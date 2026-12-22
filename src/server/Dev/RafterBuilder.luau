@@ -83,6 +83,9 @@ local function groundTop(x: number, z: number, margin: number?): number?
 	return best
 end
 
+-- Kit parts smaller than this cast no shadow, studs.
+local SHADOW_MIN = 4
+
 -- A kit piece, `scale` times its size, standing at `cf`. `solid` gives it an invisible column that
 -- wide, so you can't walk through its trunk or walls.
 local function place(piece: string, cf: CFrame, scale: number, parent: Instance, solid: { number }?): Model?
@@ -99,6 +102,10 @@ local function place(piece: string, cf: CFrame, scale: number, parent: Instance,
 			p.CanCollide = false
 			p.CanQuery = false
 			p.CanTouch = false
+			-- Small trim's shadow can't be seen, but it costs a phone as much as a big one's.
+			if math.max(p.Size.X, p.Size.Y, p.Size.Z) < SHADOW_MIN then
+				p.CastShadow = false
+			end
 		end
 	end
 	if solid then
