@@ -12,6 +12,7 @@
 	  noun    "Just a <noun>..." when a decoy is poked; the prompt shows it with a capital
 	  scale   its size beside a cloud of the same bucket
 	  puff    colour of the puffs when it bursts
+	  bits    what flies out of it when it bursts (Config.Burst.Bits)
 	  sway    how far it rocks in the breeze, degrees
 	  groups  group -> pose, in the model's space at scale 1. A pose turns the group by `turn`
 	          degrees about `axis` through `hinge` and slides it by `slide`, all the way at full
@@ -40,6 +41,7 @@ export type Kind = {
 	noun: string,
 	scale: number,
 	puff: Color3,
+	bits: string,
 	sway: number,
 	rock: number?,
 	float: { water: number, pad: number }?,
@@ -53,6 +55,7 @@ HidingSpots.KINDS = {
 		noun = "flower",
 		scale = 0.9,
 		puff = Color3.fromHex("FBCBDA"),
+		bits = "Petals",
 		sway = 2.5,
 		groups = {
 			PetalL = { hinge = Vector3.new(0, 1.15, 0), axis = Vector3.new(-0.866, 0, -0.5), turn = 50 },
@@ -65,6 +68,7 @@ HidingSpots.KINDS = {
 		noun = "toadstool",
 		scale = 0.9,
 		puff = Color3.fromHex("B7A0E6"),
+		bits = "Spores",
 		sway = 0.8,
 		groups = {
 			Cap = {
@@ -81,6 +85,7 @@ HidingSpots.KINDS = {
 		noun = "hay bale",
 		scale = 0.9,
 		puff = Color3.fromHex("E3C799"),
+		bits = "Straw",
 		sway = 0,
 		rock = 2.5,
 		groups = {
@@ -95,6 +100,7 @@ HidingSpots.KINDS = {
 		noun = "kite",
 		scale = 0.75,
 		puff = Color3.fromHex("F27B6B"),
+		bits = "Scraps",
 		sway = 0.6,
 		groups = {
 			Tail = { hinge = Vector3.new(-0.1, 1.6, 0), axis = Vector3.new(0, 1, 0), turn = -165, wind = 9 },
@@ -106,6 +112,7 @@ HidingSpots.KINDS = {
 		noun = "basket",
 		scale = 0.9,
 		puff = Color3.fromHex("FFF7EC"),
+		bits = "Scraps",
 		sway = 0,
 		groups = {
 			Cloth = {
@@ -122,6 +129,7 @@ HidingSpots.KINDS = {
 		noun = "pinwheel",
 		scale = 0.8,
 		puff = Color3.fromHex("8CC58A"),
+		bits = "Leaves",
 		sway = 0,
 		groups = {
 			Wheel = { hinge = Vector3.new(0, 3, -0.16), axis = Vector3.new(0, 0, 1), spin = 70 },
@@ -135,6 +143,7 @@ HidingSpots.KINDS = {
 		noun = "puddle",
 		scale = 0.95,
 		puff = Color3.fromHex("BFE6F5"),
+		bits = "Drops",
 		sway = 0,
 		groups = {
 			TellHead = { hide = Vector3.new(0, -0.95, 0) },
@@ -148,6 +157,7 @@ HidingSpots.KINDS = {
 		noun = "rain barrel",
 		scale = 0.9,
 		puff = Color3.fromHex("8FD3EC"),
+		bits = "Drops",
 		sway = 0,
 		rock = 2,
 		groups = {
@@ -161,6 +171,7 @@ HidingSpots.KINDS = {
 		noun = "umbrella",
 		scale = 0.9,
 		puff = Color3.fromHex("F08FB0"),
+		bits = "Scraps",
 		sway = 1.2,
 		groups = {
 			Canopy = {
@@ -181,6 +192,7 @@ HidingSpots.KINDS = {
 		float = { water = 0.72, pad = 0.5 },
 		scale = 0.95,
 		puff = Color3.fromHex("A5DDB4"),
+		bits = "Leaves",
 		sway = 0.4,
 		groups = {
 			Pad = {

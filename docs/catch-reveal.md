@@ -22,7 +22,7 @@ Rules (`RevealPlan.make`):
 
 | # | Beat | Time | Picture | Sound |
 |---|---|---|---|---|
-| 1 | Burst | 0.3 s | Cloud puffs away (shared `CloudPoof`, seen by everyone) | Burst |
+| 1 | Burst | 0.3 s | The hiding spot bursts (`CloudPoof`, seen by everyone; see [catch-burst.md](catch-burst.md)) | Burst |
 | 2 | Appear | 0.25 s | Tiny springs out with a little hop and overshoot; "TINY..." | Pop, 5 semitones low |
 | 3 | Charge | 0.45 / 0.55 / 0.7 / 0.85 s (±0.1) by size | Rocks, nods and hops, faster and harder as it builds; swells up to +10%; white glow builds (Highlight) | Rattle loop rising in pitch and volume |
 | 3a | Pop | 0.32 s | Squash to 85%, spring past the new size (Back ease), settle; white flash, puff ring, ground ring; "SMALL!" | Pop, one step up the scale (Notes 0/2/4/7/12: major pentatonic) |

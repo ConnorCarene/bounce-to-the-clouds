@@ -2,7 +2,8 @@
 	CatchReveal: the cloud bursts and the critter inside is revealed (visual and sound only).
 	The beat sheet is docs/catch-reveal.md; all timings are in Config.Reveal.
 
-	Remotes.CloudPoof (position, scale, color?): any cloud puffing away, seen by everyone.
+	Remotes.CloudPoof (position, scale, kind, color, caught): any hiding spot bursting, seen by
+	everyone. CatchBurst draws it.
 	Remotes.CatchReveal (info): someone caught a critter (see HuntService.catch). The server has
 	already rolled it; this only performs the result.
 	  - The catcher gets the full reveal (RevealPlan works out the beats). Their controls pause.
@@ -20,7 +21,8 @@
 	  - Everyone else sees a rare catch named above the catcher's head.
 
 	Studio: set the player attribute DevRevealPreview (e.g. "Huge Stormy", "Giant Galaxy Flitwing",
-	"Big surprise") on your own player in the client view to play a reveal in front of you.
+	"Big surprise") on your own player in the client view to play a reveal in front of you, or
+	DevBurstPreview ("Bloom", "Cloud large", "Barrel empty slow") for just the burst.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -33,7 +35,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
+local CatchBurst = require(script.Parent.CatchBurst)
 local CritterVisibility = require(script.Parent.CritterVisibility)
 local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
@@ -195,11 +199,9 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Effects
 
--- A cloud bursting: a ring of puffs that fly out, swell and fade.
-local function poof(position: Vector3, scale: number, color: Color3?, quiet: boolean?)
-	if not quiet then
-		playSound("Poof", 0.9 + math.random() * 0.2, position)
-	end
+-- A ring of puffs that fly out, swell and fade (each pop, and a preview ending). A hiding spot
+-- bursting is CatchBurst.
+local function poof(position: Vector3, scale: number, color: Color3?)
 	local count = 7
 	for i = 1, count do
 		local angle = (i / count) * 2 * math.pi + math.random() * 0.4
@@ -847,7 +849,7 @@ local function pop(stage: Stage, step, plan)
 	stage.size = to
 	local center = centerOf(stage)
 	flash(center, Color3.new(1, 1, 1), heightAt(stage, to) * 0.9, 0.35)
-	poof(stage.ground + Vector3.new(0, heightAt(stage, to) * 0.3, 0), 0.35 + 0.25 * toScale, nil, true)
+	poof(stage.ground + Vector3.new(0, heightAt(stage, to) * 0.3, 0), 0.35 + 0.25 * toScale)
 	groundRing(stage.ground, Color3.new(1, 1, 1), heightAt(stage, to) * 1.4)
 	if drama then
 		-- every size past Huge hits harder
@@ -885,7 +887,7 @@ local function fizzle(stage: Stage, step)
 	local scale = sizeScale(stage.size)
 	local top = stage.ground + Vector3.new(0, heightAt(stage, stage.size) * 1.05, 0)
 	playSound("Fizzle", 0.9 + math.random() * 0.2)
-	poof(top, 0.2 + 0.12 * scale, Color3.fromHex("DADFEA"), true)
+	poof(top, 0.2 + 0.12 * scale, Color3.fromHex("DADFEA"))
 	animate(R.Fizzle, function(t)
 		-- deflate a touch, then puff back to normal
 		local dip = math.sin(t * math.pi) * 0.07
@@ -1366,6 +1368,7 @@ local function playReveal(info, preview: boolean?)
 	tweenFov(baseFov, 0.3)
 	if preview then
 		task.wait(0.4)
+		playSound("Poof", 1, centerOf(stage))
 		poof(centerOf(stage), 0.5 + 0.3 * sizeScale(info.size))
 		cameraOff(R.Fly + 0.15)
 	else
@@ -1470,7 +1473,36 @@ local function previewFromText(text: string)
 	info.bucket = info.bucket or CritterRoll.bucketsFor(info.size)[1]
 	-- where a poked cloud would be: the reveal camera handles the rest
 	info.position = root.Position + root.CFrame.LookVector * 6
+	CatchBurst.play(info.position, 1.05, "Cloud", nil, true)
 	task.spawn(playReveal, info, true)
+end
+
+-- Studio: "Bloom", "Cloud large", "Barrel empty slow" -> just the burst, in front of you. slow plays
+-- it at a tenth of the speed.
+local function burstFromText(text: string)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local kind, scale, caught, speed = "Cloud", 1.05, true, 1
+	for word in string.gmatch(text, "%S+") do
+		local lower = string.lower(word)
+		local bucket = Config.Hunt.Buckets[lower]
+		if bucket then
+			scale = bucket.scale
+		elseif lower == "empty" then
+			caught = false
+		elseif lower == "slow" then
+			speed = 0.1
+		else
+			kind = word
+		end
+	end
+	local spot = HidingSpots.KINDS[kind]
+	local at = root.Position + root.CFrame.LookVector * (6 + 3 * scale)
+	at = groundUnder(at) + Vector3.new(0, 0.9 * scale, 0)
+	CatchBurst.play(at, scale, kind, if spot then spot.puff else nil, caught, speed)
 end
 
 function CatchReveal.start()
@@ -1536,7 +1568,11 @@ function CatchReveal.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local poofRemote = remotes:WaitForChild("CloudPoof") :: RemoteEvent
 	local revealRemote = remotes:WaitForChild("CatchReveal") :: RemoteEvent
-	poofRemote.OnClientEvent:Connect(poof)
+	CatchBurst.start()
+	poofRemote.OnClientEvent:Connect(function(position, scale, kind, color, caught)
+		playSound("Poof", 0.9 + math.random() * 0.2, position)
+		CatchBurst.play(position, scale, kind, color, caught)
+	end)
 	revealRemote.OnClientEvent:Connect(function(info)
 		if info.catcher == player then
 			-- Studio test runs (RunJumpTrials) skip the reveal, which pauses the controls.
@@ -1554,6 +1590,12 @@ function CatchReveal.start()
 			local text = player:GetAttribute("DevRevealPreview")
 			if typeof(text) == "string" and text ~= "" then
 				previewFromText(text)
+			end
+		end)
+		player:GetAttributeChangedSignal("DevBurstPreview"):Connect(function()
+			local text = player:GetAttribute("DevBurstPreview")
+			if typeof(text) == "string" and text ~= "" then
+				burstFromText(text)
 			end
 		end)
 	end

@@ -377,6 +377,89 @@ Config.Reveal = {
 	RiserPeak = 1.42,
 }
 
+-- A hiding spot bursting (src/client/Critters/CatchBurst, docs/catch-burst.md). Sizes, speeds and
+-- distances are for a cloud of scale 1 and grow with it.
+Config.Burst = {
+	-- Sources: project files art/vfx/catch-burst/. An empty id uses the built-in texture in Fallback.
+	Textures = {
+		Puff = "",
+		Ring = "",
+		Glow = "",
+		Streak = "",
+		Drop = "",
+		Straw = "",
+		Cloth = "",
+		Petal = "rbxassetid://86016712138802",
+		Leaf = "rbxassetid://93561573193987",
+	},
+	Fallback = {
+		Puff = "rbxasset://textures/particles/smoke_main.dds",
+		Ring = "rbxasset://textures/particles/explosion01_shockwave_main.dds",
+	},
+	FallbackOther = "rbxasset://textures/particles/sparkles_main.dds",
+	-- Nobody sees a burst further off than this, studs from the camera; past Near it's puffs only.
+	Range = 260,
+	Near = 90,
+	-- Puffs and bits thrown out by the critter's own hiding spot, and by an empty one.
+	Puffs = { Caught = 12, Empty = 7 },
+	BitsShare = { Caught = 1, Empty = 0.4 },
+	Sparks = 14,
+	SparkColor = Color3.fromHex("FFF1B8"),
+	-- What flies out, by HidingSpots `bits`. colors: one emitter each. fall: studs/s2 down
+	-- (negative floats up). along: point the way it flies. puffs: use the spot's own colour.
+	Bits = {
+		Petals = {
+			texture = "Petal",
+			count = 14,
+			size = 0.42,
+			life = 1.3,
+			speed = 13,
+			fall = 9,
+			colors = { "FFC4D6", "FFF6EC" },
+		},
+		Spores = { texture = "Puff", count = 16, size = 0.24, life = 1.2, speed = 9, fall = -2, colors = { "E7DBFF" } },
+		Straw = {
+			texture = "Straw",
+			count = 16,
+			size = 0.5,
+			life = 0.95,
+			speed = 16,
+			fall = 26,
+			colors = { "F3D489", "E0B75F" },
+		},
+		Scraps = {
+			texture = "Cloth",
+			count = 12,
+			size = 0.42,
+			life = 1.2,
+			speed = 14,
+			fall = 12,
+			colors = { "puff", "FFF7EC" },
+		},
+		Leaves = {
+			texture = "Leaf",
+			count = 14,
+			size = 0.42,
+			life = 1.2,
+			speed = 13,
+			fall = 11,
+			colors = { "8CC58A", "C5E3A0" },
+		},
+		Drops = {
+			texture = "Drop",
+			count = 18,
+			size = 0.36,
+			life = 0.8,
+			speed = 17,
+			fall = 40,
+			colors = { "D5F1FF" },
+			along = true,
+		},
+		-- clouds
+		Wisps = { texture = "Puff", count = 10, size = 0.3, life = 0.9, speed = 13, fall = -1, colors = { "puff" } },
+	},
+}
+
 -- Sky Showers (src/server/Services/SkyShowerService, src/client/Visuals/SkyShower, docs/sky-playground.md;
 -- design-plan.md §6): every few minutes shooting stars land on the hunt islands, and each one is a
 -- mutated critter hiding in a golden cloud. First to poke it gets it. In Studio, set the Workspace

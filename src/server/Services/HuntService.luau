@@ -397,13 +397,19 @@ local function homeOf(spawn: BasePart): (Vector3, number)
 	return home, groundY
 end
 
-local function puffAway(model: Model)
+-- Bursts a hiding spot where everyone can see (CatchBurst). `caught` marks the one a critter was in.
+local function puffAway(model: Model, caught: boolean?)
 	if model.Parent then
-		local info = HidingSpots.KINDS[model:GetAttribute("Kind")]
+		local kind = model:GetAttribute("Kind")
+		local info = HidingSpots.KINDS[kind]
+		local main = model.PrimaryPart
 		poofRemote:FireAllClients(
-			model:GetPivot().Position,
+			model:GetBoundingBox().Position,
 			model:GetAttribute("CloudScale") or 1,
-			if info then info.puff else nil
+			kind,
+			-- a Sky Shower star's cloud is gold
+			if info then info.puff elseif main then main.Color else CLOUD_COLOR,
+			caught == true
 		)
 		model:Destroy()
 	end
@@ -579,8 +585,9 @@ function HuntService.decoysFor(spawn: BasePart): number
 	return CritterRoll.zoneOdds(spawn:GetAttribute("Zone") or "Loop").Decoys
 end
 
--- Removes the spawn's clouds. With `poof`, they puff away where everyone can see.
-function HuntService.clear(spawn: BasePart, poof: boolean)
+-- Removes the spawn's clouds. With `poof`, they puff away where everyone can see. `caught`: because
+-- its critter was caught, so that one gets the full burst.
+function HuntService.clear(spawn: BasePart, poof: boolean, caught: boolean?)
 	local d = dressed[spawn]
 	if not d then
 		return
@@ -588,7 +595,7 @@ function HuntService.clear(spawn: BasePart, poof: boolean)
 	dressed[spawn] = nil
 	for _, model in if d.cloud then { d.cloud, table.unpack(d.decoys) } else d.decoys do
 		if poof then
-			puffAway(model)
+			puffAway(model, caught and model == d.cloud)
 		else
 			model:Destroy()
 		end
@@ -608,7 +615,7 @@ function HuntService.catch(player: Player, spawn: BasePart): Roll
 	local cloud = d and d.cloud
 	local position = if cloud and cloud.PrimaryPart then cloud.PrimaryPart.Position else spawn.Position
 	local scale = if cloud then cloud:GetAttribute("CloudScale") else 1
-	HuntService.clear(spawn, true)
+	HuntService.clear(spawn, true, true)
 	revealRemote:FireAllClients({
 		catcher = player,
 		position = position,
