@@ -464,6 +464,9 @@ local function tap()
 	end
 	-- Judged where the hand was last drawn: that's what the player saw when they tapped.
 	if os.clock() < lockUntil then
+		if RunService:IsStudio() and not Workspace:GetAttribute("TrainAutoplay") then
+			print(string.format("[Train] tap ignored: %.2f s left of the miss lockout", lockUntil - os.clock()))
+		end
 		return
 	end
 	local result = TrainingConfig.judge(s, s.angle)

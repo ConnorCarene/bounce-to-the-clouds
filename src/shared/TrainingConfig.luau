@@ -295,7 +295,9 @@ export type State = {
 local function placeZone(state: State)
 	local g = TrainingConfig.Game
 	-- After apply() has bumped streak and speed, so this is the speed the hand will travel at.
-	local lo = math.max(g.ZoneJumpMin, state.speed * g.MinReactTime + TrainingConfig.zoneHalf(state.streak))
+	-- From DriftFromStreak on the zone also creeps towards the hand, so count that speed too.
+	local closing = state.speed + (if g.DriftSpeed > 0 and state.streak >= g.DriftFromStreak then g.DriftSpeed else 0)
+	local lo = math.max(g.ZoneJumpMin, closing * g.MinReactTime + TrainingConfig.zoneHalf(state.streak))
 	local hi = math.max(g.ZoneJumpMax, lo + 40)
 	state.zone = (state.angle + state.dir * state.rng:NextNumber(lo, hi)) % 360
 	state.draws += 1
