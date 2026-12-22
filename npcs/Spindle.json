@@ -1,0 +1,422 @@
+{
+ "Eyes_Open": {
+  "color": "2A2230",
+  "hidden": false,
+  "center": [
+   0.0,
+   3.559,
+   -1.003
+  ],
+  "size": [
+   1.315,
+   0.433,
+   0.181
+  ],
+  "tris": 768
+ },
+ "Eyes_Highlights": {
+  "color": "FFFFFF",
+  "hidden": false,
+  "center": [
+   -0.012,
+   3.568,
+   -1.05
+  ],
+  "size": [
+   1.188,
+   0.245,
+   0.106
+  ],
+  "tris": 328
+ },
+ "Eyes_Closed": {
+  "color": "2A2230",
+  "hidden": true,
+  "center": [
+   -0.0,
+   3.565,
+   -1.014
+  ],
+  "size": [
+   1.326,
+   0.152,
+   0.174
+  ],
+  "tris": 408
+ },
+ "Blush": {
+  "color": "F7B1AE",
+  "hidden": false,
+  "center": [
+   0.0,
+   3.096,
+   -0.767
+  ],
+  "size": [
+   2.12,
+   0.204,
+   0.206
+  ],
+  "tris": 576
+ },
+ "Mouth_Happy": {
+  "color": "2A2230",
+  "hidden": false,
+  "center": [
+   0.0,
+   2.941,
+   -1.3
+  ],
+  "size": [
+   0.381,
+   0.146,
+   0.073
+  ],
+  "tris": 272
+ },
+ "Tongue_Happy": {
+  "color": "F08F8F",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.911,
+   -1.338
+  ],
+  "size": [
+   0.202,
+   0.09,
+   0.042
+  ],
+  "tris": 256
+ },
+ "Mouth_Talk": {
+  "color": "2A2230",
+  "hidden": true,
+  "center": [
+   -0.0,
+   2.936,
+   -1.294
+  ],
+  "size": [
+   0.267,
+   0.292,
+   0.099
+  ],
+  "tris": 320
+ },
+ "Tongue_Talk": {
+  "color": "F08F8F",
+  "hidden": true,
+  "center": [
+   0.0,
+   2.852,
+   -1.326
+  ],
+  "size": [
+   0.171,
+   0.116,
+   0.06
+  ],
+  "tris": 224
+ },
+ "Spindle_Head": {
+  "color": "A86F4C",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.501,
+   0.0
+  ],
+  "size": [
+   2.707,
+   4.593,
+   2.193
+  ],
+  "tris": 8264
+ },
+ "Spindle_Outline": {
+  "color": "7A4F37",
+  "hidden": false,
+  "center": [
+   0.11,
+   2.395,
+   0.46
+  ],
+  "size": [
+   3.013,
+   4.88,
+   3.61
+  ],
+  "tris": 6524
+ },
+ "Spindle_Cream": {
+  "color": "FFF1DC",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.58,
+   -0.606
+  ],
+  "size": [
+   2.291,
+   1.9,
+   1.407
+  ],
+  "tris": 860
+ },
+ "Spindle_Limbs": {
+  "color": "A86F4C",
+  "hidden": false,
+  "center": [
+   0.172,
+   1.192,
+   -0.204
+  ],
+  "size": [
+   2.819,
+   2.384,
+   1.06
+  ],
+  "tris": 7444
+ },
+ "Spindle_Nose": {
+  "color": "2A2230",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.2,
+   -1.27
+  ],
+  "size": [
+   0.335,
+   0.22,
+   0.197
+  ],
+  "tris": 256
+ },
+ "Spindle_Teeth": {
+  "color": "FFFFFF",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.72,
+   -1.25
+  ],
+  "size": [
+   0.33,
+   0.238,
+   0.1
+  ],
+  "tris": 864
+ },
+ "Spindle_GoggleStrap": {
+  "color": "7A4F37",
+  "hidden": false,
+  "center": [
+   -0.0,
+   4.095,
+   0.0
+  ],
+  "size": [
+   2.325,
+   0.15,
+   2.092
+  ],
+  "tris": 768
+ },
+ "Spindle_GoggleRims": {
+  "color": "E8D3B0",
+  "hidden": false,
+  "center": [
+   -0.0,
+   4.144,
+   -0.985
+  ],
+  "size": [
+   1.326,
+   0.594,
+   0.367
+  ],
+  "tris": 864
+ },
+ "Spindle_GoggleLenses": {
+  "color": "9FE3C9",
+  "hidden": false,
+  "center": [
+   0.0,
+   4.144,
+   -0.985
+  ],
+  "size": [
+   1.174,
+   0.441,
+   0.255
+  ],
+  "tris": 504
+ },
+ "Spindle_Apron": {
+  "color": "F5A04A",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.46,
+   -0.068
+  ],
+  "size": [
+   1.828,
+   2.08,
+   1.701
+  ],
+  "tris": 6024
+ },
+ "Spindle_Pocket": {
+  "color": "DD8535",
+  "hidden": false,
+  "center": [
+   0.0,
+   0.812,
+   -0.865
+  ],
+  "size": [
+   0.882,
+   0.337,
+   0.142
+  ],
+  "tris": 272
+ },
+ "Spindle_Belt": {
+  "color": "7A4F37",
+  "hidden": false,
+  "center": [
+   0.0,
+   1.305,
+   -0.736
+  ],
+  "size": [
+   1.449,
+   0.11,
+   0.425
+  ],
+  "tris": 364
+ },
+ "Spindle_SpoolCoral": {
+  "color": "F27B6B",
+  "hidden": false,
+  "center": [
+   0.531,
+   1.247,
+   -0.862
+  ],
+  "size": [
+   0.23,
+   0.2,
+   0.23
+  ],
+  "tris": 192
+ },
+ "Spindle_SpoolEnds": {
+  "color": "E8D3B0",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.247,
+   -0.941
+  ],
+  "size": [
+   1.342,
+   0.28,
+   0.437
+  ],
+  "tris": 1152
+ },
+ "Spindle_SpoolSky": {
+  "color": "7EC8F0",
+  "hidden": false,
+  "center": [
+   0.004,
+   1.247,
+   -1.019
+  ],
+  "size": [
+   0.23,
+   0.2,
+   0.23
+  ],
+  "tris": 192
+ },
+ "Spindle_SpoolLilac": {
+  "color": "BFA9E8",
+  "hidden": false,
+  "center": [
+   -0.531,
+   1.247,
+   -0.862
+  ],
+  "size": [
+   0.23,
+   0.2,
+   0.23
+  ],
+  "tris": 192
+ },
+ "Spindle_Tail": {
+  "color": "6E4A38",
+  "hidden": false,
+  "center": [
+   -0.0,
+   0.76,
+   1.42
+  ],
+  "size": [
+   1.114,
+   0.661,
+   1.607
+  ],
+  "tris": 672
+ },
+ "Spindle_KiteFrame": {
+  "color": "E8D3B0",
+  "hidden": false,
+  "center": [
+   1.643,
+   2.614,
+   -0.615
+  ],
+  "size": [
+   1.195,
+   1.926,
+   0.254
+  ],
+  "tris": 1128
+ },
+ "Spindle_KiteOutline": {
+  "color": "7A4F37",
+  "hidden": false,
+  "center": [
+   1.643,
+   2.614,
+   -0.615
+  ],
+  "size": [
+   1.267,
+   1.989,
+   0.318
+  ],
+  "tris": 696
+ },
+ "Spindle_KitePanel": {
+  "color": "F27B6B",
+  "hidden": false,
+  "center": [
+   1.923,
+   3.13,
+   -0.62
+  ],
+  "size": [
+   0.556,
+   0.794,
+   0.104
+  ],
+  "tris": 8
+ }
+}

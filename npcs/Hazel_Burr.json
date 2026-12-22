@@ -1,0 +1,377 @@
+{
+ "Eyes_Open": {
+  "color": "2B2A33",
+  "hidden": false,
+  "center": [
+   0.0,
+   3.521,
+   -0.977
+  ],
+  "size": [
+   1.235,
+   0.413,
+   0.171
+  ],
+  "tris": 768
+ },
+ "Eyes_Highlights": {
+  "color": "FFFFFF",
+  "hidden": false,
+  "center": [
+   -0.012,
+   3.531,
+   -1.02
+  ],
+  "size": [
+   1.128,
+   0.245,
+   0.105
+  ],
+  "tris": 328
+ },
+ "Eyes_Closed": {
+  "color": "2B2A33",
+  "hidden": true,
+  "center": [
+   0.0,
+   3.525,
+   -0.988
+  ],
+  "size": [
+   1.266,
+   0.151,
+   0.171
+  ],
+  "tris": 408
+ },
+ "Blush": {
+  "color": "F7B1AE",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.113,
+   -0.762
+  ],
+  "size": [
+   1.926,
+   0.209,
+   0.237
+  ],
+  "tris": 576
+ },
+ "Mouth_Happy": {
+  "color": "2B2A33",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.92,
+   -1.309
+  ],
+  "size": [
+   0.306,
+   0.146,
+   0.086
+  ],
+  "tris": 272
+ },
+ "Tongue_Happy": {
+  "color": "F08F8F",
+  "hidden": false,
+  "center": [
+   0.0,
+   2.882,
+   -1.335
+  ],
+  "size": [
+   0.161,
+   0.093,
+   0.069
+  ],
+  "tris": 256
+ },
+ "Mouth_Talk": {
+  "color": "2B2A33",
+  "hidden": true,
+  "center": [
+   0.0,
+   2.908,
+   -1.27
+  ],
+  "size": [
+   0.285,
+   0.295,
+   0.207
+  ],
+  "tris": 320
+ },
+ "Tongue_Talk": {
+  "color": "F08F8F",
+  "hidden": true,
+  "center": [
+   0.0,
+   2.818,
+   -1.282
+  ],
+  "size": [
+   0.171,
+   0.121,
+   0.129
+  ],
+  "tris": 224
+ },
+ "Hazel_Burr_Head": {
+  "color": "FBEBD9",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.443,
+   -0.14
+  ],
+  "size": [
+   2.483,
+   2.47,
+   2.401
+  ],
+  "tris": 5240
+ },
+ "Hazel_Burr_Outline": {
+  "color": "7A5E45",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.591,
+   0.054
+  ],
+  "size": [
+   3.61,
+   5.271,
+   3.583
+  ],
+  "tris": 12086
+ },
+ "Hazel_Burr_Body": {
+  "color": "FBEBD9",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.387,
+   -0.05
+  ],
+  "size": [
+   1.595,
+   2.365,
+   1.595
+  ],
+  "tris": 3072
+ },
+ "Hazel_Burr_Quills": {
+  "color": "9C7A5B",
+  "hidden": false,
+  "center": [
+   0.015,
+   2.64,
+   0.537
+  ],
+  "size": [
+   3.12,
+   4.21,
+   1.93
+  ],
+  "tris": 9624
+ },
+ "Hazel_Burr_Overalls": {
+  "color": "A9D49E",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.318,
+   -0.051
+  ],
+  "size": [
+   1.746,
+   2.383,
+   1.747
+  ],
+  "tris": 9240
+ },
+ "Hazel_Burr_Pocket": {
+  "color": "7FB57A",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.46,
+   -0.841
+  ],
+  "size": [
+   0.503,
+   0.54,
+   0.207
+  ],
+  "tris": 288
+ },
+ "Hazel_Burr_Buttons": {
+  "color": "F2C14E",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.87,
+   -0.642
+  ],
+  "size": [
+   0.977,
+   0.154,
+   0.126
+  ],
+  "tris": 576
+ },
+ "Hazel_Burr_Feet": {
+  "color": "FBEBD9",
+  "hidden": false,
+  "center": [
+   -0.0,
+   0.403,
+   -0.112
+  ],
+  "size": [
+   1.495,
+   0.806,
+   0.877
+  ],
+  "tris": 3456
+ },
+ "Hazel_Burr_Arms": {
+  "color": "FBEBD9",
+  "hidden": false,
+  "center": [
+   -0.04,
+   1.633,
+   -0.311
+  ],
+  "size": [
+   2.373,
+   1.438,
+   1.24
+  ],
+  "tris": 3988
+ },
+ "Hazel_Burr_Hat": {
+  "color": "E8C98E",
+  "hidden": false,
+  "center": [
+   -0.0,
+   4.555,
+   0.054
+  ],
+  "size": [
+   3.52,
+   1.253,
+   3.494
+  ],
+  "tris": 792
+ },
+ "Hazel_Burr_HatBand": {
+  "color": "7FB57A",
+  "hidden": false,
+  "center": [
+   -0.0,
+   4.448,
+   0.027
+  ],
+  "size": [
+   2.27,
+   0.491,
+   2.255
+  ],
+  "tris": 216
+ },
+ "Hazel_Burr_Daisy": {
+  "color": "FFFFFF",
+  "hidden": false,
+  "center": [
+   -0.62,
+   4.392,
+   -0.926
+  ],
+  "size": [
+   0.493,
+   0.587,
+   0.331
+  ],
+  "tris": 800
+ },
+ "Hazel_Burr_DaisyMiddle": {
+  "color": "F2C14E",
+  "hidden": false,
+  "center": [
+   -0.636,
+   4.392,
+   -0.951
+  ],
+  "size": [
+   0.159,
+   0.176,
+   0.129
+  ],
+  "tris": 144
+ },
+ "Hazel_Burr_Nose": {
+  "color": "F59FB5",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.16,
+   -1.33
+  ],
+  "size": [
+   0.253,
+   0.2,
+   0.2
+  ],
+  "tris": 196
+ },
+ "Hazel_Burr_Sack": {
+  "color": "F1E7D8",
+  "hidden": false,
+  "center": [
+   0.86,
+   1.544,
+   -0.92
+  ],
+  "size": [
+   0.814,
+   1.344,
+   0.686
+  ],
+  "tris": 2640
+ },
+ "Hazel_Burr_Outline.001": {
+  "color": "7A5E45",
+  "hidden": false,
+  "center": [
+   0.86,
+   1.541,
+   -0.92
+  ],
+  "size": [
+   0.902,
+   1.439,
+   0.758
+  ],
+  "tris": 928
+ },
+ "Hazel_Burr_SackTie": {
+  "color": "B98D68",
+  "hidden": false,
+  "center": [
+   0.86,
+   1.96,
+   -0.92
+  ],
+  "size": [
+   0.39,
+   0.088,
+   0.384
+  ],
+  "tris": 252
+ }
+}

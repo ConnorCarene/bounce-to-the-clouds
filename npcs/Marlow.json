@@ -1,0 +1,362 @@
+{
+ "Eyes_Open": {
+  "color": "262B40",
+  "hidden": false,
+  "center": [
+   0.0,
+   3.525,
+   -0.983
+  ],
+  "size": [
+   1.32,
+   0.338,
+   0.183
+  ],
+  "tris": 768
+ },
+ "Eyes_Highlights": {
+  "color": "FFFFFF",
+  "hidden": false,
+  "center": [
+   -0.012,
+   3.521,
+   -1.03
+  ],
+  "size": [
+   1.188,
+   0.245,
+   0.107
+  ],
+  "tris": 328
+ },
+ "Eyes_Closed": {
+  "color": "262B40",
+  "hidden": true,
+  "center": [
+   -0.0,
+   3.566,
+   -0.996
+  ],
+  "size": [
+   1.325,
+   0.151,
+   0.176
+  ],
+  "tris": 408
+ },
+ "Blush": {
+  "color": "F7B1AE",
+  "hidden": false,
+  "center": [
+   0.0,
+   3.157,
+   -0.729
+  ],
+  "size": [
+   2.207,
+   0.204,
+   0.23
+  ],
+  "tris": 576
+ },
+ "Mouth_Happy": {
+  "color": "262B40",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.926,
+   -1.273
+  ],
+  "size": [
+   0.301,
+   0.109,
+   0.063
+  ],
+  "tris": 272
+ },
+ "Tongue_Happy": {
+  "color": "F08F8F",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.895,
+   -1.305
+  ],
+  "size": [
+   0.159,
+   0.064,
+   0.042
+  ],
+  "tris": 256
+ },
+ "Mouth_Talk": {
+  "color": "262B40",
+  "hidden": true,
+  "center": [
+   0.0,
+   2.902,
+   -1.251
+  ],
+  "size": [
+   0.267,
+   0.293,
+   0.122
+  ],
+  "tris": 320
+ },
+ "Tongue_Talk": {
+  "color": "F08F8F",
+  "hidden": true,
+  "center": [
+   -0.0,
+   2.822,
+   -1.28
+  ],
+  "size": [
+   0.17,
+   0.107,
+   0.07
+  ],
+  "tris": 224
+ },
+ "Marlow_Head": {
+  "color": "9B7660",
+  "hidden": false,
+  "center": [
+   -0.0,
+   2.461,
+   0.0
+  ],
+  "size": [
+   2.708,
+   4.513,
+   2.157
+  ],
+  "tris": 8160
+ },
+ "Marlow_Outline": {
+  "color": "6F5444",
+  "hidden": false,
+  "center": [
+   0.076,
+   2.326,
+   0.541
+  ],
+  "size": [
+   2.952,
+   4.861,
+   3.708
+  ],
+  "tris": 6930
+ },
+ "Marlow_Limbs": {
+  "color": "9B7660",
+  "hidden": false,
+  "center": [
+   0.154,
+   1.284,
+   -0.189
+  ],
+  "size": [
+   2.669,
+   2.567,
+   1.03
+  ],
+  "tris": 3988
+ },
+ "Marlow_Boots": {
+  "color": "AFC3EA",
+  "hidden": false,
+  "center": [
+   -0.0,
+   0.23,
+   -0.114
+  ],
+  "size": [
+   1.61,
+   0.58,
+   0.994
+  ],
+  "tris": 3456
+ },
+ "Marlow_BootCuffs": {
+  "color": "8FA6D6",
+  "hidden": false,
+  "center": [
+   -0.0,
+   0.5,
+   -0.0
+  ],
+  "size": [
+   1.63,
+   0.107,
+   0.79
+  ],
+  "tris": 560
+ },
+ "Marlow_Slicker": {
+  "color": "9EDCC8",
+  "hidden": false,
+  "center": [
+   0.152,
+   1.46,
+   -0.032
+  ],
+  "size": [
+   2.718,
+   1.921,
+   1.907
+  ],
+  "tris": 7344
+ },
+ "Marlow_Cream": {
+  "color": "F2E6DA",
+  "hidden": false,
+  "center": [
+   0.0,
+   2.97,
+   -0.918
+  ],
+  "size": [
+   2.163,
+   0.784,
+   0.719
+  ],
+  "tris": 1424
+ },
+ "Marlow_Nose": {
+  "color": "262B40",
+  "hidden": false,
+  "center": [
+   -0.0,
+   3.18,
+   -1.24
+  ],
+  "size": [
+   0.315,
+   0.2,
+   0.177
+  ],
+  "tris": 256
+ },
+ "Marlow_Collar": {
+  "color": "7FC9B2",
+  "hidden": false,
+  "center": [
+   -0.0,
+   1.36,
+   -0.048
+  ],
+  "size": [
+   1.937,
+   1.6,
+   1.89
+  ],
+  "tris": 1664
+ },
+ "Marlow_Buttons": {
+  "color": "AFC3EA",
+  "hidden": false,
+  "center": [
+   0.001,
+   1.323,
+   -0.912
+  ],
+  "size": [
+   0.22,
+   0.985,
+   0.283
+  ],
+  "tris": 864
+ },
+ "Marlow_Tail": {
+  "color": "9B7660",
+  "hidden": false,
+  "center": [
+   -0.03,
+   0.536,
+   1.3
+  ],
+  "size": [
+   0.78,
+   0.888,
+   2.12
+  ],
+  "tris": 976
+ },
+ "Marlow_UmbrellaPole": {
+  "color": "8A6A52",
+  "hidden": false,
+  "center": [
+   1.215,
+   3.961,
+   -0.319
+  ],
+  "size": [
+   0.329,
+   4.441,
+   0.637
+  ],
+  "tris": 188
+ },
+ "Marlow_UmbrellaOutline": {
+  "color": "6F5444",
+  "hidden": false,
+  "center": [
+   1.164,
+   3.961,
+   -0.198
+  ],
+  "size": [
+   3.974,
+   4.504,
+   3.95
+  ],
+  "tris": 852
+ },
+ "Marlow_UmbrellaKnob": {
+  "color": "AFC3EA",
+  "hidden": false,
+  "center": [
+   1.216,
+   3.946,
+   -0.321
+  ],
+  "size": [
+   0.429,
+   4.561,
+   0.736
+  ],
+  "tris": 336
+ },
+ "Marlow_UmbrellaMint": {
+  "color": "9EDCC8",
+  "hidden": false,
+  "center": [
+   1.164,
+   5.325,
+   -0.199
+  ],
+  "size": [
+   3.895,
+   1.263,
+   3.871
+  ],
+  "tris": 992
+ },
+ "Marlow_UmbrellaWhite": {
+  "color": "F4FCF9",
+  "hidden": false,
+  "center": [
+   1.164,
+   5.327,
+   -0.199
+  ],
+  "size": [
+   3.895,
+   1.267,
+   3.871
+  ],
+  "tris": 992
+ }
+}

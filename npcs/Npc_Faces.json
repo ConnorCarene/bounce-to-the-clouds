@@ -1,0 +1,184 @@
+{
+ "Coach_Boing__Eyes_Closed": {
+  "color": "2A2230",
+  "center": [
+   -0.0,
+   3.742,
+   -0.948
+  ],
+  "size": [
+   1.428,
+   0.163,
+   0.221
+  ],
+  "fbx_offset_x": 0
+ },
+ "Coach_Boing__Mouth_Talk": {
+  "color": "2A2230",
+  "center": [
+   -0.0,
+   3.06,
+   -1.369
+  ],
+  "size": [
+   0.269,
+   0.287,
+   0.083
+  ],
+  "fbx_offset_x": 0
+ },
+ "Coach_Boing__Tongue_Talk": {
+  "color": "F08F8F",
+  "center": [
+   -0.0,
+   2.974,
+   -1.406
+  ],
+  "size": [
+   0.174,
+   0.091,
+   0.04
+  ],
+  "fbx_offset_x": 0
+ },
+ "Launchmaster_Pip__Eyes_Closed": {
+  "color": "1F2A33",
+  "center": [
+   0.0,
+   3.502,
+   -0.945
+  ],
+  "size": [
+   1.107,
+   0.153,
+   0.162
+  ],
+  "fbx_offset_x": -10
+ },
+ "Launchmaster_Pip__Beak_Talk": {
+  "color": "F5A04A",
+  "center": [
+   -0.0,
+   3.238,
+   -1.011
+  ],
+  "size": [
+   0.349,
+   0.259,
+   0.606
+  ],
+  "fbx_offset_x": -10
+ },
+ "Launchmaster_Pip__Mouth_Talk": {
+  "color": "D9615B",
+  "center": [
+   -0.0,
+   3.178,
+   -0.98
+  ],
+  "size": [
+   0.195,
+   0.124,
+   0.219
+  ],
+  "fbx_offset_x": -10
+ },
+ "Tally__Eyes_Closed": {
+  "color": "2A2230",
+  "center": [
+   0.0,
+   3.605,
+   -1.019
+  ],
+  "size": [
+   1.306,
+   0.152,
+   0.172
+  ],
+  "fbx_offset_x": -20
+ },
+ "Tally__Mouth_Talk": {
+  "color": "2A2230",
+  "center": [
+   0.0,
+   2.932,
+   -1.261
+  ],
+  "size": [
+   0.248,
+   0.265,
+   0.102
+  ],
+  "fbx_offset_x": -20
+ },
+ "Tally__Tongue_Talk": {
+  "color": "F08F8F",
+  "center": [
+   0.0,
+   2.854,
+   -1.283
+  ],
+  "size": [
+   0.162,
+   0.088,
+   0.056
+  ],
+  "fbx_offset_x": -20
+ },
+ "Bramblewick__Eyes_Closed": {
+  "color": "262B40",
+  "center": [
+   -0.0,
+   3.795,
+   -0.911
+  ],
+  "size": [
+   1.113,
+   0.13,
+   0.125
+  ],
+  "fbx_offset_x": -30
+ },
+ "Bramblewick__Mouth_Talk": {
+  "color": "262B40",
+  "center": [
+   -0.0,
+   2.884,
+   -1.453
+  ],
+  "size": [
+   0.301,
+   0.171,
+   0.078
+  ],
+  "fbx_offset_x": -30
+ },
+ "Bramblewick__Tongue_Talk": {
+  "color": "EE9C8E",
+  "center": [
+   -0.0,
+   2.86,
+   -1.485
+  ],
+  "size": [
+   0.16,
+   0.103,
+   0.046
+  ],
+  "fbx_offset_x": -30
+ },
+ "Wendell__Eyes_Closed": {
+  "color": "2A2230",
+  "center": [
+   0.0,
+   3.779,
+   -0.645
+  ],
+  "size": [
+   1.146,
+   0.141,
+   0.197
+  ],
+  "fbx_offset_x": -40
+ }
+}
