@@ -171,7 +171,7 @@ HidingSpots.KINDS = {
 			TellFeet = { hide = Vector3.new(0, 1.3, 0.8) },
 		},
 	},
-	-- The lily pad lifts at the front.
+	-- The lily pad lifts at the front, and a head comes up clear of the water.
 	Lily = {
 		layer = 3,
 		noun = "lily pad",
@@ -182,11 +182,11 @@ HidingSpots.KINDS = {
 			Pad = {
 				hinge = Vector3.new(0, 0.55, 1.4),
 				axis = Vector3.new(-1, 0, 0),
-				turn = -20,
+				turn = -32,
 				slide = Vector3.new(0, 0.1, 0),
 			},
-			TellHead = { hide = Vector3.new(0, -0.95, 0.3) },
-			TellFace = { hide = Vector3.new(0, -0.95, 0.3) },
+			TellHead = { slide = Vector3.new(0, 0.5, -0.25), hide = Vector3.new(0, -0.95, 0.3) },
+			TellFace = { slide = Vector3.new(0, 0.5, -0.25), hide = Vector3.new(0, -0.95, 0.3) },
 		},
 	},
 } :: { [string]: Kind }

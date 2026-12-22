@@ -306,7 +306,7 @@ layout.hideSpots = {
 		{ 70, -225, y = bed, kinds = WET, note = "east shallows" },
 		{ -62, -262, y = bed, kinds = WET, note = "west shallows" },
 		{ 8, -290, y = bed, kinds = WET, note = "under the crown" },
-		{ 62, -320, y = bed, kinds = WET, note = "north shallows" },
+		{ 48, -304, y = bed, kinds = WET, note = "north shallows" },
 		{ 60, -70, note = "south meadow" },
 		{ 150, -190, note = "east meadow" },
 		{ 215, -215, note = "past the rainbow's foot" },
