@@ -276,6 +276,14 @@ Islands.Layer1 = {
 			{ 170, -90, note = "north-east meadow" },
 			{ 130, 20, note = "east foot of the big hill" },
 			{ -130, -330, note = "north arm" },
+			{ 89, -422, note = "far north-east, by the boulders" },
+			{ -125, -536, note = "tip of the north arm" },
+			{ -242, -208, note = "north-west trees" },
+			{ 71, -276, note = "cloud shrubs north of the hill" },
+			{ -286, 81, note = "above the Waterfall Cave" },
+			{ -186, 223, note = "south-west shore, by the log" },
+			{ 119, 146, note = "behind the canal houses" },
+			{ -44, -412, note = "by the way to Windmill" },
 		},
 		-- Small floating islands round Daisy, all off its outer (west) side: the Loop and the plaza
 		-- are south, the lake and its hop lanes east.
@@ -413,6 +421,14 @@ Islands.Layer1 = {
 			{ -170, -130, note = "west of the orchard", kinds = { "Toadstool" } },
 			{ 240, -20, note = "past the pond" },
 			{ 350, 190, note = "south-east arm" },
+			{ -537, 296, note = "by the way down's landing" },
+			{ -350, 347, note = "south meadow" },
+			{ -396, 7, note = "west boulders" },
+			{ 512, 131, note = "far east trees" },
+			{ -486, 139, note = "west rocks" },
+			{ 389, 35, note = "east meadow" },
+			{ -180, 236, note = "rocks north of the landing" },
+			{ 127, -280, note = "north rocks" },
 		},
 		-- Small floating islands round Windmill, all off its outer (north) side.
 		subIslands = {
@@ -526,6 +542,14 @@ Islands.Layer1 = {
 			{ -110, 170, note = "west meadow, by the little hill" }, -- was in the west pines, now the castle
 			{ -40, 90, note = "south foot of the summit" },
 			{ 130, -60, note = "east foot of the summit" },
+			{ -152, -111, note = "by the cloud castle" },
+			{ -232, -367, note = "north-west trees" },
+			{ 243, -173, note = "east trees, by the log" },
+			{ 256, 123, note = "south-east rocks" },
+			{ 14, -371, note = "cloud shrubs on the north arm" },
+			{ -26, -176, note = "rocks north of the lake" },
+			{ -17, -500, note = "tip of the north arm" },
+			{ 167, 104, note = "south-east meadow" },
 		},
 		-- Small floating islands round Hilltop, all off its outer (east and south) side.
 		subIslands = {

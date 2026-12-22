@@ -1324,6 +1324,40 @@ do
 			"on the peak, round the crow's nest"
 		),
 	}
+	-- More spots, on open ground found in the built map. `plain`: no kite post or drying line of its
+	-- own (IslandBuilder), it uses what's there.
+	local more = {
+		Town = {
+			{ 312, -450, "east streets" },
+			{ 231, -106, "by the Home deck" },
+			{ 62, -558, "north edge" },
+			{ -224, -365, "west streets" },
+			{ 310, -254, "east rocks" },
+			{ 94, -53, "south houses" },
+			{ 221, -498, "north-east rocks" },
+		},
+		TerraceHigh = {
+			{ -158, -402, "west end" },
+			{ 100, -494, "north rocks" },
+			{ -32, -220, "south-west houses" },
+			{ 237, -434, "east rocks" },
+			{ -32, -445, "north-west green" },
+			{ 276, -331, "east end" },
+			{ 40, -256, "south houses" },
+		},
+		Peak = {
+			{ 22, -320, "south-west of the crow's nest" },
+			{ 75, -331, "south-east of the crow's nest" },
+			{ 39, -355, "by the summit door" },
+			{ 76, -386, "east door" },
+			{ 39, -413, "north door" },
+		},
+	}
+	for name, spots in more do
+		for _, s in spots do
+			table.insert(layout.hideSpots[name], { s[1], s[2], note = s[3], plain = true })
+		end
+	end
 	-- Stray nooks: a spot just off each cluster.
 	layout.strayNooks = {
 		Loop = { town[1] + 45, town[2] + 45 },

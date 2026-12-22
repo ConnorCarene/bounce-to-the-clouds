@@ -3150,6 +3150,9 @@ function IslandBuilder.buildLayer2()
 	local k = 0
 	for _, island in placed do
 		for _, spot in island.hideSpots or {} do
+			if spot.plain then
+				continue
+			end
 			k += 1
 			local a = k * 2.4
 			kitePost(Vector3.new(spot[1] + math.cos(a) * 6, island.top, spot[2] + math.sin(a) * 6), posts, k)
@@ -3158,6 +3161,9 @@ function IslandBuilder.buildLayer2()
 	if town.dryingLines then
 		local lines = folder("DryingLines", props)
 		for i, spot in town.hideSpots or {} do
+			if spot.plain then
+				continue
+			end
 			local a = i * 1.3
 			local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 			local side = Vector3.new(-dir.Z, 0, dir.X)
