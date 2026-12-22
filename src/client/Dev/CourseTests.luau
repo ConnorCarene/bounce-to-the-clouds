@@ -102,11 +102,17 @@ local function toss(layout, a, b): (boolean, string)
 	humanoid:MoveTo(root.Position)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.new(a.x, a.top + stand + 1, a.z)
+	local hops = player:GetAttribute("Hops") or 0
 	local start = os.clock()
 	while os.clock() - start < 4 do
 		step()
 		local p = root.Position
 		local feet = p.Y - stand
+		-- `b` is a bounce cloud too: it throws you on at once, so that second throw is the landing.
+		if b.hopTo and (player:GetAttribute("Hops") or 0) >= hops + 2 then
+			local ok = over(b, p, 2)
+			return ok, if ok then "landed" else "thrown by something else"
+		end
 		if over(b, p, 0) and math.abs(feet - b.top) < 0.6 and root.AssemblyLinearVelocity.Y < 5 then
 			return true, "landed"
 		end

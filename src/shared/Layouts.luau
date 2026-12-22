@@ -225,7 +225,7 @@ do
 			z = at.Z,
 			sx = 8,
 			sz = 8,
-			top = gate.top + 0.6,
+			top = gate.top + 1.8, -- over the grass, still a step you walk up
 			to = to,
 		})
 	end

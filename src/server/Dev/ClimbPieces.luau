@@ -105,7 +105,11 @@ function ClimbPieces.build(layout, layer: Instance, kit)
 		if climb.wheel then
 			buildWheel(climb.wheel, layout, folder, routeZones, kit):SetAttribute("Climb", true)
 		end
-		kit.buildLift(layout.liftClouds[i], layout, folder, "☁ LIFT TO YOUR REST PAD"):SetAttribute("Climb", true)
+		local lift = kit.buildLift(layout.liftClouds[i], layout, folder, "☁ LIFT BACK UP")
+		lift:SetAttribute("Climb", true)
+		-- Over the head of whoever stands on it, and not read from across the island.
+		lift.Label.StudsOffset = Vector3.new(0, 8, 0)
+		lift.Label.MaxDistance = 120
 	end
 	kit.orderCheckpoints(layout, layer)
 end

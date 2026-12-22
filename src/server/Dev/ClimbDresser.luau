@@ -540,6 +540,17 @@ function ClimbDresser.run(): { string }
 				sign(part, text, 8)
 			end
 		end
+		-- The lift by the gate: a white cloud in the grass, not a flat square.
+		local lift = course[zone.name]:FindFirstChild(layout.liftClouds[i].name)
+		assert(lift, "no lift cloud: run GrayboxBuilder.buildClimbs() first")
+		lift.Transparency = 1
+		cloudOn(
+			lift.CFrame * CFrame.new(0, lift.Size.Y / 2, 0),
+			layout.liftClouds[i],
+			COLORS.white,
+			COLORS.skyPale,
+			parent
+		)
 		if climb.wheel then
 			local wheel = course[zone.name]:FindFirstChild("MillWheel")
 			assert(wheel and CollectionService:HasTag(wheel, "MillWheel"), "no mill wheel built")
