@@ -509,6 +509,22 @@ local function buildHub(parent)
 		1
 	)
 	hubZone:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
+	-- The paved ground under the Loop's first stones, past that box's edge, so walking up to the start
+	-- keeps a carried critter (Connor, 2026-12-22). A fall off the stones still drops it: their catch
+	-- cloud is checked first.
+	for _, cloud in Layouts.Layer1.catchClouds do
+		if cloud.name == "CatchCloud_LoopStones" then
+			local approach = boxVolume(
+				"SafeZone_LoopApproach",
+				Vector3.new(cloud.min.X, HUB_BASE - 6, cloud.min.Z),
+				Vector3.new(cloud.max.X, HUB_BASE + 14, -half),
+				"SafeZone",
+				safeZones,
+				1
+			)
+			approach:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
+		end
+	end
 
 	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
 	local nests = folder("NestPlots", hub)

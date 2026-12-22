@@ -11,6 +11,8 @@ Branch `floors-1-2-polish`, off `floor3-rainbow-rafters`.
   Hilltop join by themselves once their stages are built.
 - **Bounce clouds** have blue puffs. White ones on the ground are where critters hide.
 - **Flitwing's** string tail trails behind it.
+- **Safe ground** reaches under the Loop's first stones (`SafeZone_LoopApproach`), so walking up to the start
+  keeps a carried critter. Falling off the stones still drops it.
 - Sprint on Shift and the reveal camera that dodges clutter were finished on older branches and missing
   here. Both are in.
 
