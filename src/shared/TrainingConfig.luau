@@ -48,6 +48,10 @@ TrainingConfig.Game = {
 	-- direction it now turns), measured to the zone's centre.
 	ZoneJumpMin = 100,
 	ZoneJumpMax = 230,
+	-- But never closer than this many seconds of travel to the zone's near edge, so there's always
+	-- time to react. Without it, near full speed the zone could land 0.22 s away: too quick for
+	-- anyone, so streaks kept ending around hit 12-15. The jump range is pushed out to keep it.
+	MinReactTime = 0.4,
 	-- Where the first zone sits, measured clockwise from the hand (180 = straight opposite, so
 	-- there's half a lap to react).
 	StartZoneOffset = 180,
@@ -290,7 +294,10 @@ export type State = {
 
 local function placeZone(state: State)
 	local g = TrainingConfig.Game
-	state.zone = (state.angle + state.dir * state.rng:NextNumber(g.ZoneJumpMin, g.ZoneJumpMax)) % 360
+	-- After apply() has bumped streak and speed, so this is the speed the hand will travel at.
+	local lo = math.max(g.ZoneJumpMin, state.speed * g.MinReactTime + TrainingConfig.zoneHalf(state.streak))
+	local hi = math.max(g.ZoneJumpMax, lo + 40)
+	state.zone = (state.angle + state.dir * state.rng:NextNumber(lo, hi)) % 360
 	state.draws += 1
 end
 

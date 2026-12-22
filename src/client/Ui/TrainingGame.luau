@@ -467,6 +467,19 @@ local function tap()
 		return
 	end
 	local result = TrainingConfig.judge(s, s.angle)
+	if RunService:IsStudio() and not Workspace:GetAttribute("TrainAutoplay") then
+		-- Playtest log: where each real tap landed (off = degrees from the zone's centre).
+		print(
+			string.format(
+				"[Train] tap streak=%d speed=%.0f off=%.1f half=%.1f -> %s",
+				s.streak,
+				s.speed,
+				TrainingConfig.angleDiff(s.angle, s.zone) * s.dir,
+				TrainingConfig.zoneHalf(s.streak),
+				result
+			)
+		)
+	end
 	if result == "miss" then
 		miss("tap")
 		return
@@ -670,6 +683,9 @@ local function startLocal(snap: { [string]: any })
 	-- A tap or click anywhere that isn't a button.
 	inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
+			if RunService:IsStudio() and input.UserInputType == Enum.UserInputType.MouseButton1 then
+				print("[Train] click ignored: it landed on a UI element")
+			end
 			return
 		end
 		if
