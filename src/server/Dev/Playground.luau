@@ -25,6 +25,8 @@ local PAD_HEIGHT = 0.7
 local HOP_SPEED = 115 -- studs a second across, which sets how long (and high) a hop is
 local MIN_HOP_SECONDS = 1.1
 local STAND = 3 -- a root's height over the floor, near enough for the sweep
+local SWEEP_RADIUS = 2.4 -- wide enough that a roof brushed in passing doesn't count as a landing
+local LAUNCH_EDGE = 4 -- players set off from anywhere on the cloud, so the sweep tries its edges too
 local LAND_BESIDE = 10 -- a hop lands this far short of the next cloud
 
 local SKY = Color3.fromRGB(190, 226, 255)
@@ -114,7 +116,7 @@ local function arcClear(from: Vector3, velocity: Vector3, seconds: number): bool
 	for i = 2, 38 do
 		local t = seconds * i / 40
 		local nextPoint = at(t)
-		if Workspace:Spherecast(last, 2, nextPoint - last, params) then
+		if Workspace:Spherecast(last, SWEEP_RADIUS, nextPoint - last, params) then
 			return false
 		end
 		last = nextPoint
@@ -122,16 +124,39 @@ local function arcClear(from: Vector3, velocity: Vector3, seconds: number): bool
 	return true
 end
 
--- The rise speed of a clear hop from `from` to `target` (ground points), or nil.
+-- The launch velocity and flight time rising at `up` studs/s, as Bouncers.arc works them out.
+local function launch(from: Vector3, target: Vector3, up: number): (Vector3?, number)
+	local g = Workspace.Gravity
+	local under = up * up - 2 * g * (target.Y - from.Y)
+	if under < 0 then
+		return nil, 0
+	end
+	local seconds = (up + math.sqrt(under)) / g
+	return Vector3.new((target.X - from.X) / seconds, up, (target.Z - from.Z) / seconds), seconds
+end
+
+-- The rise speed of a hop from `from` to `target` (ground points) that's clear from the middle of the
+-- cloud and from all round its edge, or nil.
 local function hopUp(from: Vector3, target: Vector3): (number?, Vector3, number)
 	local g = Workspace.Gravity
 	local flat = (target - from) * Vector3.new(1, 0, 1)
 	local seconds = math.max(flat.Magnitude / HOP_SPEED, MIN_HOP_SECONDS)
-	for _ = 1, 6 do
+	local stand = Vector3.new(0, STAND, 0)
+	for _ = 1, 8 do
 		local up = g * seconds / 2 + (target.Y - from.Y) / seconds
-		local velocity = Vector3.new(flat.X / seconds, up, flat.Z / seconds)
-		if up > 20 and arcClear(from + Vector3.new(0, STAND, 0), velocity, seconds) then
-			return up, velocity, seconds
+		local clear = up > 20
+		for i = 0, 8 do
+			if not clear then
+				break
+			end
+			local a = i / 8 * 2 * math.pi
+			local edge = if i == 0 then Vector3.zero else Vector3.new(math.cos(a), 0, math.sin(a)) * LAUNCH_EDGE
+			local start = from + edge + stand
+			local velocity, time = launch(start, target + stand, up)
+			clear = velocity ~= nil and arcClear(start, velocity, time)
+		end
+		if clear then
+			return up, Vector3.new(flat.X / seconds, up, flat.Z / seconds), seconds
 		end
 		seconds *= 1.12
 	end

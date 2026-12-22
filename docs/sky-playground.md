@@ -34,3 +34,11 @@ Rebuild one floor in Edit mode, after changing the map or the data. It returns a
 Studio: `workspace:SetAttribute("ShowerNow", true)` in the server command bar starts a shower.
 
 The sounds are stand-ins: Roblox built-ins and the training chimes.
+
+## Results (Studio Play, 2026-12-22, throwaway save)
+
+- **Built:** floor 1 has 11 bounce clouds and 12 feathers, floor 2 has 15 clouds and 12 feathers, no problems reported. Floor 2 needed six extra points because the hill blocked five of its first nine hops. The builder now also sweeps each hop from the cloud's edges, after two hops clipped a tree and a roof.
+- **Hops:** all 26 land within 6 studs of `HopTo`, with no slide and no second toss. A critter stays with you round the whole ring and the whole Floating Islands tour. Falling off drops it and puts you back at your checkpoint.
+- **Feathers:** all 24 collected on foot or by a hop. +1 each, +10 once per floor, and found ones stay hidden after a rejoin. The ones on Floating2 and Floating4 are close enough to the landing to be picked up at once.
+- **Sky Shower:** 28 stars, all on Daisy or floor 2. Banner, golden cloud, beam, drop, delivery and fading work, and the client held 60 fps. Four pokes in the test didn't catch. The test tool had frozen the camera on an earlier reveal, which is the likely cause, but it wasn't confirmed.
+- **Not checked:** how it all looks (no screenshots taken), whether the banner clears the other HUD, and showers with more than one player.

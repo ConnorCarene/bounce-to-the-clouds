@@ -77,19 +77,26 @@ PlaygroundConfig.Floors = {
 		top = 1024,
 		hops = {
 			{
-				-- Round the lower town's rim, past each group of hiding spots.
+				-- Round the lower town's rim, past each group of hiding spots. The hill bulges out between
+				-- them, so the points follow the rim closely enough for each arc to miss it.
 				title = "Round the Town",
 				points = {
 					{ -65, -62 },
 					{ -175, -90 },
-					{ -205, -300 },
+					{ -217, -296 },
+					{ -224, -372 },
+					{ -207, -440 },
 					{ -130, -500 },
-					{ 30, -545 },
-					{ 190, -500 },
-					{ 325, -400 },
+					{ 20, -556 },
+					{ 108, -561 },
+					{ 190, -505 },
+					{ 262, -490 },
+					{ 322, -434 },
+					{ 342, -365 },
 					{ 318, -225 },
 					{ 262, -130 },
-					{ 125, -62 },
+					{ 195, -75 },
+					{ 115, -52 },
 				},
 			},
 		},
