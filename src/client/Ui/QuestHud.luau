@@ -387,11 +387,22 @@ function QuestHud.start()
 		ZIndex = 6,
 		Parent = flash,
 	})
-	-- Out of the way while you train: on a phone it would sit over the minigame.
+	-- Out of the way while you train: on a phone it would sit over the minigame. On a phone it also
+	-- hides on the first climb (GuideArrows), where it would cover the next stone.
+	local climbing = false
 	local function refreshTrackerShown()
-		trackerGui.Enabled = player:GetAttribute("Training") ~= true
+		trackerGui.Enabled = player:GetAttribute("Training") ~= true and not climbing
 	end
 	player:GetAttributeChangedSignal("Training"):Connect(refreshTrackerShown)
+	player:GetAttributeChangedSignal("GuideStop"):Connect(function()
+		local camera = Workspace.CurrentCamera
+		local now = player:GetAttribute("GuideStop") == "climb" and camera ~= nil and UiKit.isPhone(camera.ViewportSize)
+		-- Only on a change: a catch reveal hides the HUD itself and mustn't be overruled.
+		if now ~= climbing then
+			climbing = now
+			refreshTrackerShown()
+		end
+	end)
 	refreshTrackerShown()
 	trackerGui.Parent = playerGui
 

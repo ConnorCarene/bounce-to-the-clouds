@@ -146,8 +146,8 @@ GuideConfig.Npcs = {
 		name = "Wendell",
 		color = Color3.fromHex("2F8F83"),
 		faces = Vector3.zero,
-		-- From the side: his bill covers his face from the front.
-		portrait = { yaw = 62, span = 4.2, forward = 0.7 },
+		-- More from the side: his bill covers his face from the front.
+		portrait = { yaw = 40, span = 4.4, forward = 0.4 },
 		hello = "Wendell's the name. I bring three new quests every day!",
 		chat = {
 			"Tap the quest card at the top, then Daily, to see today's three.",

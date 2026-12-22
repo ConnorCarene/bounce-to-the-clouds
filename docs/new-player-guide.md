@@ -21,7 +21,7 @@ Whatever the step, a carried critter goes home first. On the hunt the arrows sto
 ## The arrows
 
 - **Trail:** yellow arrows run along the ground, round walls and fences. None on the stones.
-- **Pointer:** a yellow disc over the next stop with its name and distance; at the screen's edge when the stop is off screen.
+- **Pointer:** a yellow disc over the next stop with its name and distance; at the screen's edge when the stop is off screen. On phones the quest card hides during the climb, so it can't cover the next stone.
 - **Glow:** a gold ring round Plot or Spawn when that is the quick way.
 
 ## The pop-ups

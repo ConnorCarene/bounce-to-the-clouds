@@ -18,7 +18,10 @@
 	setting off. It only reads the game's state; the server doesn't know about it.
 
 	Studio: set the LocalPlayer attribute GuidePreview to a Chapter 1 step id ("c1_perfect") to see
-	that step's guide whatever your save says; clear it to go back. GuideStop shows the current stop.
+	that step's guide whatever your save says; clear it to go back.
+
+	The LocalPlayer attribute GuideStop (this device only) is the current stop's name. QuestHud reads
+	it: on a phone the quest card would cover the next stone, so it hides during the climb.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -583,8 +586,15 @@ local function pointerBand(view: Vector2, half: number): (number, number)
 	local low = inset + 70
 	local tracker = playerGui:FindFirstChild("QuestTracker")
 	local card = tracker and tracker:FindFirstChild("Holder")
-	if card and card:IsA("GuiObject") and card.Visible then
+	if card and card:IsA("GuiObject") and card.Visible and (tracker :: ScreenGui).Enabled then
 		low = card.AbsolutePosition.Y + inset + card.AbsoluteSize.Y + 6
+	elseif UiKit.isPhone(view) then
+		-- The menu tiles, which can sit on a second line under the buttons.
+		local menu = playerGui:FindFirstChild("MenuDock")
+		local dock = menu and menu:FindFirstChild("Dock")
+		if dock and dock:IsA("GuiObject") and dock.Visible then
+			low = math.max(low, dock.AbsolutePosition.Y + inset + dock.AbsoluteSize.Y + 6)
+		end
 	end
 	low += half + 9
 	local high = view.Y - half - 30
@@ -595,6 +605,19 @@ local function pointerBand(view: Vector2, half: number): (number, number)
 	end
 	return low, math.max(low, high)
 end
+
+-- The right edge for the disc's centre: left of the Run key on a touch screen.
+local function pointerRight(view: Vector2, half: number): number
+	local right = view.X - 60
+	local hud = player.PlayerGui:FindFirstChild("SprintHud")
+	local run = hud and hud:FindFirstChild("Run")
+	if run and run:IsA("GuiObject") and run.Visible then
+		right = math.min(right, run.AbsolutePosition.X - half - 12)
+	end
+	return right
+end
+
+local tagOnLeft = false
 
 local function drawPointer(root: BasePart, now: number)
 	local camera = Workspace.CurrentCamera
@@ -615,7 +638,7 @@ local function drawPointer(root: BasePart, now: number)
 	local seen = camera:WorldToViewportPoint(target.at + lift)
 	local low, high = pointerBand(view, half)
 	-- 125: past the menu tiles down the left side.
-	local lowest, highest = Vector2.new(125, low), Vector2.new(view.X - 60, high)
+	local lowest, highest = Vector2.new(125, low), Vector2.new(pointerRight(view, half), high)
 
 	local place: Vector2
 	local way = Vector2.new(0, 1) -- the way the arrow points; y is down
@@ -638,8 +661,13 @@ local function drawPointer(root: BasePart, now: number)
 	pointer.Position = UDim2.fromOffset(place.X + way.X * bob, place.Y + way.Y * bob)
 	-- The icon points down at rotation 0.
 	arrow.Rotation = math.deg(math.atan2(way.Y, way.X)) - 90
-	-- The label sits beside the disc, on the side with more room.
-	local onLeft = place.X > view.X / 2
+	-- The label sits beside the disc, on the side with more room. It changes sides only well past the
+	-- middle, where the disc spends most of its time.
+	local past = place.X - view.X / 2
+	if math.abs(past) > view.X * 0.12 then
+		tagOnLeft = past > 0
+	end
+	local onLeft = tagOnLeft
 	tag.AnchorPoint = Vector2.new(if onLeft then 1 else 0, 0.5)
 	tag.Position = UDim2.new(if onLeft then 0 else 1, if onLeft then -8 else 8, 0.5, 0)
 	local label = GuideConfig.Stops[target.name].label
@@ -727,9 +755,7 @@ function GuideArrows.start()
 			if name ~= lastName then
 				lastName = name
 				stopSince = os.clock()
-				if RunService:IsStudio() then
-					player:SetAttribute("GuideStop", name)
-				end
+				player:SetAttribute("GuideStop", name)
 			end
 			-- Said once the player has settled there, and after the step's own lines.
 			if name and os.clock() - stopSince > GuideConfig.StepDelay + 0.5 then
