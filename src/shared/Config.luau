@@ -380,21 +380,23 @@ Config.Reveal = {
 -- A hiding spot bursting (src/client/Critters/CatchBurst, docs/catch-burst.md). Sizes, speeds and
 -- distances are for a cloud of scale 1 and grow with it.
 Config.Burst = {
-	-- Sources: project files art/vfx/catch-burst/. An empty id uses the built-in texture in Fallback.
+	-- Sources: project files art/vfx/catch-burst/. An empty id, or one that won't load, uses
+	-- Fallback.
 	Textures = {
-		Puff = "",
-		Ring = "",
-		Glow = "",
-		Streak = "",
-		Drop = "",
-		Straw = "",
-		Cloth = "",
+		Puff = "rbxassetid://102666115991267",
+		Ring = "rbxassetid://130519624062994",
+		Glow = "rbxassetid://115590185600469",
+		Streak = "rbxassetid://101127630498418",
+		Drop = "rbxassetid://139175476287270",
+		Straw = "rbxassetid://121186001490509",
+		Cloth = "rbxassetid://80125420579999",
 		Petal = "rbxassetid://86016712138802",
 		Leaf = "rbxassetid://93561573193987",
 	},
 	Fallback = {
 		Puff = "rbxasset://textures/particles/smoke_main.dds",
 		Ring = "rbxasset://textures/particles/explosion01_shockwave_main.dds",
+		Cloth = "rbxassetid://86016712138802", -- the petal
 	},
 	FallbackOther = "rbxasset://textures/particles/sparkles_main.dds",
 	-- Nobody sees a burst further off than this, studs from the camera; past Near it's puffs only.
@@ -402,8 +404,10 @@ Config.Burst = {
 	Near = 90,
 	-- Puffs and bits thrown out by the critter's own hiding spot, and by an empty one.
 	Puffs = { Caught = 12, Empty = 7 },
+	-- Degrees above level that they fly, low and high ones in turn.
+	PuffPitch = { Min = 8, Max = 38 },
 	BitsShare = { Caught = 1, Empty = 0.4 },
-	Sparks = 14,
+	Sparks = 12,
 	SparkColor = Color3.fromHex("FFF1B8"),
 	-- What flies out, by HidingSpots `bits`. colors: one emitter each. fall: studs/s2 down
 	-- (negative floats up). along: point the way it flies. puffs: use the spot's own colour.
@@ -411,17 +415,17 @@ Config.Burst = {
 		Petals = {
 			texture = "Petal",
 			count = 14,
-			size = 0.42,
+			size = 0.65,
 			life = 1.3,
 			speed = 13,
 			fall = 9,
-			colors = { "FFC4D6", "FFF6EC" },
+			colors = { "FF9DBD", "FFF6EC" },
 		},
-		Spores = { texture = "Puff", count = 16, size = 0.24, life = 1.2, speed = 9, fall = -2, colors = { "E7DBFF" } },
+		Spores = { texture = "Puff", count = 16, size = 0.4, life = 1.2, speed = 9, fall = -2, colors = { "B99AF5" } },
 		Straw = {
 			texture = "Straw",
 			count = 16,
-			size = 0.5,
+			size = 1.1,
 			life = 0.95,
 			speed = 16,
 			fall = 26,
@@ -430,7 +434,7 @@ Config.Burst = {
 		Scraps = {
 			texture = "Cloth",
 			count = 12,
-			size = 0.42,
+			size = 0.8,
 			life = 1.2,
 			speed = 14,
 			fall = 12,
@@ -439,7 +443,7 @@ Config.Burst = {
 		Leaves = {
 			texture = "Leaf",
 			count = 14,
-			size = 0.42,
+			size = 0.65,
 			life = 1.2,
 			speed = 13,
 			fall = 11,
@@ -448,15 +452,15 @@ Config.Burst = {
 		Drops = {
 			texture = "Drop",
 			count = 18,
-			size = 0.36,
+			size = 0.75,
 			life = 0.8,
 			speed = 17,
 			fall = 40,
-			colors = { "D5F1FF" },
+			colors = { "8FD3F7" },
 			along = true,
 		},
 		-- clouds
-		Wisps = { texture = "Puff", count = 10, size = 0.3, life = 0.9, speed = 13, fall = -1, colors = { "puff" } },
+		Wisps = { texture = "Puff", count = 10, size = 0.45, life = 0.9, speed = 19, fall = -1, colors = { "puff" } },
 	},
 }
 
