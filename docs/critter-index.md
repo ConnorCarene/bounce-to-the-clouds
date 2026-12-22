@@ -17,12 +17,12 @@ Week 3 (2026-12-07), branch `week3-critter-index` (off `week3-saving`). Roster u
 
 ## Species
 
-The six launch critters (design-plan §4 "Critter roster"), all Common, each floor its home family:
+Eight per floor, each floor its home family. The six launch critters are Common; the ten added 2026-12-22 are two Common, one Uncommon, one Rare and one Epic per floor, in that order below:
 
 | Floor | Family | Species |
 |---|---|---|
-| Meadow Hills | Cloud | Puff, Drifflet, Fluffkin |
-| Kite Cliffs | Kite | Flitwing, Ribboneel, Diamondback |
+| Meadow Hills | Cloud | Puff, Drifflet, Fluffkin, Cloudapillar, Moomulus, Nimbee, Alpuffa, Billowhale |
+| Kite Cliffs | Kite | Flitwing, Ribboneel, Diamondback, Dachsock, Skirrel, Deltaray, Frillow, Drakite |
 
 Only Puff and Flitwing have spawns. The others are `comingSoon = true` and show "Not in the sky yet" until found; drop the flag when a spawn gets their `Species` attribute. Family shows as a labelled badge on each card and floor tab (never a colour, so it can't clash with rarity).
 

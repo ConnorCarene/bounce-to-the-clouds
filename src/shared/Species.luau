@@ -2,9 +2,8 @@
 	Species: every critter species, by floor (layer), with its rarity and family. The critter
 	index (IndexService on the server, CritterIndex on the client) is built from this list.
 
-	design-plan.md §4: each layer will have 6 species (3 Common, then Uncommon, Rare, Epic); at
-	launch each has 3, all from the layer's home family (§4 "Critter roster"): Cloud on Meadow
-	Hills, Kite on Kite Cliffs. All six launch critters have models (Workspace.CritterShowcase).
+	Each layer has 8 species (5 Common, then Uncommon, Rare, Epic), all from the layer's home
+	family: Cloud on Meadow Hills, Kite on Kite Cliffs. All have models (Workspace.CritterShowcase).
 	Only Puff and Flitwing have spawns so far; the others are marked comingSoon (shown as
 	"Not in the sky yet" until found). Drop the flag once a spawn has the species' Species attribute.
 
@@ -49,6 +48,11 @@ Species.FLOORS = {
 			{ name = "Puff", rarity = "Common", family = "Cloud" },
 			{ name = "Drifflet", rarity = "Common", family = "Cloud", comingSoon = true },
 			{ name = "Fluffkin", rarity = "Common", family = "Cloud", comingSoon = true },
+			{ name = "Cloudapillar", rarity = "Common", family = "Cloud", comingSoon = true },
+			{ name = "Moomulus", rarity = "Common", family = "Cloud", comingSoon = true },
+			{ name = "Nimbee", rarity = "Uncommon", family = "Cloud", comingSoon = true },
+			{ name = "Alpuffa", rarity = "Rare", family = "Cloud", comingSoon = true },
+			{ name = "Billowhale", rarity = "Epic", family = "Cloud", comingSoon = true },
 		},
 		reward = { coins = 500 },
 	},
@@ -60,6 +64,11 @@ Species.FLOORS = {
 			{ name = "Flitwing", rarity = "Common", family = "Kite" },
 			{ name = "Ribboneel", rarity = "Common", family = "Kite", comingSoon = true },
 			{ name = "Diamondback", rarity = "Common", family = "Kite", comingSoon = true },
+			{ name = "Dachsock", rarity = "Common", family = "Kite", comingSoon = true },
+			{ name = "Skirrel", rarity = "Common", family = "Kite", comingSoon = true },
+			{ name = "Deltaray", rarity = "Uncommon", family = "Kite", comingSoon = true },
+			{ name = "Frillow", rarity = "Rare", family = "Kite", comingSoon = true },
+			{ name = "Drakite", rarity = "Epic", family = "Kite", comingSoon = true },
 		},
 		reward = { coins = 25_000 }, -- x50 per floor, like income (Config.Economy)
 	},

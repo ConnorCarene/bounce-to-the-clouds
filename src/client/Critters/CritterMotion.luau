@@ -490,7 +490,7 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 		if limb.mode == "slide" then
 			-- stubby foot: shuffle forward and back, toe tipping up as it swings forward
 			pose = CFrame.new(0, up, -swing * (limb.amp or STRIDE) * s * w)
-				* about(hinge, CFrame.Angles(lifted * math.rad(FOOT_TILT_DEG) * w, 0, 0))
+				* about(hinge, CFrame.Angles(lifted * math.rad(limb.tilt or FOOT_TILT_DEG) * w, 0, 0))
 		elseif limb.reach then
 			-- leg hung off a leaning body: undo the body's tilt so it points down again, then
 			-- angle it forward until the foot reaches the ground from where the shoulder now is
@@ -514,7 +514,9 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 		end
 		return pose
 	elseif kind == "wing" then
-		local flap = math.sin(c.flapPhase) * math.rad(limb.amp or 25) * (1 - 0.6 * c.sleepBlend)
+		local flap = math.sin(c.flapPhase * (limb.hz or FLAP_HZ) / FLAP_HZ)
+			* math.rad(limb.amp or 25)
+			* (1 - 0.6 * c.sleepBlend)
 		return about(hinge, CFrame.Angles(0, 0, side * flap))
 	elseif kind == "tail" then
 		-- tailPhase is accumulated in step() (a phase of now * rate would race while the rate blends)

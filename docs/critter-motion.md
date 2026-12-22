@@ -10,6 +10,12 @@
 | Drifflet | hover | floats, leans into its glide, banks into turns, tail sways and trails |
 | Flitwing | hover | wings flap (faster while moving), kite string swings side to side like a pendulum and trails |
 | Ribboneel | slither + lie | lies down flat to move and slithers like a snake (big wave down bones Spine02..Spine10, head held up and looking around); stands back up on its tail coil with a gentle sway when it stops |
+| Cloudapillar | quad | feet shuffle side by side, flat on the ground |
+| Moomulus, Alpuffa, Dachsock | quad | 4 legs in diagonal pairs, tail sways (Dachsock's wags) |
+| Nimbee | hover | wings flap |
+| Billowhale | hover | flukes beat up and down, fins paddle slowly |
+| Deltaray | hover | glides; string tail sways |
+| Skirrel, Frillow, Drakite | biped | feet shuffle, tail sways; Frillow's arms swing, Drakite's wings flutter |
 
 Any part named `<limb>_Something` (outline, pads, bows) moves with `<limb>`. Hinge points come from the `Hinge_*` empties in each Blender build script (`roblox-research/ideas/bounce-to-the-clouds/art/critters-src/build_<name>.py`); `B(x, y, z)` in CritterRigs converts Blender coordinates to Roblox model space.
 

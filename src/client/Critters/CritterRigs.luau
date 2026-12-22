@@ -23,6 +23,7 @@
 	                   shuffles forward like Puff's feet (stubby feet).
 	                   amp = swing angle in degrees (swing) or stride in studs (slide).
 	                   lift = studs the foot lifts at scale 1.
+	                   tilt = degrees the toe tips up as it swings (slide; default 25).
 	            "tail" sways about the hinge. yaw / roll / pitch = idle sway in degrees about
 	                   each axis, hz = sway rate, trail = degrees it swings back while moving.
 	            "wing" flaps about the hinge. amp = flap angle in degrees, hz = idle flap rate
@@ -222,6 +223,367 @@ CritterRigs.SPECIES = {
 				Ribboneel_Bands = true,
 				Ribboneel_NeckBelly = true,
 				Ribboneel_BodyOutline = true,
+			},
+		},
+	},
+
+	-- The five extra critters of each floor. Hinges are measured on the models in
+	-- art/critters/models-extra (built by build_critters_extra.py).
+
+	-- all the feet on one side are one part, so the sides shuffle in turn and stay flat (tilt = 0)
+	Cloudapillar = {
+		gait = "quad",
+		stepHz = 2.2,
+		speed = 1.1,
+		bounce = 0.04,
+		hip = 0.4,
+		limbs = {
+			Cloudapillar_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.3, 0.19, 0.13),
+				phase = 0,
+				amp = 0.1,
+				lift = 0.06,
+				tilt = 0,
+			},
+			Cloudapillar_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.3, 0.19, 0.13),
+				phase = 0.5,
+				amp = 0.1,
+				lift = 0.06,
+				tilt = 0,
+			},
+		},
+	},
+
+	Moomulus = {
+		gait = "quad",
+		stepHz = 1.8,
+		speed = 1.8,
+		bounce = 0.06,
+		hip = 0.7,
+		limbs = {
+			Moomulus_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.45, -0.25, 0.9),
+				phase = 0,
+				amp = 20,
+				lift = 0.1,
+			},
+			Moomulus_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.45, 0.94, 0.9),
+				phase = 0,
+				amp = 20,
+				lift = 0.1,
+			},
+			Moomulus_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.45, -0.25, 0.9),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.1,
+			},
+			Moomulus_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.45, 0.94, 0.9),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.1,
+			},
+			Moomulus_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.4, 1.42),
+				yaw = 14,
+				roll = 8,
+				hz = 0.7,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	Nimbee = {
+		gait = "hover",
+		speed = 3,
+		minHover = 0.7,
+		limbs = {
+			Nimbee_WingL = { kind = "wing", hinge = B(0.5, 0.18, 1.84), amp = 22, hz = 4, attach = "body" },
+			Nimbee_WingR = { kind = "wing", hinge = B(-0.5, 0.18, 1.84), amp = 22, hz = 4, attach = "body" },
+		},
+	},
+
+	Alpuffa = {
+		gait = "quad",
+		stepHz = 2.2,
+		speed = 2.2,
+		bounce = 0.08,
+		hip = 0.8,
+		limbs = {
+			Alpuffa_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.37, -0.25, 0.85),
+				phase = 0,
+				amp = 22,
+				lift = 0.12,
+			},
+			Alpuffa_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.37, 0.7, 0.85),
+				phase = 0,
+				amp = 22,
+				lift = 0.12,
+			},
+			Alpuffa_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.37, -0.25, 0.85),
+				phase = 0.5,
+				amp = 22,
+				lift = 0.12,
+			},
+			Alpuffa_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.37, 0.7, 0.85),
+				phase = 0.5,
+				amp = 22,
+				lift = 0.12,
+			},
+			Alpuffa_Tail = {
+				kind = "tail",
+				hinge = B(0, 1, 1.5),
+				yaw = 14,
+				roll = 6,
+				hz = 1.2,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- slow swimmer: the flukes beat up and down, the fins paddle
+	Billowhale = {
+		gait = "hover",
+		speed = 1.4,
+		minHover = 0.7,
+		limbs = {
+			Billowhale_FinL = { kind = "wing", hinge = B(1.1, -0.65, 0.65), amp = 12, hz = 0.5, attach = "body" },
+			Billowhale_FinR = { kind = "wing", hinge = B(-1.1, -0.65, 0.65), amp = 12, hz = 0.5, attach = "body" },
+			Billowhale_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.73, 1.7),
+				pitch = 12,
+				yaw = 3,
+				hz = 0.5,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- short legs, quick steps; the tail stands up, so it wags with roll
+	Dachsock = {
+		gait = "quad",
+		stepHz = 3,
+		speed = 2.4,
+		bounce = 0.05,
+		hip = 0.6,
+		limbs = {
+			Dachsock_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.38, -0.41, 0.65),
+				phase = 0,
+				amp = 24,
+				lift = 0.08,
+			},
+			Dachsock_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.34, 1.23, 0.65),
+				phase = 0,
+				amp = 24,
+				lift = 0.08,
+			},
+			Dachsock_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.38, -0.41, 0.65),
+				phase = 0.5,
+				amp = 24,
+				lift = 0.08,
+			},
+			Dachsock_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.34, 1.23, 0.65),
+				phase = 0.5,
+				amp = 24,
+				lift = 0.08,
+			},
+			Dachsock_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.9, 1.15),
+				roll = 14,
+				yaw = 6,
+				hz = 1.6,
+				trail = 8,
+				attach = "body",
+			},
+		},
+	},
+
+	-- the kite tail stands up behind it and leans back while it scurries
+	Skirrel = {
+		gait = "biped",
+		stepHz = 2.8,
+		speed = 2.6,
+		bounce = 0.1,
+		hip = 0.3,
+		limbs = {
+			Skirrel_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.38, -0.5, 0.3),
+				phase = 0,
+				amp = 0.16,
+				lift = 0.12,
+			},
+			Skirrel_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.38, -0.5, 0.3),
+				phase = 0.5,
+				amp = 0.16,
+				lift = 0.12,
+			},
+			Skirrel_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.43, 0.55),
+				roll = 5,
+				yaw = 5,
+				pitch = 2,
+				hz = 0.5,
+				trail = 6,
+				attach = "body",
+			},
+		},
+	},
+
+	-- body and wings are one part, so it glides; only the string tail moves
+	Deltaray = {
+		gait = "hover",
+		speed = 2.8,
+		minHover = 1.1,
+		limbs = {
+			Deltaray_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.45, 0.97),
+				yaw = 16,
+				pitch = 4,
+				hz = 0.6,
+				trail = -4,
+				attach = "body",
+			},
+		},
+	},
+
+	-- arms swing against the feet
+	Frillow = {
+		gait = "biped",
+		stepHz = 2.6,
+		speed = 2.4,
+		bounce = 0.09,
+		hip = 0.3,
+		limbs = {
+			Frillow_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.48, -0.6, 0.3),
+				phase = 0,
+				amp = 0.16,
+				lift = 0.12,
+			},
+			Frillow_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.48, -0.6, 0.3),
+				phase = 0.5,
+				amp = 0.16,
+				lift = 0.12,
+			},
+			Frillow_ArmL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.52, -0.65, 1.3),
+				phase = 0.5,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+			Frillow_ArmR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.52, -0.65, 1.3),
+				phase = 0,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+			Frillow_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.05, 0.5),
+				yaw = 12,
+				hz = 0.6,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- too small to fly: it waddles and flutters its kite wings
+	Drakite = {
+		gait = "biped",
+		stepHz = 2,
+		speed = 1.8,
+		bounce = 0.08,
+		hip = 0.3,
+		limbs = {
+			Drakite_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.58, -0.85, 0.3),
+				phase = 0,
+				amp = 0.15,
+				lift = 0.12,
+			},
+			Drakite_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.58, -0.85, 0.3),
+				phase = 0.5,
+				amp = 0.15,
+				lift = 0.12,
+			},
+			Drakite_WingL = { kind = "wing", hinge = B(0.55, 0, 1.65), amp = 14, hz = 2, attach = "body" },
+			Drakite_WingR = { kind = "wing", hinge = B(-0.55, 0, 1.65), amp = 14, hz = 2, attach = "body" },
+			Drakite_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.15, 0.5),
+				yaw = 10,
+				hz = 0.5,
+				trail = 0,
+				attach = "body",
 			},
 		},
 	},

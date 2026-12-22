@@ -555,8 +555,13 @@ function CritterIndex.start()
 
 	local function renderCards(floor)
 		clear(cards)
-		-- one row of tall cards for a floor of up to 3, two rows when it has more
-		grid.CellSize = if #floor.species <= 3 then UDim2.fromScale(0.31, 0.9) else UDim2.fromScale(0.31, 0.47)
+		-- one row of tall cards for a floor of up to 3, two rows when it has more (4 across past 6)
+		local count = #floor.species
+		grid.CellSize = if count <= 3
+			then UDim2.fromScale(0.31, 0.9)
+			elseif count <= 6 then UDim2.fromScale(0.31, 0.47)
+			else UDim2.fromScale(0.235, 0.47)
+		grid.CellPadding = UDim2.fromScale(if count <= 6 then 0.035 else 0.02, 0.06)
 		for i, critter in floor.species do
 			local color = Species.rarityColor(critter.rarity)
 			local card = Instance.new("TextButton")
