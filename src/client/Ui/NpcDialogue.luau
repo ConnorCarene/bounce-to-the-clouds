@@ -4,6 +4,7 @@
 	  NpcDialogue.say("Coach Boing", { "Line one", "Line two" })
 	  NpcDialogue.say("Puff", lines, { clear = true })   -- drops whatever was showing or waiting
 	  NpcDialogue.busy()                                  -- something is showing or waiting
+	  NpcDialogue.talking()                               -- who is speaking, for NpcMotion
 
 	It never stops the player: each line types itself out, stays long enough to read
 	(GuideConfig.ReadBase) and moves on by itself. A tap finishes the line, then shows the next.
@@ -66,6 +67,11 @@ local function npcPicture(modelName: string, npc: GuideConfig.Npc): ViewportFram
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
+			-- The copy may be taken in the middle of a blink: back to its resting face (NpcMotion).
+			local resting = d:GetAttribute("RestTransparency")
+			if resting then
+				d.Transparency = resting
+			end
 		elseif d:IsA("LuaSourceContainer") or d:IsA("LayerCollector") or d:IsA("ProximityPrompt") then
 			d:Destroy()
 		end
@@ -81,7 +87,7 @@ local function npcPicture(modelName: string, npc: GuideConfig.Npc): ViewportFram
 	-- The camera aims at the eyes ("Eyes_Open", "Eyes_Wink"...): props, tails and raised arms pull the
 	-- model's own middle away from its face. Without them, head height over the middle.
 	local face: Vector3? = nil
-	for _, d in source:GetDescendants() do
+	for _, d in model:GetDescendants() do
 		if
 			d:IsA("BasePart")
 			and string.find(d.Name, "^Eyes_")
@@ -95,8 +101,7 @@ local function npcPicture(modelName: string, npc: GuideConfig.Npc): ViewportFram
 	local box, size = source:GetBoundingBox()
 	local target = face or box.Position + Vector3.new(0, size.Y * 0.28, 0)
 	local shot = npc.portrait or { yaw = 20, span = 3.4, forward = 0 }
-	local ahead = (npc.faces - target) * Vector3.new(1, 0, 1)
-	local front = if ahead.Magnitude > 0.1 then ahead.Unit else Vector3.new(0, 0, -1)
+	local front = source:GetPivot().LookVector
 	target += front * shot.forward
 	local eye = target + CFrame.Angles(0, math.rad(shot.yaw), 0) * front * 9 + Vector3.new(0, 0.6, 0)
 	local camera = Instance.new("Camera")
@@ -212,6 +217,11 @@ function NpcDialogue.say(speaker: string, lines: { string }, opts: { clear: bool
 	for i, line in lines do
 		table.insert(queue, { speaker = speaker, line = line, last = i == #lines })
 	end
+end
+
+-- Who is talking right now (its words are still appearing), or nil.
+function NpcDialogue.talking(): string?
+	return if current and not typed and holder.Visible then current.speaker else nil
 end
 
 function NpcDialogue.busy(): boolean

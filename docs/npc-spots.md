@@ -15,6 +15,14 @@ on the plaza. The spots are data in `src/server/Dev/NpcSpots.luau` (`NpcSpots.SP
 | Professor Bramblewick | Naturalist, Critter Index | (-77, 0, -165) | path to the Loop (128) | Grass west of the paved path, about 30 studs from `Climb00_Start`. |
 | Coach Boing (no stall) | Springboard training | (18, 0.4, 8) | the spawn (294) | On the plaza. Not moved. |
 
+Up on the floors (`NpcSpots.FLOOR_SPOTS`, 2026-12-22, see [npcs.md](npcs.md)):
+
+| NPC | Spot (x, y, z) | Where |
+|---|---|---|
+| Hazel Burr | (-14, 300, -943) | Windmill, on the left at the top of the Farm Climb |
+| Spindle | (-53, 1024, -44) | Kite Cliffs, on the left of the landing |
+| Marlow | (6, 2048, -38) | Rainbow Rafters, by the path from the landing |
+
 Straight ahead of the spawn is open, and a paved spoke at 338 degrees with lamps and planters leads
 from the plaza ring to the ring road and the path to the Loop (`HubDecor`, `Paths.LoopSpoke`).
 

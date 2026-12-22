@@ -147,7 +147,7 @@ QuestConfig.Chapters = {
 			},
 			{
 				id = "c2_spur",
-				giver = "Launchmaster Pip",
+				giver = "Spindle",
 				text = "Catch a critter on Rooftop Strings Spur",
 				kind = "catch",
 				layer = 2,
@@ -164,7 +164,7 @@ QuestConfig.Chapters = {
 			},
 			{
 				id = "c2_summit",
-				giver = "Launchmaster Pip",
+				giver = "Spindle",
 				text = "Catch a critter on Crow's Nest Summit",
 				kind = "catch",
 				layer = 2,
@@ -203,7 +203,7 @@ QuestConfig.Chapters = {
 			},
 			{
 				id = "c3_catch",
-				giver = "Launchmaster Pip",
+				giver = "Marlow",
 				text = "Catch a critter by the Mirror Lake",
 				kind = "catch",
 				layer = 3,
@@ -220,7 +220,7 @@ QuestConfig.Chapters = {
 			},
 			{
 				id = "c3_spur",
-				giver = "Launchmaster Pip",
+				giver = "Marlow",
 				text = "Catch a critter in the Prism Garden",
 				kind = "catch",
 				layer = 3,
@@ -229,7 +229,7 @@ QuestConfig.Chapters = {
 			},
 			{
 				id = "c3_summit",
-				giver = "Launchmaster Pip",
+				giver = "Marlow",
 				text = "Climb the rainbow and catch a critter on the Cloud Loft",
 				kind = "catch",
 				layer = 3,

@@ -162,6 +162,9 @@ local function critterPicture(parent: Instance, species: string?, silhouette: bo
 	return view
 end
 
+-- Opens the Index (Professor Bramblewick does). Does nothing until start() has run.
+CritterIndex.open = function() end
+
 function CritterIndex.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("CritterIndex") :: RemoteFunction
@@ -714,6 +717,9 @@ function CritterIndex.start()
 		if value then
 			send("get")
 		end
+	end
+	CritterIndex.open = function()
+		setOpen(true)
 	end
 	UiKit.menu(gui, function()
 		setOpen(false)

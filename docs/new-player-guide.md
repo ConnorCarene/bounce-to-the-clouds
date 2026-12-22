@@ -29,7 +29,8 @@ Whatever the step, a carried critter goes home first. On the hunt the arrows sto
 - A card at the bottom of the screen with the NPC's face, name and one short line. It never stops the player, moves on by itself, and a tap skips ahead.
 - It waits while a catch reveal plays, while you train and while you fly.
 - Every hub NPC has a **Talk** prompt: help with the current step if it's theirs, otherwise a bit of chat.
-- During Chapter 1 each NPC says hello once when you first walk by.
+- The floors have NPCs too, and all of them move: [npcs.md](npcs.md).
+- During Chapter 1 each hub NPC says hello once when you first walk by.
 - Keep a line under 100 letters (three lines on the card).
 
 ## Code

@@ -259,6 +259,9 @@ end
 -- The HUD
 ---------------------------------------------------------------------------------------------
 
+-- Opens the panel on a tab, "main" or "daily" (Pip and Wendell do). Does nothing until start() has run.
+QuestHud.open = function(_: string?) end
+
 function QuestHud.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("Quests") :: RemoteFunction
@@ -941,6 +944,8 @@ function QuestHud.start()
 		gui.Enabled = true
 		render()
 	end
+
+	QuestHud.open = open
 
 	UiKit.menu(gui, function()
 		gui.Enabled = false

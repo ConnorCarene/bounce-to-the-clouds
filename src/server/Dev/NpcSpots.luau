@@ -1,8 +1,8 @@
 --[[
-	NpcSpots: where each hub NPC stands, and a mover that puts them there.
+	NpcSpots: where each NPC stands, and a mover that puts them there.
 
 	Each NPC has a spot that suits its job (docs/npc-spots.md). SPOTS is the data: change a spot
-	there, then move everyone from the command bar:
+	there (or in FLOOR_SPOTS, for the NPCs up on the floors), then move everyone from the command bar:
 
 		require(game.ServerScriptService.Server.Dev.NpcSpots).place()
 
@@ -76,13 +76,38 @@ NpcSpots.SPOTS = {
 	},
 } :: { Spot }
 
+-- Up on the floors, in the open, where a player arrives. HubDecor doesn't read these.
+NpcSpots.FLOOR_SPOTS = {
+	-- Windmill, floor 1's second island: on the left at the top of the Farm Climb.
+	{
+		npc = "Hazel_Burr",
+		at = Vector3.new(-14, 300, -943),
+		facing = Vector3.new(-13, 300, -923),
+		clear = 5,
+	},
+	-- Kite Cliffs: on the left of the Sky Spring landing.
+	{
+		npc = "Spindle",
+		at = Vector3.new(-53, 1024, -44),
+		facing = Vector3.new(-18, 1024, -22),
+		clear = 5,
+	},
+	-- Rainbow Rafters: by the path in from the landing.
+	{
+		npc = "Marlow",
+		at = Vector3.new(6, 2048, -38),
+		facing = Vector3.new(-18, 2048, -12),
+		clear = 5,
+	},
+} :: { Spot }
+
 -- Corners of a stall's platform, for finding the ground under it.
 local HALF_WIDTH, HALF_DEPTH = 5.4, 3.8
 
 -- Height of the ground at a point: the highest solid thing there that isn't an NPC or a stall.
 local function groundAt(p: Vector3, params: RaycastParams): number
-	local hit = Workspace:Raycast(Vector3.new(p.X, 12, p.Z), Vector3.new(0, -20, 0), params)
-	assert(hit, string.format("no ground at %.1f, %.1f: build HubGround first", p.X, p.Z))
+	local hit = Workspace:Raycast(p + Vector3.new(0, 12, 0), Vector3.new(0, -20, 0), params)
+	assert(hit, string.format("no ground at %.1f, %.1f, %.1f: build it first", p.X, p.Y, p.Z))
 	return hit.Position.Y
 end
 
@@ -96,7 +121,9 @@ function NpcSpots.place(): { string }
 	params.FilterDescendantsInstances = { npcs, stalls }
 
 	local report = {}
-	for _, spot in NpcSpots.SPOTS do
+	local spots = table.clone(NpcSpots.SPOTS)
+	table.move(NpcSpots.FLOOR_SPOTS, 1, #NpcSpots.FLOOR_SPOTS, #spots + 1, spots)
+	for _, spot in spots do
 		local npc = npcs:FindFirstChild(spot.npc) :: Model?
 		local stall = if spot.stall then stalls:FindFirstChild(spot.stall) :: Model? else nil
 		assert(npc and (stall or not spot.stall), "missing the model for " .. spot.npc)
