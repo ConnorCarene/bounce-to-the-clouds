@@ -18,6 +18,8 @@
 	          peek. `hide` is the other way round: the offset it's tucked away by when not peeking.
 	          `wind` rocks the group that many degrees about the same hinge and axis.
 	          `spin` turns it that many degrees a second, and backwards while peeking.
+	  float   for kinds that stand in water: { water = its depth, with a little to spare; pad = the
+	          floating part's height at scale 1 }. A small one is lifted until it floats.
 	  rock    degrees the whole thing jiggles while peeking
 ]]
 
@@ -40,6 +42,7 @@ export type Kind = {
 	puff: Color3,
 	sway: number,
 	rock: number?,
+	float: { water: number, pad: number }?,
 	groups: { [string]: Pose },
 }
 
@@ -175,6 +178,7 @@ HidingSpots.KINDS = {
 	Lily = {
 		layer = 3,
 		noun = "lily pad",
+		float = { water = 0.72, pad = 0.5 },
 		scale = 0.95,
 		puff = Color3.fromHex("A5DDB4"),
 		sway = 0.4,

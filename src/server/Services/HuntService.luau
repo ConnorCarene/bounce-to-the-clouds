@@ -197,7 +197,10 @@ local function buildProp(kind: string, scale: number, ground: Vector3, tell: str
 		end
 	end
 	model:ScaleTo(model:GetScale() * scale * HidingSpots.KINDS[kind].scale)
-	model:PivotTo(CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0))
+	-- A floating kind sits on the water, however small it is.
+	local float = HidingSpots.KINDS[kind].float
+	local lift = if float then math.max(0, float.water - float.pad * model:GetScale()) else 0
+	model:PivotTo(CFrame.new(ground + Vector3.new(0, lift, 0)) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0))
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("CloudScale", scale)
 	model:SetAttribute("Tell", tell)
