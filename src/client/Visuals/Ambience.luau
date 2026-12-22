@@ -9,7 +9,7 @@
 	- Smoke from chimneys, mist at the foot of waterfalls (found by name).
 	- Cloud wisps drifting round every island just under the rim, and over the hub's cloud floor.
 	- Flocks of little birds circling over the plaza, the lake and the islands (client parts).
-	- Leaves falling round you on floor 2 (autumn), petals on floor 1 (spring).
+	- Leaves falling round you on floor 2 (autumn), petals on floors 1 (spring) and 3.
 
 	Phone budget: everything far away is switched off (emitters disabled, nothing moved), checked
 	every CullEvery seconds. In Studio the per-frame cost is kept in the LocalPlayer attribute
@@ -419,6 +419,7 @@ function Ambience.start()
 	local fallBox = anchor("FallBox", CFrame.new(0, -500, 0), fallCfg.Box)
 	local leaves = fallEmitters(fallBox, fallCfg.Leaf, fallCfg.Leaves, 0.55, 0.85)
 	local petals = fallEmitters(fallBox, fallCfg.Petal, fallCfg.Petals, 0.35, 0.5)
+	local blossom = fallEmitters(fallBox, fallCfg.Petal, fallCfg.Blossom, 0.35, 0.5)
 
 	local function cameraPos(): Vector3
 		local camera = Workspace.CurrentCamera
@@ -449,7 +450,10 @@ function Ambience.start()
 			end
 			local floor = SkyThemes.floorPosition(eye.Y)
 			for _, e in leaves do
-				e.Enabled = floor >= 1.6
+				e.Enabled = floor >= 1.6 and floor <= 2.4
+			end
+			for _, e in blossom do
+				e.Enabled = floor > 2.4
 			end
 			for _, e in petals do
 				e.Enabled = floor <= 1.4

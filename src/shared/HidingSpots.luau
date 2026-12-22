@@ -148,8 +148,8 @@ HidingSpots.KINDS = {
 		sway = 0,
 		rock = 2,
 		groups = {
-			TellHead = { hide = Vector3.new(0, -1.25, 0) },
-			TellFace = { hide = Vector3.new(0, -1.25, 0) },
+			TellHead = { slide = Vector3.new(0, 0.4, 0), hide = Vector3.new(0, -1.25, 0) },
+			TellFace = { slide = Vector3.new(0, 0.4, 0), hide = Vector3.new(0, -1.25, 0) },
 		},
 	},
 	-- The umbrella tips back; whoever was up inside it drops down to look.

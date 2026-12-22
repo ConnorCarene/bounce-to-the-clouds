@@ -57,8 +57,8 @@ local TERRAIN_COLORS = {
 	[Enum.Material.Sand] = Color3.fromRGB(176, 226, 228),
 }
 
-local WOOD = Color3.fromRGB(217, 180, 140)
-local WOOD_DARK = Color3.fromRGB(190, 150, 112)
+local WOOD = Color3.fromRGB(236, 190, 138)
+local WOOD_DARK = Color3.fromRGB(212, 160, 112)
 local ROPE = Color3.fromRGB(246, 231, 207)
 local CLOUD = Color3.fromRGB(250, 251, 255)
 local CLOUD_SHADE = Color3.fromRGB(224, 228, 248)

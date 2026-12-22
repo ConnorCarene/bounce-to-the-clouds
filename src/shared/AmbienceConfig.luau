@@ -96,6 +96,12 @@ AmbienceConfig.Fall = {
 		{ color = Color3.fromRGB(255, 196, 214), rate = 2.5 },
 		{ color = Color3.fromRGB(255, 246, 236), rate = 1.8 },
 	},
+	-- Floor 3: petals again, in the rainbow's colours.
+	Blossom = {
+		{ color = Color3.fromRGB(206, 186, 255), rate = 1.6 },
+		{ color = Color3.fromRGB(176, 226, 255), rate = 1.2 },
+		{ color = Color3.fromRGB(255, 196, 222), rate = 1.2 },
+	},
 }
 
 -- Ambient sound. Beds are long loops that play everywhere at a volume set by where you are;

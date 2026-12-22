@@ -89,6 +89,8 @@ Config.SkySpring = {
 	Cooldown = 2,
 	-- The server accepts an arrival within this distance of the flight's target, studs.
 	ArrivalTolerance = 12,
+	-- ...and waits this long for a laggy character to get there before turning it down, seconds.
+	ArrivalGrace = 1.5,
 	-- A flight that hasn't reported its arrival this long after it should have ended is checked anyway.
 	-- Generous, because a streaming pause on the player's device holds the flight back.
 	ArrivalGrace = 4,
@@ -659,10 +661,10 @@ Config.SkyThemes = {
 			atmosphere = {
 				Color = Color3.fromRGB(214, 210, 246),
 				Decay = Color3.fromRGB(150, 150, 214),
-				Density = 0.27,
+				Density = 0.32,
 				Offset = 0.25,
 				Glare = 0.2,
-				Haze = 0.6,
+				Haze = 1.3,
 			},
 			lighting = {
 				Ambient = Color3.fromRGB(92, 88, 108),

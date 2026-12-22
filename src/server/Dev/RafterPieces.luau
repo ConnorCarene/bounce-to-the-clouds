@@ -105,10 +105,9 @@ local function slide(kit, layout, parent: Instance, routeZones: Instance)
 			Color = CLOUD,
 			Parent = m,
 		})
-		if isSlide then
-			bed:SetAttribute("SlideSpeed", spec.speed)
-			CollectionService:AddTag(bed, "Slide")
-		end
+		-- The run-out still carries you, gently, onto the meadow.
+		bed:SetAttribute("SlideSpeed", if isSlide then spec.speed else spec.speed * 0.55)
+		CollectionService:AddTag(bed, "Slide")
 		local w = spec.width / #strips
 		for i in strips do
 			ghost(kit, {

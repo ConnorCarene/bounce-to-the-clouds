@@ -354,7 +354,20 @@ local function finishFlight(player: Player)
 		endFlight(player)
 		return
 	end
+	if flight.arriving then
+		return
+	end
+	flight.arriving = true
+	-- The message can overtake the character's last moves: give its position a moment to catch up.
 	local distance = (root.Position - flight.target).Magnitude
+	local waited = 0
+	while distance > Config.SkySpring.ArrivalTolerance and waited < Config.SkySpring.ArrivalGrace do
+		waited += task.wait()
+		if flights[player] ~= flight or not root.Parent then
+			return
+		end
+		distance = (root.Position - flight.target).Magnitude
+	end
 	if distance > Config.SkySpring.ArrivalTolerance then
 		reject(player, string.format("arrival %.0f studs from the target", distance))
 		return
