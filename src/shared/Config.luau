@@ -90,7 +90,7 @@ Config.SkySpring = {
 	-- The server accepts an arrival within this distance of the flight's target, studs.
 	ArrivalTolerance = 12,
 	-- ...and waits this long for a laggy character to get there before turning it down, seconds.
-	ArrivalGrace = 1.5,
+	ArrivalCatchUp = 1.5,
 	-- A flight that hasn't reported its arrival this long after it should have ended is checked anyway.
 	-- Generous, because a streaming pause on the player's device holds the flight back.
 	ArrivalGrace = 4,

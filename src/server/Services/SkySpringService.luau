@@ -361,7 +361,7 @@ local function finishFlight(player: Player)
 	-- The message can overtake the character's last moves: give its position a moment to catch up.
 	local distance = (root.Position - flight.target).Magnitude
 	local waited = 0
-	while distance > Config.SkySpring.ArrivalTolerance and waited < Config.SkySpring.ArrivalGrace do
+	while distance > Config.SkySpring.ArrivalTolerance and waited < Config.SkySpring.ArrivalCatchUp do
 		waited += task.wait()
 		if flights[player] ~= flight or not root.Parent then
 			return
@@ -492,10 +492,10 @@ local function checkPlayer(player: Player, now: number)
 			-- after that message, so wait for it to settle on the target (or SettleSeconds) first.
 			local settled = (position - flight.target).Magnitude < 2
 			if settled or now > flight.reportedAt + Config.SkySpring.SettleSeconds then
-				finishFlight(player)
+				task.spawn(finishFlight, player) -- it can wait for a laggy character
 			end
 		elseif now > flight.startedAt + flight.duration + Config.SkySpring.ArrivalGrace then
-			finishFlight(player)
+			task.spawn(finishFlight, player)
 		end
 		return
 	end
