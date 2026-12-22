@@ -74,16 +74,19 @@ TrainingConfig.Game = {
 	Board tiers, cheapest first. Tier 1 is free and every player starts with it. Buying the next
 	tier costs Coins (EconomyService) and swaps your board's look. Add a tier by adding a row.
 
-	Look.Kind picks the builder in TrainingService: "Plank" (a deck on four posts), "Coil" (a deck
-	on springs) or "Trampoline" (a mat in a ring frame). Only the Wooden Board has its real look;
-	the others are PLACEHOLDER looks until the art pass (design-plan.md week 6: "the 4 springboard
-	tiers"). Multipliers are the design plan's; costs are re-scaled to the x50-a-floor economy
+	Model names the board's mesh model in ServerStorage.Springboards (made in Blender: see
+	docs/springboard-models.md), and DeckHeight is the height of its deck top in studs. If that model
+	is missing, Look.Kind picks a stand-in built from parts: "Plank" (a deck on four posts), "Coil"
+	(a deck on springs) or "Trampoline" (a mat in a ring frame); stand-ins use Placement.DeckHeight.
+	Look's colours also paint the board's sign. Multipliers are the design plan's; costs are re-scaled to the x50-a-floor economy
 	(Config.Economy.FloorBase) so each tier takes a few minutes of the income of the floor you buy
 	it on. First guesses: tune in playtests.
 ]]
 TrainingConfig.Boards = {
 	{
 		Name = "Wooden Board",
+		Model = "WoodenBoard",
+		DeckHeight = 1.6,
 		Cost = 0,
 		Multiplier = 1,
 		Look = {
@@ -97,6 +100,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Coil Spring",
+		Model = "CoilSpring",
+		DeckHeight = 2.8,
 		Cost = 250,
 		Multiplier = 3,
 		Look = {
@@ -110,6 +115,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Trampoline",
+		Model = "Trampoline",
+		DeckHeight = 2.3,
 		Cost = 50_000,
 		Multiplier = 10,
 		Look = {
@@ -123,6 +130,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Spring Stack",
+		Model = "SpringStack",
+		DeckHeight = 3.3,
 		Cost = 3e6,
 		Multiplier = 35,
 		Look = {
@@ -136,6 +145,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Jet Spring",
+		Model = "JetSpring",
+		DeckHeight = 3.4,
 		Cost = 150e6,
 		Multiplier = 120,
 		Look = {
@@ -149,6 +160,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Comet Coil",
+		Model = "CometCoil",
+		DeckHeight = 3.62,
 		Cost = 7.5e9,
 		Multiplier = 400,
 		Look = {
@@ -162,6 +175,8 @@ TrainingConfig.Boards = {
 	},
 	{
 		Name = "Star Spring",
+		Model = "StarSpring",
+		DeckHeight = 4.0,
 		Cost = 400e9,
 		Multiplier = 1500,
 		Look = {
@@ -189,6 +204,7 @@ TrainingConfig.Sounds = {
 TrainingConfig.Placement = {
 	Offset = Vector3.new(-5.5, 0, 4.5),
 	Size = Vector2.new(7, 7),
+	-- Deck top of the stand-in boards (a mesh board has its own DeckHeight, above).
 	DeckHeight = 1.6,
 	-- How high your character bobs above the deck while training, and the extra hop on a hit (studs).
 	Bob = 1.2,
@@ -196,6 +212,16 @@ TrainingConfig.Placement = {
 	-- Seconds per idle bob.
 	BobSeconds = 0.6,
 }
+
+-- Deck height of a tier's board: its model's DeckHeight, or the stand-in's when the model isn't
+-- in ServerStorage.Springboards (`hasModel` false).
+function TrainingConfig.deckHeight(tier: number?, hasModel: boolean?): number
+	local board = TrainingConfig.board(tier)
+	if hasModel ~= false and board.DeckHeight then
+		return board.DeckHeight
+	end
+	return TrainingConfig.Placement.DeckHeight
+end
 
 -- The board tier for a tier number that may be out of range (clamped to the table).
 function TrainingConfig.board(tier: number?)

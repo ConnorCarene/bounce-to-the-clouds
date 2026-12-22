@@ -85,6 +85,10 @@ local root: BasePart? = nil
 local standCf: CFrame? = nil
 local hop = 0
 local bobClock = 0
+-- The board you're training on, and how low you must be (studs above the deck) before its pad
+-- starts to squash.
+local boardModel: Model? = nil
+local SQUASH_LIFT = 0.7
 local steppedConnection: RBXScriptConnection? = nil
 -- Studio only: Workspace attribute TrainAutoplay = "perfect" | "good" | "miss" taps for you.
 local autoplay = RunService:IsStudio()
@@ -470,13 +474,18 @@ local function tap()
 	remote:FireServer("tap", s.angle, seq)
 	TrainingConfig.apply(s, result)
 	hop = 1
+	if boardModel then
+		-- A hit: the board's springs and effects pop (SpringboardMotion).
+		boardModel:SetAttribute("HitAt", os.clock())
+		boardModel:SetAttribute("HitPerfect", result == "perfect")
+	end
 	showResult(result)
 	refreshLabels()
 	drawZone(true)
 end
 
--- The deck's stand point for this player's board.
-local function findStand(): CFrame?
+-- This player's board model (its pivot is the deck's stand point at plot level).
+local function findBoard(): Model?
 	local index = player:GetAttribute("PlotIndex")
 	local graybox = Workspace:FindFirstChild("Graybox")
 	local hub = graybox and graybox:FindFirstChild("Hub")
@@ -486,10 +495,7 @@ local function findStand(): CFrame?
 	end
 	for _, plot in plots:GetChildren() do
 		if plot:GetAttribute("PlotIndex") == index then
-			local model = plot:FindFirstChild("Springboard") :: Model?
-			if model then
-				return model:GetPivot()
-			end
+			return plot:FindFirstChild("Springboard") :: Model?
 		end
 	end
 	return nil
@@ -499,12 +505,17 @@ local function holdCharacter(): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local r = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local base = findStand()
-	if not humanoid or not r or not base then
+	local model = findBoard()
+	if not humanoid or not r or not model then
 		return false
 	end
 	root = r
-	standCf = base * CFrame.new(0, TrainingConfig.Placement.DeckHeight + humanoid.HipHeight + r.Size.Y / 2, 0)
+	boardModel = model
+	local deckHeight = model:GetAttribute("DeckHeight")
+	if type(deckHeight) ~= "number" then
+		deckHeight = TrainingConfig.Placement.DeckHeight
+	end
+	standCf = model:GetPivot() * CFrame.new(0, deckHeight + humanoid.HipHeight + r.Size.Y / 2, 0)
 	r.Anchored = true
 	r.AssemblyLinearVelocity = Vector3.zero
 	r.CFrame = standCf :: CFrame
@@ -521,6 +532,10 @@ local function releaseCharacter()
 		end
 	end
 	standCf = nil
+	if boardModel then
+		boardModel:SetAttribute("Squash", nil)
+		boardModel = nil
+	end
 end
 
 local function step(dt: number)
@@ -560,7 +575,17 @@ local function step(dt: number)
 		hop = math.max(0, hop - dt * 2.2)
 		local bob = math.abs(math.sin(bobClock * math.pi / place.BobSeconds)) * place.Bob
 		local lift = bob + place.HitHop * math.sin(hop * math.pi)
-		r.CFrame = (standCf :: CFrame) * CFrame.new(0, lift, 0)
+		-- The board's pad squashes while you're low on it, and you sink with it
+		-- (src/client/Visuals/SpringboardMotion draws the squash).
+		local squash = math.clamp(1 - lift / SQUASH_LIFT, 0, 1)
+		local drop = 0
+		local model = boardModel
+		if model and model.Parent then
+			model:SetAttribute("Squash", squash)
+			local d = model:GetAttribute("Drop")
+			drop = if type(d) == "number" then d * squash else 0
+		end
+		r.CFrame = (standCf :: CFrame) * CFrame.new(0, lift - drop, 0)
 	end
 end
 
@@ -755,7 +780,15 @@ function TrainingGame.start()
 			if active then
 				-- The board was rebuilt: stand on the new one.
 				releaseCharacter()
-				task.defer(holdCharacter)
+				task.spawn(function()
+					-- The new board may take a moment to arrive.
+					for _ = 1, 20 do
+						if not active or holdCharacter() then
+							return
+						end
+						task.wait(0.05)
+					end
+				end)
 			end
 		elseif kind == "refused" then
 			Toast.show(payload)

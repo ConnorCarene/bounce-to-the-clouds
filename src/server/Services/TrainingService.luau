@@ -7,6 +7,12 @@
 	every hit gives Bounce through SkySpringService.setBounce. Buying the next tier spends Coins
 	through EconomyService and rebuilds the board in its new look.
 
+	Each tier's look is a mesh model in ServerStorage.Springboards, named by TrainingConfig's
+	Model (docs/springboard-models.md). Its MeshParts carry a Group attribute (Base, Spring, Pad,
+	Spin, Orbit, Glow, Needle) that src/client/Visuals/SpringboardMotion animates. If a model is
+	missing, the board is built from parts instead (Look.Kind). Either way the board model gets an
+	invisible "Deck" part to stand on and hold the Train prompt, and a DeckHeight attribute.
+
 	The game state (TrainingConfig.State) runs on both sides from the same seed. The client plays
 	it and reports each tap with the hand's angle; the server keeps its own copy, moved on by its
 	own clock, and only believes a tap whose angle is within TrainingConfig.Game.Tolerance seconds
@@ -26,6 +32,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Income = require(ReplicatedStorage.Shared.Income)
@@ -89,22 +96,55 @@ end
 	Builds a board model. `base` is the centre of the board's footprint at plot level, facing the
 	plaza. Every look has a "Deck" part (the top you stand on) and a "Sign" part holding the label.
 ]]
+local function boardTemplate(board): Model?
+	local folder = ServerStorage:FindFirstChild("Springboards")
+	local template = folder and board.Model and folder:FindFirstChild(board.Model)
+	return if template and template:IsA("Model") then template else nil
+end
+
 local function buildBoard(base: CFrame, tierIndex: number): Model
 	local board = TrainingConfig.board(tierIndex)
 	local look = board.Look
 	local place = TrainingConfig.Placement
-	local w, d, h = place.Size.X, place.Size.Y, place.DeckHeight
+	local template = boardTemplate(board)
+	local w, d = place.Size.X, place.Size.Y
+	local h = TrainingConfig.deckHeight(tierIndex, template ~= nil)
 
 	local model = Instance.new("Model")
 	model.Name = BOARD_NAME
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("BoardTier", tierIndex)
+	model:SetAttribute("DeckHeight", h)
 
 	local deckThickness = 0.5
 	local deckCf = base * CFrame.new(0, h - deckThickness / 2, 0)
 	local deck: BasePart
 
-	if look.Kind == "Trampoline" then
+	if template then
+		-- The Blender-made board. Its pivot is the ground point under its centre, facing -Z (the
+		-- plaza). Meshes don't collide: an invisible deck and body do.
+		local mesh = template:Clone()
+		mesh.Name = "Look"
+		mesh:PivotTo(base)
+		for name, value in template:GetAttributes() do
+			model:SetAttribute(name, value)
+		end
+		mesh.Parent = model
+		deck = part({
+			Name = "Deck",
+			Size = Vector3.new(w - 1, 0.4, d - 1),
+			CFrame = base * CFrame.new(0, h - 0.2, 0),
+			Transparency = 1,
+			Parent = model,
+		})
+		part({
+			Name = "Body",
+			Size = Vector3.new(4, h - 0.4, 4),
+			CFrame = base * CFrame.new(0, (h - 0.4) / 2, 0),
+			Transparency = 1,
+			Parent = model,
+		})
+	elseif look.Kind == "Trampoline" then
 		-- A round mat inside a ring frame, on short legs.
 		deck = part({
 			Name = "Deck",
@@ -271,6 +311,13 @@ local function boardOf(plot: BasePart): Model?
 	return plot:FindFirstChild(BOARD_NAME) :: Model?
 end
 
+-- The deck top's height above the plot for the board on `plot` now.
+local function deckHeightOf(plot: BasePart): number
+	local board = boardOf(plot)
+	local h = board and board:GetAttribute("DeckHeight")
+	return if type(h) == "number" then h else TrainingConfig.Placement.DeckHeight
+end
+
 local startTraining: (Player, BasePart) -> ()
 
 -- Makes sure `plot` shows `tierIndex`'s board (rebuilds only when the tier changed).
@@ -395,8 +442,7 @@ startTraining = function(player: Player, plot: BasePart)
 	player:SetAttribute("Training", true)
 
 	-- Stand them on the deck, facing the plaza.
-	local place = TrainingConfig.Placement
-	character:PivotTo(boardBase(plot) * CFrame.new(0, place.DeckHeight + humanoid.HipHeight + 1.6, 0))
+	character:PivotTo(boardBase(plot) * CFrame.new(0, deckHeightOf(plot) + humanoid.HipHeight + 1.6, 0))
 
 	remote:FireClient(player, "start", snapshot(player, session))
 	print(string.format("[Training] %s started on %s", player.Name, TrainingConfig.board(tierOf(player)).Name))
@@ -497,7 +543,7 @@ local function upgrade(player: Player)
 	if session and character then
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local hip = if humanoid then humanoid.HipHeight else 2
-		character:PivotTo(boardBase(session.plot) * CFrame.new(0, TrainingConfig.Placement.DeckHeight + hip + 1.6, 0))
+		character:PivotTo(boardBase(session.plot) * CFrame.new(0, deckHeightOf(session.plot) + hip + 1.6, 0))
 	end
 	remote:FireClient(player, "board", boardInfo(player))
 	toast(
