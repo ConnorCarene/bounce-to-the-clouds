@@ -47,12 +47,31 @@
 	but only solid part of the time. Pads carry `prism` = "A" or "B"; the two groups blink in turn
 	(Config.PrismBridge, src/client/Movement/PrismBridges).
 
+	Rides (floor 1's climbs, src/shared/MeadowClimbs): something carries you to the pad. "Toss" is
+	where a bounce cloud throws you, "Wheel" the pad you jump to off the mill wheel. The audit checks
+	their numbers, not a gap.
+
+	Pads can be turned (`yaw`, radians about the vertical; MeadowClimbs lays pads round a cliff). `gap`,
+	`toLocal`, `toWorld` and `bounds` below allow for that.
+
 	Directions are compass words: N is -Z (away from the plaza), S is +Z, E is +X, W is -X.
 ]]
 
 local ObbyKit = {}
 
-export type Band = "Safe" | "Standard" | "Tight" | "SprintSafe" | "SprintStandard" | "SprintTight" | "Beam" | "DoubleSafe" | "DoubleStandard" | "DoubleTight"
+export type Band =
+	"Safe"
+	| "Standard"
+	| "Tight"
+	| "SprintSafe"
+	| "SprintStandard"
+	| "SprintTight"
+	| "Beam"
+	| "DoubleSafe"
+	| "DoubleStandard"
+	| "DoubleTight"
+	| "Toss"
+	| "Wheel"
 
 export type Pad = {
 	name: string,
@@ -60,6 +79,7 @@ export type Pad = {
 	z: number,
 	sx: number,
 	sz: number,
+	yaw: number?,
 	top: number,
 	color: string?,
 	band: Band?, -- the band of the jump that lands on this pad
@@ -85,6 +105,8 @@ ObbyKit.Bands = {
 	DoubleTight = { gap = 12.5, landing = 4, maxRise = 10, minGap = 2, maxGap = 14, minLanding = 4, double = true },
 	-- A walk, not a jump: onto or off a string bridge.
 	Beam = { gap = 0, landing = 2, maxRise = 0, minGap = 0, maxGap = 0, minLanding = 2, walk = true },
+	Toss = { gap = 0, landing = 8, maxRise = 36, minGap = 15, maxGap = 80, minLanding = 8, ride = true },
+	Wheel = { gap = 0, landing = 8, maxRise = 36, minGap = 0, maxGap = 80, minLanding = 8, ride = true },
 }
 
 -- Sprint gaps need this much run-up (studs) on the take-off pad, along the jump.
@@ -116,6 +138,56 @@ local DIRS = {
 	W = Vector3.new(-1, 0, 0),
 }
 ObbyKit.Dirs = DIRS
+
+-- World x, z (as a Vector3 at y 0) of a point `along` and `across` a pad's own axes from its middle.
+function ObbyKit.toWorld(pad, along: number, across: number): Vector3
+	local yaw = pad.yaw or 0
+	local c, s = math.cos(yaw), math.sin(yaw)
+	return Vector3.new(pad.x + along * c + across * s, 0, pad.z - along * s + across * c)
+end
+
+-- The other way: how far along and across the pad world x, z is from its middle.
+function ObbyKit.toLocal(pad, x: number, z: number): (number, number)
+	local yaw = pad.yaw or 0
+	local c, s = math.cos(yaw), math.sin(yaw)
+	local dx, dz = x - pad.x, z - pad.z
+	return dx * c - dz * s, dx * s + dz * c
+end
+
+local function corners(pad): { Vector3 }
+	local hx, hz = pad.sx / 2, pad.sz / 2
+	return {
+		ObbyKit.toWorld(pad, -hx, -hz),
+		ObbyKit.toWorld(pad, hx, -hz),
+		ObbyKit.toWorld(pad, hx, hz),
+		ObbyKit.toWorld(pad, -hx, hz),
+	}
+end
+
+-- The straight box round a pad, seen from above.
+function ObbyKit.bounds(pad): { minX: number, maxX: number, minZ: number, maxZ: number }
+	local b = { minX = math.huge, maxX = -math.huge, minZ = math.huge, maxZ = -math.huge }
+	for _, p in corners(pad) do
+		b.minX, b.maxX = math.min(b.minX, p.X), math.max(b.maxX, p.X)
+		b.minZ, b.maxZ = math.min(b.minZ, p.Z), math.max(b.maxZ, p.Z)
+	end
+	return b
+end
+
+-- The gap between two pads seen from above, either of them turned. 0 if they touch or overlap (a
+-- corner of one inside the other; pads never cross without that).
+function ObbyKit.gap(a, b): number
+	local best = math.huge
+	for _, pair in { { a, b }, { b, a } } do
+		local pad = pair[1]
+		for _, p in corners(pair[2]) do
+			local x, z = ObbyKit.toLocal(pad, p.X, p.Z)
+			local dx, dz = math.max(math.abs(x) - pad.sx / 2, 0), math.max(math.abs(z) - pad.sz / 2, 0)
+			best = math.min(best, math.sqrt(dx * dx + dz * dz))
+		end
+	end
+	return best
+end
 
 -- The largest gap `band` allows at `rise` (linear between the table's rows; nil above its last row).
 function ObbyKit.maxGapFor(band: Band, rise: number): number?

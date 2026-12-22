@@ -262,7 +262,6 @@ QuestConfig.Daily = {
 			kind = "catch",
 			count = 2,
 			zone = { "Spur", "Summit" },
-			minLayer = 2, -- floor 1's Spur and Summit can't be climbed yet
 			reward = { feathers = 2 },
 		},
 		{
@@ -271,7 +270,6 @@ QuestConfig.Daily = {
 			kind = "catch",
 			count = 1,
 			zone = "Summit",
-			minLayer = 2,
 			reward = { feathers = 3 },
 		},
 		{

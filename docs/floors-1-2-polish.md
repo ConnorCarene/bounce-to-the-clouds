@@ -8,7 +8,7 @@ Branch `floors-1-2-polish`, off `floor3-rainbow-rafters`.
 - **Decoys:** a critter that hides near a wall or a wide prop now looks further out (`Config.Hunt.DecoyFarRadius`)
   for its decoys, on dry, open ground, before settling for a small one.
 - **Strays, Sky Showers and dailies** only use places players can reach (`Layouts.openZones`). Windmill and
-  Hilltop join by themselves once their stages are built.
+  Hilltop joined once their climbs were built (docs/floor1-climbs.md).
 - **Bounce clouds** have blue puffs. White ones on the ground are where critters hide.
 - **Flitwing's** string tail trails behind it.
 - **Safe ground** reaches under the Loop's first stones (`SafeZone_LoopApproach`), so walking up to the start

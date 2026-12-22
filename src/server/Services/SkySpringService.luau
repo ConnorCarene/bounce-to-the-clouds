@@ -293,8 +293,8 @@ local function startReturn(player: Player, from: Vector3, cloud: BasePart)
 	})
 end
 
--- Layer 2's lift cloud: back up to the Summit's rest pad, for a player whose checkpoint it is
--- (they reached it and fell). Server-checked: the checkpoint must be the cloud's LiftTo part, on the
+-- The lift clouds: back up to a climb's rest pad, for a player whose checkpoint it is
+-- (they reached it and fell). Server-checked: the checkpoint must be one of the cloud's LiftTo parts (comma-separated), on the
 -- same layer, and they mustn't be carrying a critter. Same path as a return ride (under, up past
 -- the pad's south edge, onto it).
 local liftWarnedAt: { [Player]: number } = {}
@@ -310,10 +310,10 @@ local function startLift(player: Player, from: Vector3, cloud: BasePart, now: nu
 	if
 		not checkpoint
 		or not checkpoint.Parent
-		or checkpoint.Name ~= wanted
+		or not table.find(string.split(wanted or "", ","), checkpoint.Name)
 		or checkpoint:GetAttribute("Layer") ~= cloud:GetAttribute("Layer")
 	then
-		warnOnce("The lift only goes to the Summit rest pad once you've reached it")
+		warnOnce("The lift only goes to a rest pad once you've reached it")
 		return
 	end
 	if CarryService.isCarrying(player) then
@@ -322,8 +322,8 @@ local function startLift(player: Player, from: Vector3, cloud: BasePart, now: nu
 	end
 	local target = Vector3.new(checkpoint.Position.X, topOf(checkpoint) + standHeight(player), checkpoint.Position.Z)
 	local peak = target.Y + Config.SkySpring.ReturnPeakAbove
-	-- It rises beside the pad on the cloud's side (LiftApproach, out from the peak), clear of the rock.
-	local side = cloud:GetAttribute("LiftApproach")
+	-- It rises beside the pad on its open side (LiftApproach, on the pad or the cloud), clear of the rock.
+	local side = checkpoint:GetAttribute("LiftApproach") or cloud:GetAttribute("LiftApproach")
 	if typeof(side) ~= "Vector3" or side.Magnitude < 0.01 then
 		side = Vector3.new(0, 0, 1)
 	end

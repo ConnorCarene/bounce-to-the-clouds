@@ -14,7 +14,7 @@ Floor 1 is one horseshoe of hills round a cloud lake, open to the south where th
 | **Windmill** (Spur) | y 300 | north arc, center (470, −1330) | windmill hill, barn, wheat, ponds with falls off the outer rim, Spur ledge on the cliff lip above Daisy, the Sky Swing on the north rim |
 | **Hilltop** (Summit) | y 500 | east leg, center (1080, −640) | the summit hill and pavilion, pines, a lake, Summit ledge on the cliff lip above Windmill, the Hill Slide start on the south tip |
 
-- **Cliffs** (`Layouts.Layer1.cliffs`): a solid rock column where each upper plateau overhangs the one below (Windmill over Daisy's north arm, Hilltop over Windmill's east end). The Spur and Summit ledges sit on the lip, with the lower plateau's gate 28 studs out from the cliff foot, where Connor's stages will climb.
+- **Cliffs** (`Layouts.Layer1.cliffs`): a solid rock column where each upper plateau overhangs the one below (Windmill over Daisy's north arm, Hilltop over Windmill's east end). The Spur and Summit ledges sit on the lip, with the lower plateau's gate 28 studs out from the cliff foot, where the climbs start (docs/floor1-climbs.md).
 - **Inner rims face the lake; sub-islands float off the outer rims.** Each plateau has 8 flat hiding spots (`hideSpots`), and the spawn markers still hop between them (HideGroup).
 - **Clouds everywhere:** cloud shrubs and meadows on every plateau, cloud banks that roll along the lip and spill down the outer cliffs and the cliff faces (`IslandBuilder` `cloudBanks`), and a dense puff lake.
 - **Ways down:** the old safe path and fast drop are gone on floor 1. Off each upper plateau a short walkway ends over the plateau below ("walk off the end: a long drop to Daisy/Windmill"); it's a route zone, so a carried critter rides down with you. Off Daisy, the Lake Leap dock and the cloud hops, or the Loop stones.
@@ -80,9 +80,9 @@ Each plateau has a **Cloud Mailbox** next to its checkpoint terrace (tag `Deposi
 
 ## Known gaps (layout B)
 
-- The Spur and Summit stages still don't exist, so Windmill and Hilltop are only reachable by teleport in Studio (or the slide/way-down going the other way). The gates and ledges are where the stages will go.
+- The Spur and Summit climbs were added on 2026-12-22: docs/floor1-climbs.md. Notes below that call them missing are older.
 - The Hill Slide leaves your checkpoint on the Summit ledge; you land on the plaza edge, so it doesn't matter yet.
-- Strays, Sky Shower stars and the Spur/Summit daily quests skip Windmill and Hilltop until their stages exist (`Layouts.openZones`, `minLayer` in `QuestConfig`).
+- Strays, Sky Shower stars and the Spur/Summit daily quests use Windmill and Hilltop now that the climbs exist (`Layouts.openZones`).
 - Graybox art: the mailboxes, mound, hop pads, slide and swing are simple parts; the cloud lake reads as a flat white field from high up, and the cloud floor still ends in straight edges.
 
 ---
@@ -124,8 +124,8 @@ The island centers are worked out in `Layouts.Layer1` (`islandCenters`): Daisy's
 ## The course
 
 - **Loop (Daisy Loop):** start pad just north of the plot ring, past plot 1 (−60, −190). A switchback of 4 rows of 8 Safe-band stones (gaps 3.5, every stone 3 up) along Daisy's south cliff, the rows alternating between z −190 and −178.5. The end of each of the first three rows is a rest pad and checkpoint. A twist stone at the top turns north, then a flat step onto Daisy's south terrace at 100 (34 jumps). Playtest: falling off a row returns you to the last rest pad. Arch and zone board by the start pad.
-- **Spur (Windmill Spur):** stage not built yet (Connor is designing it). It will climb 200 studs from Daisy's east gate to Windmill's west terrace `SpurLedge`.
-- **Summit (Hilltop Summit):** stage not built yet. It will climb 200 studs from Windmill's north gate to Hilltop's south terrace `SummitLedge`.
+- **Spur (Windmill Spur):** 200 studs from Daisy's east gate to Windmill's west terrace `SpurLedge` (docs/floor1-climbs.md).
+- **Summit (Hilltop Summit):** 200 studs from Windmill's north gate to Hilltop's south terrace `SummitLedge` (docs/floor1-climbs.md).
 - **Ways down:** from Hilltop, a long, almost flat wooden bridge south (60 studs east of where the Summit will climb) out over Windmill; walk off its end and drop about 200 studs onto Windmill. From Windmill, the same west onto Daisy. From Daisy, the safe path (a bridge off the south-east rim that ends 92 studs over the hub ground near plot 3: walk off and drop home) or the fast drop (off Daisy's south gate, 4 jumps down, then step off its exit pad and drop home). The home drops are route zones too (`homeDrops`). The drops are route zones, so a carried critter rides down with you. Playtest: walked off Windmill's bridge, landed on Daisy 2 seconds later and the checkpoint switched to Daisy.
 - **Stray nooks:** until the stages exist, the Spur's and Summit's strays wait on the meadow near each landing terrace.
 - **Audits pass:** `audit(1)` (Loop, all Safe), `auditZones(1)` (no Spur or Summit jumps until the stages are built), `auditFastDrop(1)` (all Standard, 42+ studs from the safe path).
@@ -151,6 +151,6 @@ The island centers are worked out in `Layouts.Layer1` (`islandCenters`): Daisy's
 
 ## Known gaps
 
-- The Spur and Summit stages aren't built (Connor's), so Windmill and Hilltop can only be reached in Studio for now (teleport). Their timing targets (Spur ~1.5×, Summit ~2× the Loop) wait on the stages.
+- The Spur's and Summit's timing targets (Spur ~1.5×, Summit ~2× the Loop) need a playtest.
 - The Loop's start pad is about 190 studs from the plaza now (a 12-second walk).
 - First-pass art: the landing terraces are plain stone slabs, waterfalls are flat sheets, the stones are colored by role, and the cloud sea ends in a straight edge.

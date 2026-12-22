@@ -6,13 +6,14 @@
 	only those tests. Results are saved after every test to CourseTestResults (JSON); CourseTestStatus
 	is "running" or "done". Every test has a hard timeout, and every jump its own few seconds.
 
-	L1_Loop, L2_Loop, L2_Spur, L2_Summit   every jump and bridge of the zone, in order, each from the pad
+	L1_Loop, L1_Spur, L1_Summit, L2_Loop, L2_Spur, L2_Summit   every jump and bridge of the zone, in order, each from the pad
 	             before it (sprint only on Sprint bands, double jumps only on Double bands), two tries each
-	L1_LoopCarry   the same with a critter on your head: it must not drop
+	L1_LoopCarry, L1_SpurCarry, L1_SummitCarry   the same with a critter on your head: it must not drop
 
-	Layer 1's Spur and Summit have no stages yet. Layer 3's are in RaftersTests, which uses `course` too.
+	Bounce clouds and the mill wheel are ridden, not jumped (`toss`, `rideWheel`). Layer 3's are in RaftersTests, which uses `course` too.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +25,9 @@ local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 local CarryTests = require(script.Parent.CarryTests)
 local DoubleJump = require(script.Parent.Parent.Movement.DoubleJump)
+local MillWheel = require(script.Parent.Parent.Movement.MillWheel)
 local PrismBridges = require(script.Parent.Parent.Movement.PrismBridges)
+local PuffStones = require(script.Parent.Parent.Movement.PuffStones)
 local Sprint = require(script.Parent.Parent.Movement.Sprint)
 
 local CourseTests = {}
@@ -70,11 +73,13 @@ end
 
 local function within(pad, p: Vector3, inset: number): Vector3
 	local hx, hz = math.max(pad.sx / 2 - inset, 0), math.max(pad.sz / 2 - inset, 0)
-	return Vector3.new(math.clamp(p.X, pad.x - hx, pad.x + hx), pad.top, math.clamp(p.Z, pad.z - hz, pad.z + hz))
+	local x, z = ObbyKit.toLocal(pad, p.X, p.Z)
+	return ObbyKit.toWorld(pad, math.clamp(x, -hx, hx), math.clamp(z, -hz, hz)) + Vector3.new(0, pad.top, 0)
 end
 
 local function over(pad, p: Vector3, margin: number): boolean
-	return math.abs(p.X - pad.x) <= pad.sx / 2 + margin and math.abs(p.Z - pad.z) <= pad.sz / 2 + margin
+	local x, z = ObbyKit.toLocal(pad, p.X, p.Z)
+	return math.abs(x) <= pad.sx / 2 + margin and math.abs(z) <= pad.sz / 2 + margin
 end
 
 local function standOn(layout, pad, at: Vector3, look: Vector3): (Humanoid, BasePart, number)
@@ -86,9 +91,117 @@ local function standOn(layout, pad, at: Vector3, look: Vector3): (Humanoid, Base
 	return humanoid, root, stand
 end
 
+-- Put down on bounce cloud `a`: it must throw you onto `b` (which may throw you on at once).
+local function toss(layout, a, b): (boolean, string)
+	local humanoid, root = H.character()
+	player:RequestStreamAroundAsync(Vector3.new(b.x, b.top, b.z), 5)
+	if not built(layout, a.name) or not built(layout, b.name) then
+		return false, "not built"
+	end
+	local stand = H.standHeight(humanoid, root)
+	humanoid:MoveTo(root.Position)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = CFrame.new(a.x, a.top + stand + 1, a.z)
+	local start = os.clock()
+	while os.clock() - start < 4 do
+		step()
+		local p = root.Position
+		local feet = p.Y - stand
+		if over(b, p, 0) and math.abs(feet - b.top) < 0.6 and root.AssemblyLinearVelocity.Y < 5 then
+			return true, "landed"
+		end
+		if feet < a.top - 8 then
+			return false, "fell"
+		end
+	end
+	return false, "timeout"
+end
+
+-- From the boarding pad `a` up the mill wheel to pad `b`: onto a seat as it comes level, and off near
+-- the top of its quarter turn.
+local function rideWheel(layout, a, b): (boolean, string)
+	local wheel = CollectionService:GetTagged("MillWheel")[1] :: Model
+	if not wheel then
+		return false, "no wheel"
+	end
+	local frame = wheel:GetAttribute("Frame") :: CFrame
+	local edge = within(a, frame.Position, 1)
+	local humanoid, root, stand = standOn(layout, a, edge, (frame.Position - edge) * Vector3.new(1, 0, 1))
+	local function degrees(seat): number
+		return math.deg(MillWheel.angle(wheel, seat, Workspace:GetServerTimeNow())) % 360
+	end
+	local seat: Model? = nil
+	local start = os.clock()
+	while not seat and os.clock() - start < 6 do
+		step()
+		for _, m in wheel:GetChildren() do
+			if m:IsA("Model") and m.PrimaryPart and math.abs(degrees(m) - 232) < 2 then
+				seat = m
+			end
+		end
+	end
+	if not seat then
+		return false, "no seat came round"
+	end
+	local floor = (seat :: Model).PrimaryPart :: BasePart
+	humanoid:ChangeState(State.Jumping)
+	start = os.clock()
+	local boarded = false
+	local slip = 0
+	while os.clock() - start < 8 do
+		step()
+		local p = root.Position
+		if p.Y - stand < a.top - 10 then
+			return false, if boarded then "fell off the wheel" else "missed the seat"
+		end
+		if not boarded then
+			humanoid:MoveTo(floor.Position)
+			boarded = os.clock() - start > 0.3
+				and grounded(humanoid)
+				and ((p - floor.Position) * Vector3.new(1, 0, 1)).Magnitude < 5
+			if boarded then
+				humanoid:Move(Vector3.zero)
+				humanoid:MoveTo(p)
+				start = os.clock()
+			end
+			continue
+		end
+		-- Standing still from here on: the seat has to carry you by itself.
+		if os.clock() - start > 0.3 and slip == 0 then
+			slip = ((p - floor.Position) * Vector3.new(1, 0, 1)).Magnitude + 0.001
+		end
+		if degrees(seat) <= 152 then
+			break
+		end
+	end
+	if not boarded then
+		return false, "never boarded"
+	end
+	local drift = ((root.Position - floor.Position) * Vector3.new(1, 0, 1)).Magnitude - slip
+	humanoid:ChangeState(State.Jumping)
+	start = os.clock()
+	while os.clock() - start < 3 do
+		step()
+		local p = root.Position
+		humanoid:MoveTo(Vector3.new(b.x, p.Y, b.z))
+		if os.clock() - start > 0.3 and grounded(humanoid) and over(b, p, 1) then
+			return math.abs(p.Y - stand - b.top) < 1, string.format("landed, drifted %.1f on the seat", drift)
+		end
+		if p.Y - stand < b.top - 10 then
+			return false, string.format("missed the exit, drifted %.1f on the seat", drift)
+		end
+	end
+	return false, "timeout"
+end
+
 -- One jump (or bridge) from pad `a` to pad `b`. Returns whether it landed, and what happened.
 local function hop(layout, a, b): (boolean, string)
 	local band = ObbyKit.Bands[b.band]
+	if b.band == "Toss" then
+		return toss(layout, a, b)
+	elseif b.band == "Wheel" then
+		return rideWheel(layout, a, b)
+	end
 	local takeoff = within(a, Vector3.new(b.x, 0, b.z), 0.6)
 	local goal = within(b, takeoff, 1.5)
 	local flat = (goal - takeoff) * Vector3.new(1, 0, 1)
@@ -137,6 +250,14 @@ local function hop(layout, a, b): (boolean, string)
 	Sprint.setHeld(sprint)
 	humanoid:MoveTo(goal + dir * 6)
 	local start = os.clock()
+	-- A cloud that gives way is timed from when you step on it, not from the test's teleport.
+	for _, pad in { a, b } do
+		local stone = pad.puff and built(layout, pad.name)
+		if stone then
+			PuffStones.reset(stone)
+		end
+	end
+	local hops = player:GetAttribute("Hops") or 0
 	local jumpedAt: number? = nil
 	local doubled = false
 	local peak = -math.huge
@@ -163,6 +284,12 @@ local function hop(layout, a, b): (boolean, string)
 			humanoid:MoveTo(Vector3.new(edge.X, p.Y, edge.Z))
 		else
 			humanoid:MoveTo(Vector3.new(goal.X, p.Y, goal.Z))
+		end
+		-- Onto a bounce cloud: it throws you off at once.
+		if b.hopTo and (player:GetAttribute("Hops") or 0) > hops then
+			result = over(b, p, 2)
+			note = if result then "landed" else "thrown by something else"
+			break
 		end
 		if air > 0.2 and grounded(humanoid) then
 			-- FloorMaterial reports the floor a stud or so before touchdown: let it settle, then measure.
@@ -200,6 +327,9 @@ local function jumpsOf(layout, zoneName: string): { any }
 		return list
 	end
 	local byName = if layout.landing then { [layout.landing.name] = layout.landing } else {}
+	for _, gate in layout.gates or {} do
+		byName[gate.name] = gate
+	end
 	for _, zone in layout.zones do
 		for _, pad in zone.pads do
 			byName[pad.name] = pad
@@ -241,6 +371,9 @@ local function course(layout, zoneName: string, carry: boolean?)
 					result.firstTry += if try == 1 then 1 else 0
 					break
 				end
+			end
+			if pad.band == "Wheel" then
+				result.wheel = note
 			end
 			if not ok then
 				table.insert(result.failed, pad.name .. " (" .. pad.band .. "): " .. note)
@@ -305,6 +438,10 @@ local L1, L2 = Layouts.Layer1, Layouts.Layer2
 local tests = {
 	{ name = "L1_Loop", timeout = 200, run = course(L1, "Loop") },
 	{ name = "L1_LoopCarry", timeout = 220, run = course(L1, "Loop", true) },
+	{ name = "L1_Spur", timeout = 300, run = course(L1, "Spur") },
+	{ name = "L1_SpurCarry", timeout = 320, run = course(L1, "Spur", true) },
+	{ name = "L1_Summit", timeout = 300, run = course(L1, "Summit") },
+	{ name = "L1_SummitCarry", timeout = 320, run = course(L1, "Summit", true) },
 	{ name = "L2_Loop", timeout = 200, run = course(L2, "Loop") },
 	{ name = "L2_Spur", timeout = 300, run = course(L2, "Spur") },
 	{ name = "L2_Summit", timeout = 400, run = course(L2, "Summit") },

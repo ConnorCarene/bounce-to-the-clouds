@@ -25,6 +25,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local CanalHouses = require(script.Parent.CanalHouses)
+local ClimbDresser = require(script.Parent.ClimbDresser)
 local MapTidy = require(script.Parent.MapTidy)
 local NatureKit = require(script.Parent.NatureKit)
 
@@ -1886,7 +1887,8 @@ local function dressStones(layout, parent: Instance)
 			continue
 		end
 		for _, pad in group:GetChildren() do
-			if not pad:IsA("BasePart") then
+			-- (The Spur's and Summit's climbs are ClimbDresser's.)
+			if not pad:IsA("BasePart") or pad:GetAttribute("Climb") then
 				continue
 			end
 			-- Island terraces and gates sit in the island's terrain: stone, no underside.
@@ -2073,6 +2075,7 @@ function IslandBuilder.build()
 	cloudSea(Layouts.Layer1, layer1)
 	root.Parent = Workspace
 	MapTidy.run(layer1)
+	ClimbDresser.run()
 	return root
 end
 
@@ -2173,7 +2176,15 @@ end
 local WIND = Vector3.new(0.8, 0, -0.6).Unit
 local KITE_SHAPES = { "diamond", "delta", "box", "tail" }
 
-local function sceneryKite(tether: Vector3, height: number, out: number, size: number, shape: string, k: number, parent: Instance)
+local function sceneryKite(
+	tether: Vector3,
+	height: number,
+	out: number,
+	size: number,
+	shape: string,
+	k: number,
+	parent: Instance
+)
 	local m = model("SceneryKite", parent)
 	local at = tether + WIND * out + Vector3.new(0, height, 0)
 	local color = KITE_COLORS[(k % #KITE_COLORS) + 1]
@@ -2187,7 +2198,9 @@ local function sceneryKite(tether: Vector3, height: number, out: number, size: n
 				Name = "Sail",
 				ClassName = "WedgePart",
 				Size = Vector3.new(0.15, size, size * 0.55),
-				CFrame = face * CFrame.new(side * size * 0.27, 0, 0) * CFrame.Angles(0, math.rad(if side == 1 then 90 else -90), 0),
+				CFrame = face
+					* CFrame.new(side * size * 0.27, 0, 0)
+					* CFrame.Angles(0, math.rad(if side == 1 then 90 else -90), 0),
 				Color = if side == 1 then color else accent,
 				Parent = m,
 			})
@@ -2219,11 +2232,9 @@ local function sceneryKite(tether: Vector3, height: number, out: number, size: n
 		ghost({
 			Name = "Tail",
 			Size = Vector3.new(size * 0.18, size * 0.5, 0.1),
-			CFrame = face * CFrame.new(0, -size * 0.75 - (i - 0.5) * size * 0.5, 0) * CFrame.Angles(
-				0,
-				0,
-				math.rad(if i % 2 == 0 then 20 else -20)
-			),
+			CFrame = face
+				* CFrame.new(0, -size * 0.75 - (i - 0.5) * size * 0.5, 0)
+				* CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 20 else -20)),
 			Color = KITE_COLORS[((i + k) % #KITE_COLORS) + 1],
 			Parent = m,
 		})
@@ -2497,7 +2508,9 @@ local function house(h, parent: Instance, k: number)
 				Name = "Roof",
 				ClassName = "WedgePart",
 				Size = Vector3.new(long + 1, rise, half),
-				CFrame = top * CFrame.new(0, 0, side * half / 2) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0),
+				CFrame = top
+					* CFrame.new(0, 0, side * half / 2)
+					* CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0),
 				Color = roofColor,
 				Parent = m,
 			})
@@ -2589,7 +2602,12 @@ local function kitHouse(h, parent: Instance, k: number)
 		m.Name = h.name
 		local c = HillTown.piece("Hill_CrateStack_4", cf * CFrame.Angles(0, math.rad(k * 17 % 20), 0), m)
 		HillTown.stretch(c, c:GetPivot(), h.sx / 4, (h.top - h.bottom) / 4.5, h.sz / 4)
-		HillTown.solid("Body", Vector3.new(h.sx, h.top - h.bottom, h.sz), CFrame.new(h.x, (h.top + h.bottom) / 2, h.z) * CFrame.Angles(0, math.rad(k * 17 % 20), 0), m)
+		HillTown.solid(
+			"Body",
+			Vector3.new(h.sx, h.top - h.bottom, h.sz),
+			CFrame.new(h.x, (h.top + h.bottom) / 2, h.z) * CFrame.Angles(0, math.rad(k * 17 % 20), 0),
+			m
+		)
 		m.Parent = parent
 	elseif h.kind == "tower" then
 		m = if h.piece == "ClockTower" then HillTown.clockTower(cf, parent) else HillTown.bellTower(cf, parent)
@@ -2711,16 +2729,16 @@ local function buildHouses(layout, parent: Instance)
 	for i, a in roofs do
 		for j = i + 2, #roofs do
 			local b = roofs[j]
-			if a.bottom == b.bottom and math.abs(a.x - b.x) < 6 and math.abs(a.z - b.z) > 12 and math.abs(a.z - b.z) < 24 then
+			if
+				a.bottom == b.bottom
+				and math.abs(a.x - b.x) < 6
+				and math.abs(a.z - b.z) > 12
+				and math.abs(a.z - b.z) < 24
+			then
 				n += 1
 				if n % 2 == 1 then
 					k += 1
-					bunting(
-						Vector3.new(a.x, a.top + 9, a.z),
-						Vector3.new(b.x, b.top + 9, b.z),
-						deco,
-						k
-					)
+					bunting(Vector3.new(a.x, a.top + 9, a.z), Vector3.new(b.x, b.top + 9, b.z), deco, k)
 				end
 				break
 			end
@@ -2895,7 +2913,8 @@ local function buildSceneryKites(layout, parent: Instance)
 	local field = layout.kiteField
 	for j = 1, 8 do
 		local a = j * 0.79 + 0.3
-		local stake = Vector3.new(field.x + math.cos(a) * field.r * 0.55, field.top, field.z + math.sin(a) * field.r * 0.55)
+		local stake =
+			Vector3.new(field.x + math.cos(a) * field.r * 0.55, field.top, field.z + math.sin(a) * field.r * 0.55)
 		fly(stake, 40 + (j % 4) * 8, 18, 4.5 + (j % 2) * 1.5, j + 20)
 	end
 	-- Show kites: big, high over the terraces and the peak, from the sail loft's lookout, the crow's
@@ -3046,7 +3065,11 @@ local function buildCave(layout, parent: Instance)
 		end
 		local mid = (pa + pb) / 2
 		local cf = CFrame.lookAt(mid, pb + Vector3.new(0, 0, 0.001))
-		terrain:FillBlock(cf * CFrame.new(0, -3.5, 0), Vector3.new(cave.bore * 2 + 2, 6, (pb - pa).Magnitude + 4), Enum.Material.Ground)
+		terrain:FillBlock(
+			cf * CFrame.new(0, -3.5, 0),
+			Vector3.new(cave.bore * 2 + 2, 6, (pb - pa).Magnitude + 4),
+			Enum.Material.Ground
+		)
 	end
 	-- Inside: dressing on the floor round the walls (kit pieces, visual only).
 	local inside = Instance.new("Model")

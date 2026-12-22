@@ -159,6 +159,16 @@ Config.Bouncers = {
 	HopSound = { Id = "rbxasset://sounds/action_jump.mp3", Volume = 0.6, Pitch = 0.75 },
 }
 
+-- The Summit's pink clouds on floor 1 (src/client/Movement/PuffStones): stand on one and it gives way.
+-- On each player's own device, so nobody can drop somebody else.
+Config.PuffStones = {
+	-- It holds you this long, flickering for the last `Warn` seconds.
+	Hold = 1.2,
+	Warn = 0.6,
+	-- And is back after this long.
+	Back = 2.5,
+}
+
 -- The critter hunt (src/server/Services/HuntService, src/shared/CritterRoll): critters hide at
 -- their spawns disguised as clouds among decoy clouds, and burst to reveal their size and mutation
 -- when poked. In Studio, set the Workspace attribute HuntForce (e.g. "Giant Rainbow",

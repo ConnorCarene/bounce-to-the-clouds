@@ -33,6 +33,9 @@
 	                 becomes your checkpoint while you stand anywhere on the island
 	  StrayNook    - invisible markers on stray nooks (attributes Layer, Zone, ZoneTitle, Species):
 	                 where StrayService puts stray critters
+	  LiftCloud    - carries you up to the rest pad you had reached (attribute LiftTo: which ones)
+	  PuffStone    - pads that give way under you (client Movement/PuffStones)
+	  MillWheel    - the Spur's wheel (client Movement/MillWheel)
 	  SkySpring    - launch pads on the plaza (attribute TargetLayer)
 	  LandingLedge - where a full Sky Spring launch lands (attribute Layer)
 	  HomeCloud    - pads that ride you down to the plaza (Shortfall = true on the fall-short cloud)
@@ -49,6 +52,8 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
+local MeadowClimbs = require(ReplicatedStorage.Shared.MeadowClimbs)
+local ClimbPieces = require(script.Parent.ClimbPieces)
 local Layer1Pois = require(script.Parent.Layer1Pois)
 local RafterPieces = require(script.Parent.RafterPieces)
 
@@ -113,6 +118,11 @@ local COLORS = {
 	bucket = Color3.fromRGB(127, 211, 192),
 	cushion = Color3.fromRGB(250, 251, 255),
 	prism = Color3.fromRGB(196, 236, 255),
+	-- Floor 1's climbs (ClimbDresser dresses them; plank and rock are above)
+	hay = Color3.fromRGB(236, 204, 122),
+	log = Color3.fromRGB(150, 108, 74),
+	puff = Color3.fromRGB(255, 178, 214), -- gives way: pink, so it isn't taken for a bounce cloud (blue)
+	castle = Color3.fromRGB(240, 236, 250),
 }
 
 -- Back-compat names used by older tools.
@@ -183,12 +193,7 @@ local function label(part, text, color, offset)
 end
 
 local function padBounds(pad)
-	return {
-		minX = pad.x - pad.sx / 2,
-		maxX = pad.x + pad.sx / 2,
-		minZ = pad.z - pad.sz / 2,
-		maxZ = pad.z + pad.sz / 2,
-	}
+	return ObbyKit.bounds(pad)
 end
 
 -- A pad: a pillar from the layer's base (layer 1) or a floating slab (sky layers).
@@ -199,7 +204,7 @@ local function buildPad(pad, layout, parent, color)
 	local part = makePart({
 		Name = pad.name,
 		Size = Vector3.new(pad.sx, height, pad.sz),
-		Position = Vector3.new(pad.x, bottom + height / 2, pad.z),
+		CFrame = CFrame.new(pad.x, bottom + height / 2, pad.z) * CFrame.Angles(0, pad.yaw or 0, 0),
 		Color = color or COLORS[pad.color or "climb"] or COLORS.climb,
 		Parent = parent,
 	})
@@ -862,6 +867,10 @@ local function buildZones(layout, layer, routeZones)
 		local zoneFolder = if zone.name == "Loop" and index == 1 then layer.Climb else folder(zone.name, layer)
 		for _, pad in zone.pads do
 			byName[pad.name] = pad
+			-- (Floor 1's climbs are ClimbPieces'.)
+			if pad.climb then
+				continue
+			end
 			local part = buildPad(pad, layout, zoneFolder, COLORS[pad.color or "climb"])
 			part:SetAttribute("Zone", zone.name)
 			part:SetAttribute("Band", pad.band)
@@ -870,7 +879,7 @@ local function buildZones(layout, layer, routeZones)
 			end
 			-- A pad with no `from` stands alone (an island's landing terrace while its stage isn't
 			-- built): no jump into it.
-			if pad.from then
+			if pad.from and not layout.climbs then
 				local from = byName[pad.from]
 				jumpZone(string.format("RouteZone_%s", pad.name), from, pad, routeZones, index)
 			end
@@ -991,6 +1000,48 @@ local function buildZones(layout, layer, routeZones)
 	})
 end
 
+-- A lift cloud: back up to a rest pad you had reached (SkySpringService checks it's your checkpoint).
+local function buildLift(spec, layout, parent, text)
+	local lift = buildPad(spec, layout, parent, COLORS.homeCloud)
+	lift.Size = Vector3.new(lift.Size.X, 0.6, lift.Size.Z)
+	lift.Position = Vector3.new(spec.x, spec.top - 0.3, spec.z)
+	lift.Material = Enum.Material.Neon
+	lift:SetAttribute("Layer", layout.index)
+	lift:SetAttribute("LiftTo", if typeof(spec.to) == "table" then table.concat(spec.to, ",") else spec.to)
+	if spec.approach then
+		lift:SetAttribute("LiftApproach", spec.approach)
+	end
+	CollectionService:AddTag(lift, "LiftCloud")
+	label(lift, text, COLORS.sky)
+	return lift
+end
+
+-- The order of a layer's checkpoints and which ones stick (CheckpointService).
+local function orderCheckpoints(layout, layer)
+	for name, progress in layout.checkpointProgress or {} do
+		local part = layer:FindFirstChild(name, true)
+		if part and CollectionService:HasTag(part, "Checkpoint") then
+			part:SetAttribute("Progress", progress)
+			part:SetAttribute("Sticky", (layout.stickyCheckpoints or {})[name] == true)
+		else
+			warn("[GrayboxBuilder] no checkpoint part " .. name)
+		end
+	end
+end
+
+local function buildClimbPieces(layer)
+	ClimbPieces.build(Layouts.Layer1, layer, {
+		makePart = makePart,
+		helperVolume = helperVolume,
+		buildPad = buildPad,
+		jumpZone = jumpZone,
+		tagCheckpoint = tagCheckpoint,
+		buildLift = buildLift,
+		orderCheckpoints = orderCheckpoints,
+		colors = COLORS,
+	})
+end
+
 local function buildLayer1(root)
 	local layout = Layouts.Layer1
 	local layer = folder(layout.folder, root)
@@ -998,6 +1049,7 @@ local function buildLayer1(root)
 	layer:SetAttribute("BaseY", layout.base)
 	local routeZones, fast = buildRoutes(layout, layer)
 	buildZones(layout, layer, routeZones)
+	buildClimbPieces(layer)
 	if layout.safeLane then
 		buildLane("SafeLane", layout.safeLane, layer.SafePath)
 	end
@@ -1116,28 +1168,9 @@ local function buildSkyLayer(layout, root)
 	-- Checkpoint order and the Summit rest pad's stickiness (CheckpointService), and the lift cloud
 	-- on the shoulders that carries you back up to the rest pad (SkySpringService checks you've
 	-- reached it).
-	for name, progress in layout.checkpointProgress or {} do
-		local part = layer:FindFirstChild(name, true)
-		if part and CollectionService:HasTag(part, "Checkpoint") then
-			part:SetAttribute("Progress", progress)
-			part:SetAttribute("Sticky", (layout.stickyCheckpoints or {})[name] == true)
-		else
-			warn("[GrayboxBuilder] no checkpoint part " .. name)
-		end
-	end
+	orderCheckpoints(layout, layer)
 	if layout.liftCloud then
-		local spec = layout.liftCloud
-		local lift = buildPad(spec, layout, layer, COLORS.homeCloud)
-		lift.Size = Vector3.new(lift.Size.X, 0.6, lift.Size.Z)
-		lift.Position = Vector3.new(spec.x, spec.top - 0.3, spec.z)
-		lift.Material = Enum.Material.Neon
-		lift:SetAttribute("Layer", index)
-		lift:SetAttribute("LiftTo", spec.to)
-		if spec.approach then
-			lift:SetAttribute("LiftApproach", spec.approach)
-		end
-		CollectionService:AddTag(lift, "LiftCloud")
-		label(lift, "☁ LIFT TO THE REST PAD", COLORS.sky)
+		buildLift(layout.liftCloud, layout, layer, "☁ LIFT TO THE REST PAD")
 	end
 
 	-- SafeZones: the landing ledge and the Home deck (no drop rule there).
@@ -1256,6 +1289,25 @@ local function layerFolder(layout)
 	return layer
 end
 
+-- Builds (or rebuilds) floor 1's Spur and Summit climbs in the built Workspace.Graybox, leaving
+-- everything else as it is. ClimbDresser.run() dresses them.
+function GrayboxBuilder.buildClimbs()
+	buildClimbPieces(layerFolder(Layouts.Layer1))
+end
+
+-- Problems in floor 1's climbs that a jump-by-jump audit doesn't see: headroom, tosses that hit
+-- something, shortcuts (MeadowClimbs.check). An empty list is a pass.
+function GrayboxBuilder.auditClimbs(): ({ string }, boolean)
+	local layout = Layouts.Layer1
+	local problems = {}
+	for i, climb in layout.climbs do
+		for _, text in MeadowClimbs.check(climb, layout.cliffs[i], layout.gates[i], layout.zones[i + 1].ledge) do
+			table.insert(problems, text)
+		end
+	end
+	return problems, #problems == 0
+end
+
 -- Replaces a layer's hiding spots and island spawn markers in the built Workspace.Graybox, leaving
 -- everything else as it is. Use it after changing hideSpots or spawns. Returns how many of each.
 function GrayboxBuilder.buildHunt(layerIndex: number)
@@ -1282,7 +1334,24 @@ function GrayboxBuilder.buildHunt(layerIndex: number)
 	return if spots then #spots:GetChildren() else 0, #spawns:GetChildren()
 end
 
+-- A built pad as ObbyKit sees it.
+local function padOf(part: BasePart)
+	local x = part.CFrame.RightVector
+	return {
+		x = part.Position.X,
+		z = part.Position.Z,
+		sx = part.Size.X,
+		sz = part.Size.Z,
+		yaw = math.atan2(-x.Z, x.X),
+	}
+end
+
 local function measure(a, b)
+	-- (Floor 1's climbs turn their pads round the cliff.)
+	if a:GetAttribute("Climb") or b:GetAttribute("Climb") then
+		local rise = (b.Position.Y + b.Size.Y / 2) - (a.Position.Y + a.Size.Y / 2)
+		return ObbyKit.gap(padOf(a), padOf(b)), rise, math.min(b.Size.X, b.Size.Z)
+	end
 	local aMin, aMax = a.Position - a.Size / 2, a.Position + a.Size / 2
 	local bMin, bMax = b.Position - b.Size / 2, b.Position + b.Size / 2
 	local gx = math.max(bMin.X - aMax.X, aMin.X - bMax.X)
@@ -1353,9 +1422,11 @@ function GrayboxBuilder.auditZones(layerIndex)
 			local b = layer:FindFirstChild(pad.name, true)
 			local gap, rise, landing = measure(a, b)
 			local band = ObbyKit.Bands[pad.band]
-			local limit = ObbyKit.maxGapFor(pad.band, rise)
+			local limit = if band.ride then band.maxGap else ObbyKit.maxGapFor(pad.band, rise)
 			local ok, runUp
-			if band.walk then
+			if band.ride then
+				ok = gap <= band.maxGap and rise > 0 and rise <= band.maxRise and landing >= band.minLanding
+			elseif band.walk then
 				ok = math.abs(gap) <= 0.05 and math.abs(rise) <= 0.05 and landing >= band.minLanding
 			else
 				ok = gap >= band.minGap - 0.01 and limit ~= nil and gap <= limit + 0.01 and landing >= band.minLanding
@@ -1532,7 +1603,10 @@ function GrayboxBuilder.auditTiers(layerIndex)
 			local x = cave.centre.X + math.cos(math.rad(a)) * cave.radius
 			local z = cave.centre.Z + math.sin(math.rad(a)) * cave.radius
 			if not (above and inside(above, x, z, 4)) then
-				table.insert(problems, string.format("cave wall at (%.0f, %.0f) not under %s", x, z, above and above.name or "?"))
+				table.insert(
+					problems,
+					string.format("cave wall at (%.0f, %.0f) not under %s", x, z, above and above.name or "?")
+				)
 			end
 		end
 		if above and roofY > above.top - 20 then

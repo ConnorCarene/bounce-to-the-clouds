@@ -12,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MeadowClimbs = require(ReplicatedStorage.Shared.MeadowClimbs)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
 local Layouts = {}
@@ -160,7 +161,7 @@ do
 	local spurCliff, summitCliff = layout.cliffs[1], layout.cliffs[2]
 
 	-- The landing terraces on each cliff's lip (half over the edge, like the Loop's), and the stone
-	-- gates at each cliff's foot where the Spur and Summit stages start (Connor is designing those).
+	-- gates at each cliff's foot where the Spur and Summit climbs start.
 	local function terrace(name, at: Vector3, size: number, extra)
 		local pad = { name = name, x = at.X, z = at.Z, sx = size, sz = size, top = at.Y, color = "terrace" }
 		for k, value in extra or {} do
@@ -183,6 +184,51 @@ do
 	local daisyGate = terrace("DaisySpurGate", onCliff(spurCliff, spurCliff.r + 28, nil, daisy.Y), 10)
 	local windmillGate = terrace("WindmillSummitGate", onCliff(summitCliff, summitCliff.r + 28, nil, windmill.Y), 10)
 	layout.gates = { daisyGate, windmillGate }
+
+	-- The climbs up the two cliffs, and a lift cloud beside each gate for anyone who has fallen off
+	-- after reaching a rest pad.
+	local function climbOf(stage, cliff, gate, ledge)
+		local spec = table.clone(stage)
+		spec.cliff, spec.gate, spec.ledge = cliff, gate, ledge
+		return MeadowClimbs.build(spec)
+	end
+	local spurClimb = climbOf(MeadowClimbs.Spur, spurCliff, daisyGate, spurLedge)
+	local summitClimb = climbOf(MeadowClimbs.Summit, summitCliff, windmillGate, summitLedge)
+	layout.climbs = { spurClimb, summitClimb }
+	layout.wheel = spurClimb.wheel
+	layout.checkpointProgress = { [loopLedge.name] = 1 }
+	layout.stickyCheckpoints = {}
+	layout.liftClouds = {}
+	local progress = 1
+	for i, climb in layout.climbs do
+		local cliff, gate = layout.cliffs[i], layout.gates[i]
+		local to = {}
+		gate.checkpoint = true
+		gate.zone = ({ "Spur", "Summit" })[i]
+		for _, pad in { gate, table.unpack(climb.rests) } do
+			progress += 1
+			layout.checkpointProgress[pad.name] = progress
+			layout.stickyCheckpoints[pad.name] = true
+			if pad ~= gate then
+				table.insert(to, pad.name)
+				-- The lift comes up on the side away from the rock.
+				pad.approach = Vector3.new(pad.x - cliff.x, 0, pad.z - cliff.z).Unit
+			end
+		end
+		progress += 1
+		layout.checkpointProgress[({ spurLedge, summitLedge })[i].name] = progress
+		-- The first sweep leaves on the other side of the gate.
+		local at = onCliff(cliff, cliff.r + 30, -5, gate.top)
+		table.insert(layout.liftClouds, {
+			name = "LiftCloud_" .. gate.zone,
+			x = at.X,
+			z = at.Z,
+			sx = 8,
+			sz = 8,
+			top = gate.top + 0.6,
+			to = to,
+		})
+	end
 
 	-- Stray nooks: the Loop's is the Waterfall Cave in Daisy's west cliff (Islands.Layer1.Daisy.cave,
 	-- its floor 20 under the meadow); the Spur's and Summit's wait on the meadow by their terraces.
@@ -316,6 +362,9 @@ do
 	for _, box in layout.depositBoxes do
 		table.insert(layout.keepClear, { box.x, box.z, 10 })
 	end
+	for _, lift in layout.liftClouds do
+		table.insert(layout.keepClear, { lift.x, lift.z, 9 })
+	end
 	for _, pad in { spurLedge, summitLedge, daisyGate, windmillGate } do
 		table.insert(layout.keepClear, { pad.x, pad.z, 14 })
 	end
@@ -387,6 +436,12 @@ do
 		return { at - across, at + across }
 	end
 
+	local function withLedge(pads, ledge)
+		local all = table.clone(pads)
+		table.insert(all, ledge)
+		return all
+	end
+
 	layout.zones = {
 		{
 			name = "Loop",
@@ -405,7 +460,7 @@ do
 			island = "Windmill",
 			pips = 2,
 			color = "spurArch",
-			pads = { spurLedge },
+			pads = withLedge(spurClimb.pads, spurLedge),
 			ledge = spurLedge,
 			nooks = { spurNook },
 			arch = gateArch(daisyGate, spurCliff),
@@ -419,7 +474,7 @@ do
 			island = "Hilltop",
 			pips = 3,
 			color = "summitArch",
-			pads = { summitLedge },
+			pads = withLedge(summitClimb.pads, summitLedge),
 			ledge = summitLedge,
 			nooks = { summitNook },
 			arch = gateArch(windmillGate, summitCliff),
@@ -916,7 +971,11 @@ do
 		n += 1
 		summit.beam(string.format("Summit_Bridge%02d", n), spur.dir, length)
 		n += 1
-		summit.walk(string.format("Summit_Spur%02d", n), spur.dir, { size = if ObbyKit.Dirs[spur.dir].X ~= 0 then { 6, 4 } else { 4, 6 }, color = "rock" })
+		summit.walk(
+			string.format("Summit_Spur%02d", n),
+			spur.dir,
+			{ size = if ObbyKit.Dirs[spur.dir].X ~= 0 then { 6, 4 } else { 4, 6 }, color = "rock" }
+		)
 		phi = unwrap(angleAt(summit.last.x, summit.last.z), phi)
 		carryOn = spur.dir
 		return true
@@ -945,7 +1004,21 @@ do
 	rock(false, 4.5)
 	rock(false, 4.5)
 	rock()
-	local FEATURES = { "stairs", "bridge", "ledgeWalk", "post", "stairs", "bridge", "ledgeWalk", "stairs", "post", "bridge", "ledgeWalk", "stairs", "bridge" }
+	local FEATURES = {
+		"stairs",
+		"bridge",
+		"ledgeWalk",
+		"post",
+		"stairs",
+		"bridge",
+		"ledgeWalk",
+		"stairs",
+		"post",
+		"bridge",
+		"ledgeWalk",
+		"stairs",
+		"bridge",
+	}
 	local nextFeature = 1
 	local untilFeature = rng:NextInteger(3, 4)
 	local summitRest
@@ -1020,18 +1093,12 @@ do
 			x += step.X * 0.5
 			z += step.Z * 0.5
 		end
-		summitLedge = summit.ledge(
-			"Summit_Ledge",
-			final.dir,
-			"Standard",
-			finalRise,
-			{
-				size = if d.X ~= 0 then { along, cross } else { cross, along },
-				color = "terrace",
-				gap = gap,
-				cross = if d.X ~= 0 then z else x,
-			}
-		)
+		summitLedge = summit.ledge("Summit_Ledge", final.dir, "Standard", finalRise, {
+			size = if d.X ~= 0 then { along, cross } else { cross, along },
+			color = "terrace",
+			gap = gap,
+			cross = if d.X ~= 0 then z else x,
+		})
 	end
 
 	-- The rock under the route. Each pad belongs to a shelf step by its height: step k (top
@@ -1062,7 +1129,12 @@ do
 	local apex = phi0
 	local function corners(pad)
 		local hx, hz = pad.sx / 2, pad.sz / 2
-		return { { pad.x - hx, pad.z - hz }, { pad.x + hx, pad.z - hz }, { pad.x - hx, pad.z + hz }, { pad.x + hx, pad.z + hz } }
+		return {
+			{ pad.x - hx, pad.z - hz },
+			{ pad.x + hx, pad.z - hz },
+			{ pad.x - hx, pad.z + hz },
+			{ pad.x + hx, pad.z + hz },
+		}
 	end
 	for _, run in runs do
 		local chunk = {}
@@ -1759,7 +1831,8 @@ do
 		MansardRail = 11.6,
 		TerraceParapet = 2.5,
 	}
-	local SCENERY_ROOFS = { "Pitched", "SlateDormers", "CrossGable", "Hipped", "Mansard", "MansardRail", "TerraceParapet" }
+	local SCENERY_ROOFS =
+		{ "Pitched", "SlateDormers", "CrossGable", "Hipped", "Mansard", "MansardRail", "TerraceParapet" }
 	local houseRng = Random.new(20261215)
 	local houses = {}
 	local coursePads = { landing }
@@ -1858,7 +1931,16 @@ do
 	end
 	-- Pads a player standing on (x, z, top..ridge) could reach: anything up to 7.5 above the ridge
 	-- and not below the house's street.
-	local function clearOfPads(x: number, z: number, hx: number, hz: number, bottom: number, ridge: number, clear: number, near)
+	local function clearOfPads(
+		x: number,
+		z: number,
+		hx: number,
+		hz: number,
+		bottom: number,
+		ridge: number,
+		clear: number,
+		near
+	)
 		for _, pad in coursePads do
 			local dx = math.max(math.abs(x - pad.x) - hx - pad.sx / 2, 0)
 			local dz = math.max(math.abs(z - pad.z) - hz - pad.sz / 2, 0)
@@ -1989,7 +2071,15 @@ do
 		{ name = "UpperWest", tier = "TerraceHigh", x = -80, z = -250, r = 32, count = 7 },
 		{ name = "KiteField", tier = "Shoulders", x = kiteField[1], z = kiteField[2], r = 66, inner = 36, count = 8 },
 		{ name = "SailLoft", tier = "Shoulders", x = sailLoft[1], z = sailLoft[2], r = 56, inner = 30, count = 6 },
-		{ name = "PeakHamlet", tier = "Peak", x = peakShelf[1], z = peakShelf[2] - 10, r = 30, count = 4, small = true },
+		{
+			name = "PeakHamlet",
+			tier = "Peak",
+			x = peakShelf[1],
+			z = peakShelf[2] - 10,
+			r = 30,
+			count = 4,
+			small = true,
+		},
 	}
 	-- Alleys: in each cluster (not the peak's hamlet), a 5-stud lane between two facing rows of
 	-- houses, with a dog-leg (the lane jogs sideways 6 studs halfway) and a dead-end nook off it
@@ -2089,7 +2179,9 @@ do
 							bottom = bottom,
 							alley = true,
 							-- The front faces the lane.
-							front = if alongX then (if side == 1 then "N" else "S") else (if side == 1 then "E" else "W"),
+							front = if alongX
+								then (if side == 1 then "N" else "S")
+								else (if side == 1 then "E" else "W"),
 						}
 						h.top = bottom + STOREY * storeys
 						h.roof = SCENERY_ROOFS[houseRng:NextInteger(1, #SCENERY_ROOFS)]
@@ -2264,7 +2356,9 @@ do
 			local angle = houseRng:NextNumber(0, 2 * math.pi)
 			local inner = (cl.inner or 0) / cl.r
 			local rr = math.sqrt(houseRng:NextNumber(inner * inner, 1)) * cl.r
-			local w = if cl.small then ({ 10, 12 })[houseRng:NextInteger(1, 2)] else ({ 12, 16, 20 })[houseRng:NextInteger(1, 3)]
+			local w = if cl.small
+				then ({ 10, 12 })[houseRng:NextInteger(1, 2)]
+				else ({ 12, 16, 20 })[houseRng:NextInteger(1, 3)]
 			local d = if cl.small then 10 else 14
 			local turned = houseRng:NextNumber() < 0.5
 			local storeys = if cl.small
@@ -2313,22 +2407,59 @@ do
 		end
 		table.insert(
 			layout.houseClusters,
-			{ name = cl.name, tier = cl.tier, x = cl.x, z = cl.z, houses = placed + alleyHouses, alleyHouses = alleyHouses }
+			{
+				name = cl.name,
+				tier = cl.tier,
+				x = cl.x,
+				z = cl.z,
+				houses = placed + alleyHouses,
+				alleyHouses = alleyHouses,
+			}
 		)
 	end
 	layout.landmarks = {}
 	layout.landmarks.clockTower = placeGroup("TownSquare", "Town", landing.x, landing.z - 40, 40, 150, {
-		{ kind = "tower", piece = "ClockTower", label = "ClockTower", dx = -10, dz = 0, sx = 9.5, sz = 9.5, height = 53.3, front = "E" },
+		{
+			kind = "tower",
+			piece = "ClockTower",
+			label = "ClockTower",
+			dx = -10,
+			dz = 0,
+			sx = 9.5,
+			sz = 9.5,
+			height = 53.3,
+			front = "E",
+		},
 		{ kind = "prop", piece = "Fountain", label = "Fountain", dx = 5, dz = 0, sx = 7.2, sz = 7.2, height = 5.6 },
 		{ kind = "prop", piece = "GardenPocket", label = "Garden", dx = 5, dz = -11, sx = 6, sz = 6, height = 7.4 },
 		{ kind = "prop", piece = "GardenPocket", label = "Garden", dx = 5, dz = 11, sx = 6, sz = 6, height = 7.4 },
-		{ kind = "prop", piece = "Bench", label = "Bench", dx = 13, dz = 0, sx = 1.8, sz = 4.2, height = 2.7, front = "W" },
+		{
+			kind = "prop",
+			piece = "Bench",
+			label = "Bench",
+			dx = 13,
+			dz = 0,
+			sx = 1.8,
+			sz = 4.2,
+			height = 2.7,
+			front = "W",
+		},
 		{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = -3, dz = -7, sx = 1.6, sz = 1.6, height = 8.1 },
 		{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = -3, dz = 7, sx = 1.6, sz = 1.6, height = 8.1 },
 	})
 	local bellTower = function(group, tierName, cx, cz)
 		return placeGroup(group, tierName, cx, cz, 0, 45, {
-			{ kind = "tower", piece = "BellTower", label = "BellTower", dx = 0, dz = 0, sx = 7.2, sz = 7.2, height = 34.8, front = "S" },
+			{
+				kind = "tower",
+				piece = "BellTower",
+				label = "BellTower",
+				dx = 0,
+				dz = 0,
+				sx = 7.2,
+				sz = 7.2,
+				height = 34.8,
+				front = "S",
+			},
 			{ kind = "prop", piece = "StreetLamp", label = "Lamp", dx = 5.5, dz = 4, sx = 1.6, sz = 1.6, height = 8.1 },
 		})
 	end

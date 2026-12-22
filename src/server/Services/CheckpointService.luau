@@ -9,9 +9,9 @@
 	  floor was higher than the cloud's top minus Config.Carry.CatchGroundClearance) puts you back on
 	  your checkpoint, if it's on that layer. A carried critter still drops first, as the drop rule
 	  says; then you're back up on your checkpoint to try again.
-	- A checkpoint part with the attribute Sticky (layer 2's Summit rest pad) isn't replaced by an
+	- A checkpoint part with the attribute Sticky (a rest pad on a long climb) isn't replaced by an
 	  earlier one (attribute Progress) reached by landing on a lower tier, or by the one just before
-	  it; layer 2's lift cloud then carries you back up to it (SkySpringService).
+	  it; a lift cloud then carries you back up to it (SkySpringService).
 	- Your checkpoint clears when you leave the course: standing on the hub ground (a SafeZone that
 	  counts for you), dying, or leaving the game. So a walk home, the fast drop's exit, the Plot
 	  button and a respawn all clear it.
