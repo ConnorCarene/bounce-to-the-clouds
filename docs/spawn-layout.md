@@ -3,7 +3,8 @@
 Connor, 2026-12-22: "restructure the spawn layout to accommodate an eventual 8 launchpads". Data and
 mover: `src/server/Dev/SpawnLayout.luau`. NPCs: `NpcSpots.luau` ([npc-spots.md](npc-spots.md)).
 
-The player spawns at the middle facing north. Everything but the critter display stands on the paved
+Players join on their own nest plot and walk in from any side, so the ring faces inwards all round.
+Everything but the critter display stands on the paved
 ring (38 studs out), and the middle is open.
 
 | Clockwise from north | What |
@@ -21,7 +22,7 @@ ring (38 studs out), and the middle is open.
 
 - Pads are numbered by floor. Floor 1 needs none, so eight pads reach floor 9.
 - A floor that isn't in `Config.World.Layers` gets a pale flat slab, `SkySpringSpot_Layer<n>`, labelled
-  "Floor n · Soon". It has no tag, so nothing happens on it.
+  "Floor n / Soon". It has no tag, so nothing happens on it.
 - The critter display (`Workspace.CritterShowcase`) is one row of eight per floor at z = 60, 68 and 76.
   Don't delete critters from it: `CritterModels` clones the models from there.
 - The plaza's orange Springboard block is in `ServerStorage.Archive`. It did nothing, and it looked

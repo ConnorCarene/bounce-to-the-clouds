@@ -457,8 +457,8 @@ local function buildSkySprings(hub)
 				Color = COLORS.skySpringSoon,
 				Parent = hub,
 			})
-			local soon = label(spot, string.format("Floor %d · Soon", spec.layer), Color3.fromRGB(235, 232, 245))
-			soon.Size = UDim2.fromOffset(120, 24)
+			local soon = label(spot, string.format("Floor %d\nSoon", spec.layer), Color3.fromRGB(235, 232, 245))
+			soon.Size = UDim2.fromOffset(70, 36)
 			soon.StudsOffset = Vector3.new(0, 2.5, 0)
 			soon.MaxDistance = 120
 			continue
@@ -476,7 +476,7 @@ local function buildSkySprings(hub)
 		-- Neighbours' labels sit at different heights, so they don't run into each other.
 		label(
 			pad,
-			string.format("%s · %s", info.name, withCommas(info.bounce)),
+			string.format("%s\n%s", info.name, withCommas(info.bounce)),
 			Color3.fromRGB(220, 200, 255),
 			Vector3.new(0, if index % 2 == 1 then 4 else 6.5, 0)
 		)

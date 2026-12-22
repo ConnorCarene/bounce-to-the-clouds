@@ -1,8 +1,8 @@
 --[[
 	SpawnLayout: where the things round the spawn stand, and a mover that puts them there.
 
-	Eight launchpad spots ring the plaza, one per sky floor (2 to 9), clockwise from the front left of
-	a joining player. A floor that exists (Config.World.Layers) has a working Sky Spring pad on its
+	Eight launchpad spots ring the plaza, one per sky floor (2 to 9), clockwise from the north-west.
+	A floor that exists (Config.World.Layers) has a working Sky Spring pad on its
 	spot; the others show a pale "Soon" slab that does nothing. When a floor is added,
 	GrayboxBuilder.buildSkySprings() swaps its slab for a real pad.
 
@@ -14,7 +14,7 @@
 
 	It moves what is there and changes nothing the second time.
 
-	Directions are degrees clockwise from north (-Z, the way a joining player faces).
+	Directions are degrees clockwise from north (-Z).
 ]]
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -112,7 +112,15 @@ local function placeCritters(): number
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { showcase }
+	-- Not the stalls either: one may stand where a critter is going, or where it comes from.
+	local ignore: { Instance } = { showcase }
+	for _, name in { "NPCShowcase", "NPCStalls" } do
+		local found = Workspace:FindFirstChild(name)
+		if found then
+			table.insert(ignore, found)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 	local moved = 0
 	for _, model in showcase:GetChildren() do
@@ -159,12 +167,12 @@ function SpawnLayout.apply(): { string }
 	local hub = graybox and graybox:FindFirstChild("Hub")
 	assert(hub, "Workspace.Graybox is not built")
 	table.insert(report, "springboard block archived: " .. tostring(archiveSpringboard(hub)))
-	table.insert(report, string.format("critters moved: %d", placeCritters()))
-	-- The old pads go first, so the NPCs' ground check doesn't find them.
+	-- The old pads go first, so the NPCs' ground check doesn't find them, then the NPCs.
 	GrayboxBuilder.buildSkySprings()
 	for _, line in NpcSpots.place() do
 		table.insert(report, line)
 	end
+	table.insert(report, string.format("critters moved: %d", placeCritters()))
 	table.insert(report, string.format("benches: %d", HubDecor.rebuildBenches()))
 	return report
 end

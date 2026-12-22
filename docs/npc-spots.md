@@ -5,12 +5,12 @@ on the plaza. The spots are data in `src/server/Dev/NpcSpots.luau` (`NpcSpots.SP
 
 ![hub from above](screenshots/npc-spots/overhead.jpg)
 
-The player spawns at (0, 0, 0) facing -Z (north). Directions are degrees clockwise from north.
+"The spawn" is (0, 0, 0), the middle of the plaza. Players join on their own nest plot (`PlotService`) and walk in. Directions are degrees clockwise from north.
 
 | NPC | Job | Stall centre (x, y, z) | Faces | Where |
 |---|---|---|---|---|
 | Launchmaster Pip | Launch official, Climb Log quests | (-34.5, 0.12, 14.7) | the spawn | Paved ring, across the west spoke from the first launchpad. |
-| Wendell | Daily gift and mail | (34.8, 0.12, -14) | the spawn | Paved ring, to the right of a joining player, between the launchpads and the east spoke. |
+| Wendell | Daily gift and mail | (34.8, 0.12, -14) | the spawn | Paved ring, between the launchpads and the east spoke. |
 | Tally | Cloud Market (not built yet) | (-20.4, 0.12, 31.4) | the spawn | Paved ring beside the south spoke, the way to the nest plots. |
 | Professor Bramblewick | Naturalist, Critter Index | (-77, 0, -165) | path to the Loop (128) | Grass west of the paved path, about 30 studs from `Climb00_Start`. |
 | Coach Boing (no stall) | Springboard training | (18, 0.4, 8) | the spawn (294) | On the plaza. Not moved. |

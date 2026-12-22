@@ -30,7 +30,8 @@ export type Spot = {
 	clear: number,
 }
 
--- The player spawns at the origin facing -Z.
+-- "The spawn" is the origin, the middle of the plaza. Players join on their own nest plot
+-- (PlotService) and walk in from any side.
 NpcSpots.SPOTS = {
 	-- Launch official: on the paved ring across the west spoke from the first launchpad, the one a new
 	-- player wants next, facing the spawn.
@@ -41,8 +42,7 @@ NpcSpots.SPOTS = {
 		facing = Vector3.zero,
 		clear = 8,
 	},
-	-- Daily gift and mail: on the ring to the right of a joining player, between the launchpads and the
-	-- east spoke, facing the spawn.
+	-- Daily gift and mail: on the ring between the launchpads and the east spoke, facing the spawn.
 	{
 		npc = "Wendell",
 		stall = "Stall_Wendell",

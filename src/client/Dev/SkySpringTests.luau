@@ -15,10 +15,11 @@
 	 4 land1e6       Bounce 1,000,000: lands on the same spot, no higher peak (capped); rides home
 	 5 fakeArrival   Bounce 999, the client fakes an arrival on the ledge -> rejected, back to plaza
 	 6 ceiling       Bounce 999, teleport onto layer 2 without a launch -> rejected (height ceiling)
-	 7 homeRide      carrying a critter on layer 2, step on the Home Cloud -> plaza, no drop, <= 5 s
-	 8 carryNoLaunch carrying, step on the pad -> no launch, still carrying
-	 9 short3        Bounce one under layer 3's threshold, its pad: falls short, rides home
-	10 land3         layer 3's threshold, its pad: lands on layer 3's ledge
+	 7 short3        Bounce one under layer 3's threshold, its pad: falls short, rides home
+	 8 land3         layer 3's threshold, its pad: lands on layer 3's ledge
+	 9 homeRide      carrying a critter on layer 2, step on the Home Cloud -> plaza, no drop, <= 5 s
+	10 carryNoLaunch carrying, step on the pad -> no launch, still carrying
+	The carrying ones go last: the bot can't always let go of a critter afterwards.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -261,7 +262,39 @@ tests[6] = {
 	end,
 }
 
+local LAYER3 = Config.World.Layers[3]
+
 tests[7] = {
+	name = "short3",
+	run = function(result)
+		result.bounceSet = setBounce(LAYER3.bounce - 1)
+		local rides = attr("RideCount")
+		local launch = launchOnce(nil, 3)
+		result.outcome = launch.outcome
+		result.shortBy = LAYER3.baseY - (launch.maxY - launch.stand)
+		result.rodeHome = waitRideHome(rides)
+		return launch.done and result.outcome == "short" and result.shortBy > 0 and result.rodeHome
+	end,
+}
+
+tests[8] = {
+	name = "land3",
+	run = function(result)
+		result.bounceSet = setBounce(LAYER3.bounce)
+		local launch = launchOnce(nil, 3)
+		result.outcome = launch.outcome
+		local target = launch.flight and launch.flight.target
+		result.offTarget = target and (launch.final - target).Magnitude
+		result.targetY = target and target.Y
+		return launch.done
+			and result.outcome == "landed"
+			and result.offTarget ~= nil
+			and result.offTarget < 1.5
+			and target.Y > LAYER3.baseY - 5
+	end,
+}
+
+tests[9] = {
 	name = "homeRide",
 	run = function(result)
 		result.bounceSet = setBounce(THRESHOLD)
@@ -305,7 +338,7 @@ tests[7] = {
 	end,
 }
 
-tests[8] = {
+tests[10] = {
 	name = "carryNoLaunch",
 	keepCarry = true,
 	run = function(result)
@@ -323,38 +356,6 @@ tests[8] = {
 		result.stillCarrying = H.carrying() ~= nil
 		result.onPad = root.Position.Y < 10
 		return not result.launched and result.stillCarrying and result.onPad
-	end,
-}
-
-local LAYER3 = Config.World.Layers[3]
-
-tests[9] = {
-	name = "short3",
-	run = function(result)
-		result.bounceSet = setBounce(LAYER3.bounce - 1)
-		local rides = attr("RideCount")
-		local launch = launchOnce(nil, 3)
-		result.outcome = launch.outcome
-		result.shortBy = LAYER3.baseY - (launch.maxY - launch.stand)
-		result.rodeHome = waitRideHome(rides)
-		return launch.done and result.outcome == "short" and result.shortBy > 0 and result.rodeHome
-	end,
-}
-
-tests[10] = {
-	name = "land3",
-	run = function(result)
-		result.bounceSet = setBounce(LAYER3.bounce)
-		local launch = launchOnce(nil, 3)
-		result.outcome = launch.outcome
-		local target = launch.flight and launch.flight.target
-		result.offTarget = target and (launch.final - target).Magnitude
-		result.targetY = target and target.Y
-		return launch.done
-			and result.outcome == "landed"
-			and result.offTarget ~= nil
-			and result.offTarget < 1.5
-			and target.Y > LAYER3.baseY - 5
 	end,
 }
 
