@@ -66,6 +66,11 @@ TrainingConfig.Game = {
 	-- sweep-past miss waits this long past the far edge too, so a slightly late tap still counts.
 	InputLag = 0.035,
 
+	-- Auto bounce (the Auto button): bounces by itself every AutoInterval seconds, each worth
+	-- AutoGainScale of a plain hit (no streak, no Perfect). Playing by hand always pays more.
+	AutoInterval = 1,
+	AutoGainScale = 0.5,
+
 	-- Miss penalty: the streak, speed and zone width reset, and taps are ignored for this long.
 	MissLockout = 0.5,
 	-- Sweeping past the whole zone without tapping counts as a miss.

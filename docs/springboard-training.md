@@ -60,3 +60,10 @@ Tested 2026-12-15 in Studio: perfect autoplay held a 29-hit streak to ×3.0 and 
 
 - Each board's sign is painted in that board's colours (`TrainingConfig.Boards[i].Sign`: plate, trim/text outline, post), with the name and "xN Bounce" on both faces (SurfaceGuis).
 - Buying a tier: the server marks the new board `UpgradedAt`; `src/client/Visuals/SpringboardMotion` grows it out of a cloud poof with confetti and a springy overshoot, then pops the sign up. You hop with the Perfect chime. The Studio `BoardTier` attribute plays it too.
+
+## Timing at speed and Auto bounce (2026-12-22)
+
+- Taps are judged `InputLag` (35 ms) back along the hand's path for Perfect, and count as a hit if either that angle or the hand as drawn is in the zone. The sweep-past miss waits the same 35 ms. Reason: Connor's playtest taps were a median 34 ms late, so near full speed on-time taps fell past the far edge.
+- The next zone never lands closer than `MinReactTime` (0.4 s, counting the drift) of travel.
+- Studio prints a `[Train]` line for every real tap, every tap ignored during the miss lockout, and every click swallowed by a UI element.
+- Auto button: the server bounces for you every `AutoInterval` (1 s), each worth `AutoGainScale` (0.5) of a plain hit (no streak, no Perfect). Taps are ignored while it's on; turning it off starts a fresh game.

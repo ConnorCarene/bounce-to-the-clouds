@@ -52,6 +52,8 @@ local COLORS = {
 	buttonText = Color3.fromRGB(70, 45, 10),
 	stop = Color3.fromRGB(235, 95, 85),
 	grey = Color3.fromRGB(120, 125, 135),
+	auto = Color3.fromRGB(90, 150, 230),
+	autoOn = Color3.fromRGB(60, 190, 120),
 }
 
 local player = Players.LocalPlayer
@@ -73,6 +75,9 @@ local upgradeButton: TextButton
 -- Game
 local state: TrainingConfig.State? = nil
 local active = false
+-- Auto bounce: the server bounces for you at half pay; the ring sits idle.
+local auto = false
+local autoButton: TextButton
 local lockUntil = 0
 local seq = 0
 local board = { tier = 1, name = "Wooden Board", multiplier = 1 } :: { [string]: any }
@@ -280,15 +285,23 @@ local function buildGui()
 	hintLabel = label(holder, "Hint", UDim2.fromScale(1, 0.05), UDim2.fromScale(0.5, 0.855), 15)
 	hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
 
-	-- Buttons along the bottom: Upgrade (wide) and Stop.
+	-- Buttons along the bottom: Upgrade (wide), Auto and Stop.
 	upgradeButton = button(holder, "Upgrade", "", COLORS.button, COLORS.buttonText)
 	upgradeButton.AnchorPoint = Vector2.new(0, 1)
 	upgradeButton.Position = UDim2.fromScale(0, 1)
-	upgradeButton.Size = UDim2.new(0.7, -6, 0, 52)
+	upgradeButton.Size = UDim2.new(0.56, -6, 0, 52)
+	autoButton = button(holder, "Auto", "Auto", COLORS.auto, Color3.new(1, 1, 1))
+	autoButton.AnchorPoint = Vector2.new(0.5, 1)
+	autoButton.Position = UDim2.fromScale(0.68, 1)
+	autoButton.Size = UDim2.new(0.2, -6, 0, 52)
 	local stop = button(holder, "Stop", "Stop", COLORS.stop, Color3.new(1, 1, 1))
 	stop.AnchorPoint = Vector2.new(1, 1)
 	stop.Position = UDim2.fromScale(1, 1)
-	stop.Size = UDim2.new(0.3, -6, 0, 52)
+	stop.Size = UDim2.new(0.22, -6, 0, 52)
+
+	autoButton.Activated:Connect(function()
+		remote:FireServer("auto", not auto)
+	end)
 
 	upgradeButton.Activated:Connect(function()
 		if board.nextName then
@@ -354,7 +367,8 @@ local function drawZone(force: boolean?)
 	if not s then
 		return
 	end
-	local half = TrainingConfig.zoneHalf(s.streak)
+	-- On Auto the ring shows no zone (half -1 colours nothing).
+	local half = if auto then -1 else TrainingConfig.zoneHalf(s.streak)
 	local locked = os.clock() < lockUntil
 	if not force and math.abs(s.zone - drawnZone) < 0.5 and half == drawnHalf and locked == drawnLocked then
 		return
@@ -364,7 +378,7 @@ local function drawZone(force: boolean?)
 	for i, seg in segments do
 		local a = (i - 0.5) / SEGMENTS * 360
 		local off = math.abs(TrainingConfig.angleDiff(a, s.zone))
-		if off <= perfect then
+		if off <= perfect and not auto then
 			seg.BackgroundColor3 = if locked then COLORS.locked else COLORS.perfect
 			seg.Size = UDim2.new(seg.Size.X.Scale, 0, 0, RING_THICKNESS + 10)
 		elseif off <= half then
@@ -459,7 +473,7 @@ end
 
 local function tap()
 	local s = state
-	if not active or not s then
+	if not active or not s or auto then
 		return
 	end
 	-- Judged where the hand was last drawn: that's what the player saw when they tapped.
@@ -560,8 +574,8 @@ local function step(dt: number)
 	if not active or not s then
 		return
 	end
-	local swept = TrainingConfig.advance(s, dt)
-	if autoplay then
+	local swept = not auto and TrainingConfig.advance(s, dt)
+	if autoplay and not auto then
 		-- Studio test: tap by itself ("perfect": at the zone's centre, "good": near its edge,
 		-- "miss": just outside it, "none": never).
 		local mode = Workspace:GetAttribute("TrainAutoplay")
@@ -582,6 +596,7 @@ local function step(dt: number)
 	if swept and os.clock() >= lockUntil then
 		miss("pass")
 	end
+	handPivot.Visible = not auto
 	handPivot.Rotation = s.angle
 	drawZone()
 
@@ -653,8 +668,27 @@ local function sync(snap: { [string]: any })
 	drawZone(true)
 end
 
+local function playHint(): string
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then "Tap when the hand is in the green zone. Gold is Perfect!"
+		else "Press Space when the hand is in the green zone. Gold is Perfect!"
+end
+
+local function refreshAuto()
+	autoButton.Text = if auto then "Auto: On" else "Auto"
+	autoButton.BackgroundColor3 = if auto then COLORS.autoOn else COLORS.auto
+	hintLabel.Text = if auto
+		then string.format(
+			"Auto bounce: x%s Bounce. Tap Auto to play yourself for more!",
+			tostring(TrainingConfig.Game.AutoGainScale)
+		)
+		else playHint()
+	drawZone(true)
+end
+
 local function startLocal(snap: { [string]: any })
 	stopLocal()
+	auto = false
 	board = snap.board or board
 	state = TrainingConfig.newState(snap.seed)
 	active = true
@@ -669,9 +703,7 @@ local function startLocal(snap: { [string]: any })
 	resultLabel.TextStrokeTransparency = 1
 	gainLabel.TextTransparency = 1
 	gainLabel.TextStrokeTransparency = 1
-	hintLabel.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		then "Tap when the hand is in the green zone. Gold is Perfect!"
-		else "Press Space when the hand is in the green zone. Gold is Perfect!"
+	refreshAuto()
 	gui.Enabled = true
 
 	GuiService.TouchControlsEnabled = false
@@ -820,6 +852,24 @@ function TrainingGame.start()
 						task.wait(0.05)
 					end
 				end)
+			end
+		elseif kind == "auto" and active then
+			auto = payload.on == true
+			if not auto then
+				-- A fresh game from the server, as at the start.
+				lockUntil = 0
+				sync(payload)
+			end
+			refreshAuto()
+		elseif kind == "autohit" and active and auto then
+			hop = 1
+			if boardModel then
+				boardModel:SetAttribute("HitAt", os.clock())
+			end
+			playSound("good")
+			refreshLabels(payload.bounce)
+			if payload.gained > 0 then
+				showGain(payload.gained)
 			end
 		elseif kind == "refused" then
 			Toast.show(payload)

@@ -56,6 +56,9 @@ type Session = {
 	hits: number,
 	perfects: number,
 	gained: number,
+	auto: boolean, -- Auto bounce on: taps are ignored and the server bounces for them
+	autoNext: number,
+	autoCarry: number, -- Bounce owed below 1 (auto hits can be worth half a point)
 }
 
 local sessions: { [Player]: Session } = {}
@@ -469,6 +472,9 @@ startTraining = function(player: Player, plot: BasePart)
 		hits = 0,
 		perfects = 0,
 		gained = 0,
+		auto = false,
+		autoNext = 0,
+		autoCarry = 0,
 	}
 	sessions[player] = session
 	player:SetAttribute("Training", true)
@@ -493,6 +499,9 @@ end
 local function onTap(player: Player, kind: string, angle: number, seq: number)
 	local session = sessions[player]
 	if not session then
+		return
+	end
+	if session.auto then
 		return
 	end
 	local g = TrainingConfig.Game
@@ -585,11 +594,53 @@ local function upgrade(player: Player)
 	print(string.format("[Training] %s bought %s (tier %d)", player.Name, nextBoard.Name, data.boardTier))
 end
 
+-- Auto bounce on or off. Turning it off starts a fresh game, as at the start.
+local function setAuto(player: Player, on: boolean)
+	local session = sessions[player]
+	if not session or session.auto == on then
+		return
+	end
+	session.auto = on
+	if on then
+		session.autoNext = os.clock() + TrainingConfig.Game.AutoInterval
+		remote:FireClient(player, "auto", { on = true })
+	else
+		session.state = TrainingConfig.newState(Random.new():NextInteger(1, 2 ^ 30))
+		session.clock = os.clock()
+		session.lockUntil = 0
+		session.lastHit = 0
+		remote:FireClient(player, "auto", snapshot(player, session, { on = false }))
+	end
+end
+
+-- Bounces for everyone on Auto.
+local function runAuto()
+	local g = TrainingConfig.Game
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		for player, session in sessions do
+			if session.auto and now >= session.autoNext then
+				session.autoNext = now + g.AutoInterval
+				session.autoCarry += g.BaseGain * TrainingConfig.board(tierOf(player)).Multiplier * g.AutoGainScale
+				local whole = math.floor(session.autoCarry)
+				session.autoCarry -= whole
+				if whole > 0 then
+					session.gained += whole
+					SkySpringService.setBounce(player, SkySpringService.getBounce(player) + whole)
+				end
+				remote:FireClient(player, "autohit", { gained = whole, bounce = SkySpringService.getBounce(player) })
+			end
+		end
+	end)
+end
+
 local function onEvent(player: Player, action: unknown, value: unknown, seq: unknown)
 	if action == "tap" or action == "pass" then
 		if type(value) == "number" and value == value and math.abs(value) < 1e6 then
 			onTap(player, action :: string, value % 360, if type(seq) == "number" then seq else 0)
 		end
+	elseif action == "auto" then
+		setAuto(player, value == true)
 	elseif action == "stop" then
 		stopTraining(player, "stopped")
 	elseif action == "upgrade" then
@@ -714,6 +765,7 @@ function TrainingService.start()
 	end)
 
 	task.spawn(watchSessions)
+	runAuto()
 	if RunService:IsStudio() then
 		watchDevTier()
 	end
