@@ -22,6 +22,9 @@ export type Npc = {
 	name: string,
 	color: Color3,
 	faces: Vector3,
+	-- How its portrait is taken (NpcDialogue): degrees round from the front, studs of it in frame,
+	-- and how far to shift the frame forward (the way it faces) from its eyes.
+	portrait: { yaw: number, span: number, forward: number }?,
 	hello: string?,
 	chat: { string },
 }
@@ -143,6 +146,8 @@ GuideConfig.Npcs = {
 		name = "Wendell",
 		color = Color3.fromHex("2F8F83"),
 		faces = Vector3.zero,
+		-- From the side: his bill covers his face from the front.
+		portrait = { yaw = 62, span = 4.2, forward = 0.7 },
 		hello = "Wendell's the name. I bring three new quests every day!",
 		chat = {
 			"Tap the quest card at the top, then Daily, to see today's three.",

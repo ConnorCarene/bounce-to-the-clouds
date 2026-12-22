@@ -22,6 +22,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,7 +142,15 @@ local function nearest(points: { Vector3 }, from: Vector3): Vector3?
 	return best
 end
 
--- The middle of the ground each waiting critter shares with its decoys, on layer 1.
+-- Near the ground a waiting critter shares with its decoys, on layer 1. The critter is often the one
+-- closest to that ground's middle, so the point is nudged HUNT_NUDGE studs to one side: always the
+-- same side for a spot, so the arrows hold still.
+local HUNT_NUDGE = 6
+local function nudged(home: Vector3): Vector3
+	local angle = (home.X * 12.99 + home.Z * 78.23) % (2 * math.pi)
+	return home + Vector3.new(math.cos(angle), 0, math.sin(angle)) * HUNT_NUDGE
+end
+
 local huntAt: Vector3? = nil
 local function huntGround(from: Vector3): Vector3?
 	local points = {}
@@ -157,13 +166,14 @@ local function huntGround(from: Vector3): Vector3?
 		then
 			-- Stay with the one we picked while it's there, so the arrows don't flip between two.
 			if huntAt and (home - huntAt).Magnitude < 1 then
-				return huntAt
+				return nudged(home)
 			end
 			table.insert(points, home)
 		end
 	end
-	huntAt = nearest(points, from)
-	return huntAt
+	local home = nearest(points, from)
+	huntAt = home
+	return home and nudged(home)
 end
 
 local function mailbox(from: Vector3): Vector3?
@@ -474,7 +484,9 @@ local function drawTrail(character: Model, position: Vector3, now: number)
 		if hit then
 			local forward = direction - hit.Normal * direction:Dot(hit.Normal)
 			if forward.Magnitude > 0.05 then
-				local at = hit.Position + hit.Normal * 0.15
+				-- Terrain grass stands about a stud tall: float over its tips.
+				local grassy = hit.Instance:IsA("Terrain") and hit.Material == Enum.Material.Grass
+				local at = hit.Position + hit.Normal * (if grassy then 1.3 else 0.15)
 				local base = CFrame.lookAt(at, at + forward, hit.Normal)
 				left, right = base * LEFT, base * RIGHT
 			end
@@ -524,14 +536,13 @@ local function disc(name: string, parent: Instance): (Frame, Frame)
 end
 
 local function buildHud()
-	-- Under the rest of the HUD, over the whole screen, so world points land where they should.
-	local gui = UiKit.screen("GuidePointer", { DisplayOrder = -1, IgnoreGuiInset = true })
+	-- Over the HUD (but under the pop-up and menus) and over the whole screen, so world points land
+	-- where they should. pointerBand keeps it off the quest card.
+	local gui = UiKit.screen("GuidePointer", { DisplayOrder = 3, IgnoreGuiInset = true })
 	pointer, arrow = disc("Pointer", gui)
 	pointerScale = UiKit.make("UIScale", { Parent = pointer })
 	tag = UiKit.make("Frame", {
 		Name = "Tag",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 0, -8),
 		Size = UDim2.fromOffset(0, 26),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = UiKit.CREAM,
@@ -564,6 +575,27 @@ local function buildHud()
 	glowGui.Parent = player.PlayerGui
 end
 
+-- The top and bottom of the screen's free middle, for the disc's centre: under the quest card (or the
+-- button row without it), over the pop-up when it's showing.
+local function pointerBand(view: Vector2, half: number): (number, number)
+	local inset = GuiService:GetGuiInset().Y
+	local playerGui = player.PlayerGui
+	local low = inset + 70
+	local tracker = playerGui:FindFirstChild("QuestTracker")
+	local card = tracker and tracker:FindFirstChild("Holder")
+	if card and card:IsA("GuiObject") and card.Visible then
+		low = card.AbsolutePosition.Y + inset + card.AbsoluteSize.Y + 6
+	end
+	low += half + 9
+	local high = view.Y - half - 30
+	local talk = playerGui:FindFirstChild("NpcDialogue")
+	local popup = talk and talk:FindFirstChild("Card")
+	if popup and popup:IsA("GuiObject") and popup.Visible then
+		high = popup.AbsolutePosition.Y + inset - half - 9
+	end
+	return low, math.max(low, high)
+end
+
 local function drawPointer(root: BasePart, now: number)
 	local camera = Workspace.CurrentCamera
 	local target = stop
@@ -576,35 +608,40 @@ local function drawPointer(root: BasePart, now: number)
 		pointer.Visible = false
 		return
 	end
-	local bob = if UiKit.reducedMotion() then 0 else math.sin(now * 5) * 5
+	local bob = if UiKit.reducedMotion() then 0 else math.sin(now * 5) * 4
 	local view = camera.ViewportSize
-	local at = camera:WorldToViewportPoint(target.at + Vector3.new(0, if target.name == "climb" then 1.5 else 5, 0))
-	-- Clear of the counters and quest card above, and the pop-up and touch controls below.
-	local left, right = 90, view.X - 90
-	local top, bottom = math.min(190, view.Y * 0.42), view.Y - math.min(150, view.Y * 0.35)
-	pointer.Visible = true
-	if at.Z > 0 and at.X > left and at.X < right and at.Y > top and at.Y < bottom then
-		pointer.Position = UDim2.fromOffset(at.X, at.Y - DISC / 2 + bob)
-		arrow.Rotation = 0
-	else
-		-- Which way to turn: the target in the camera's own axes, right and up.
-		local side = camera.CFrame:PointToObjectSpace(target.at)
-		local way = Vector2.new(side.X, -side.Y)
-		if side.Z > 0 then
-			-- Behind the camera: always point left or right, never up into the sky.
-			way = Vector2.new(if side.X >= 0 then 1 else -1, 0.25)
+	local half = DISC / 2 * pointerScale.Scale
+	local lift = Vector3.new(0, if target.name == "climb" then 1.5 else 5, 0)
+	local seen = camera:WorldToViewportPoint(target.at + lift)
+	local low, high = pointerBand(view, half)
+	-- 125: past the menu tiles down the left side.
+	local lowest, highest = Vector2.new(125, low), Vector2.new(view.X - 60, high)
+
+	local place: Vector2
+	local way = Vector2.new(0, 1) -- the way the arrow points; y is down
+	if seen.Z > 0 then
+		-- Just over the target, or as near to that as the HUD leaves room for.
+		local spot = Vector2.new(seen.X, seen.Y - half - 4)
+		place = Vector2.new(math.clamp(spot.X, lowest.X, highest.X), math.clamp(spot.Y, lowest.Y, highest.Y))
+		local toTarget = Vector2.new(seen.X, seen.Y) - place
+		if (place - spot).Magnitude > half * 0.6 and toTarget.Magnitude > 1 then
+			way = toTarget.Unit
 		end
-		way = if way.Magnitude > 0.01 then way.Unit else Vector2.new(0, 1)
-		local middle = Vector2.new((left + right) / 2, (top + bottom) / 2)
-		local reach = math.min(
-			(right - left) / 2 / math.max(math.abs(way.X), 0.001),
-			(bottom - top) / 2 / math.max(math.abs(way.Y), 0.001)
-		)
-		local edge = middle + way * (reach + bob)
-		pointer.Position = UDim2.fromOffset(edge.X, edge.Y)
-		-- The icon points down at rotation 0.
-		arrow.Rotation = math.deg(math.atan2(way.Y, way.X)) - 90
+	else
+		-- Behind the camera: at the side to turn to.
+		local side = camera.CFrame:PointToObjectSpace(target.at)
+		local toRight = side.X >= 0
+		place = Vector2.new(if toRight then highest.X else lowest.X, (low + high) / 2)
+		way = Vector2.new(if toRight then 1 else -1, 0)
 	end
+	pointer.Visible = true
+	pointer.Position = UDim2.fromOffset(place.X + way.X * bob, place.Y + way.Y * bob)
+	-- The icon points down at rotation 0.
+	arrow.Rotation = math.deg(math.atan2(way.Y, way.X)) - 90
+	-- The label sits beside the disc, on the side with more room.
+	local onLeft = place.X > view.X / 2
+	tag.AnchorPoint = Vector2.new(if onLeft then 1 else 0, 0.5)
+	tag.Position = UDim2.new(if onLeft then 0 else 1, if onLeft then -8 else 8, 0.5, 0)
 	local label = GuideConfig.Stops[target.name].label
 	tag.Visible = label ~= ""
 	tagText.Text = if target.name == "climb" then label else string.format("%s · %dm", label, math.ceil(distance / 3))

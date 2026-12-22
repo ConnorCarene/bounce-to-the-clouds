@@ -16,7 +16,7 @@ It follows Chapter 1 of the Climb Log ([quests.md](quests.md)) and stops when th
 | 6 | Try the Kite Cliffs Sky Spring | the Kite Cliffs pad | Launchmaster Pip |
 | 7 | Reach 1,000 Bounce and launch | own springboard until 1,000 Bounce, then the pad | Launchmaster Pip |
 
-Whatever the step, a carried critter goes home first. On the hunt the arrows stop at the ground a critter shares with its decoys (within 16 studs) and never mark the real one.
+Whatever the step, a carried critter goes home first. On the hunt the arrows stop at the ground a critter shares with its decoys (within 16 studs), aim a few studs to one side of it, and never mark the real one.
 
 ## The arrows
 

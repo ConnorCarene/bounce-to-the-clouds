@@ -78,20 +78,30 @@ local function npcPicture(modelName: string, npc: GuideConfig.Npc): ViewportFram
 	view.LightDirection = Vector3.new(-0.4, -1, 0.6)
 	model.Parent = view
 
-	-- The camera goes in front of the model where it stands. The NPCs are all 4.8 studs tall to the top
-	-- of the head (ears and hats go higher), so the face is at the same height on each.
+	-- The camera aims at the eyes ("Eyes_Open", "Eyes_Wink"...): props, tails and raised arms pull the
+	-- model's own middle away from its face. Without them, head height over the middle.
+	local face: Vector3? = nil
+	for _, d in source:GetDescendants() do
+		if
+			d:IsA("BasePart")
+			and string.find(d.Name, "^Eyes_")
+			and not string.find(d.Name, "Highlights")
+			and d.Transparency < 1
+		then
+			face = d.Position
+			break
+		end
+	end
 	local box, size = source:GetBoundingBox()
-	local middle = box.Position
-	-- The box turns with the model's pivot; its lowest corner is the feet.
-	local reach = math.abs(box.RightVector.Y) * size.X + math.abs(box.UpVector.Y) * size.Y
-	reach += math.abs(box.LookVector.Y) * size.Z
-	local face = Vector3.new(middle.X, middle.Y - reach / 2 + 3.7, middle.Z)
-	local ahead = (npc.faces - middle) * Vector3.new(1, 0, 1)
+	local target = face or box.Position + Vector3.new(0, size.Y * 0.28, 0)
+	local shot = npc.portrait or { yaw = 20, span = 3.4, forward = 0 }
+	local ahead = (npc.faces - target) * Vector3.new(1, 0, 1)
 	local front = if ahead.Magnitude > 0.1 then ahead.Unit else Vector3.new(0, 0, -1)
-	local eye = face + CFrame.Angles(0, math.rad(20), 0) * front * 9 + Vector3.new(0, 0.6, 0)
+	target += front * shot.forward
+	local eye = target + CFrame.Angles(0, math.rad(shot.yaw), 0) * front * 9 + Vector3.new(0, 0.6, 0)
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 21
-	camera.CFrame = CFrame.lookAt(eye, face)
+	camera.FieldOfView = 2 * math.deg(math.atan(shot.span / 2 / 9))
+	camera.CFrame = CFrame.lookAt(eye, target)
 	camera.Parent = view
 	view.CurrentCamera = camera
 	return view
