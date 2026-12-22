@@ -292,7 +292,7 @@ function CritterIndex.start()
 	local floorFill = frame({
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = UiKit.GREEN,
+		BackgroundColor3 = Color3.fromHex("8EDDB0"), -- light, so the ink text on it reads
 		Parent = floorBar,
 	})
 	corner(floorFill, 999)

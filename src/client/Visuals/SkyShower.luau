@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
+local UiKit = require(script.Parent.Parent.Ui.UiKit)
 
 local SkyShower = {}
 
@@ -48,7 +49,6 @@ local function makeBanner()
 	banner = Instance.new("TextLabel")
 	banner.Name = "Banner"
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.26)
 	banner.Size = UDim2.fromScale(0.7, 0.06)
 	banner.BackgroundTransparency = 1
 	banner.TextScaled = true
@@ -58,6 +58,10 @@ local function makeBanner()
 	banner.TextStrokeTransparency = 0.1
 	banner.Visible = false
 	banner.Parent = gui
+	-- On a phone 0.26 is where the Plot and Spawn keys are, so it goes under the quest card.
+	UiKit.onViewport(function(view: Vector2)
+		banner.Position = UDim2.fromScale(0.5, if UiKit.isPhone(view) then 0.54 else 0.26)
+	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 

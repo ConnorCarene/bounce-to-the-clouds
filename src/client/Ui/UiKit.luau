@@ -14,7 +14,7 @@
 	  plot.setLabel("Plot!")
 
 	UiKit.dockKey(...) adds a menu tile to the shared dock on the left: a column low on the screen
-	on desktop, small tiles without words under the Coins counter on a phone. Both keep the view of
+	on desktop, small tiles without words in the top right corner on a phone. Both keep the view of
 	the plaza's launch pads open.
 
 	UiKit.menu(gui, close) makes a window one of the menus: opening one closes the others.
@@ -436,6 +436,7 @@ local DOCK_TILE = 64
 -- On a phone the tiles shrink to 48 px and show only their icon, drawn larger.
 local DOCK_PHONE_SCALE = 0.75
 local DOCK_PHONE_ICON = 1.3
+local DOCK_NARROW = 720
 local dock: Frame? = nil
 
 local function getDock(): Frame
@@ -448,13 +449,17 @@ local function getDock(): Frame
 	local scale = make("UIScale", { Parent = frame })
 	local layout = UiKit.list(frame, false, 12)
 	dock = frame
-	UiKit.onViewport(function(view: Vector2)
+	local current = Vector2.new(1280, 720)
+	local function place()
+		local view = current
 		if UiKit.isPhone(view) then
 			scale.Scale = DOCK_PHONE_SCALE
 			layout.FillDirection = Enum.FillDirection.Horizontal
 			layout.Padding = UDim.new(0, 14)
-			frame.AnchorPoint = Vector2.zero
-			frame.Position = UDim2.fromOffset(13, 68)
+			-- Top right, clear of the pads' labels. A narrow phone has no room beside the Plot and
+			-- Spawn keys, so there the tiles drop below them.
+			frame.AnchorPoint = Vector2.new(1, 0)
+			frame.Position = UDim2.new(1, -13, 0, if gui.AbsoluteSize.X < DOCK_NARROW then 66 else 8)
 		else
 			scale.Scale = 1
 			layout.FillDirection = Enum.FillDirection.Vertical
@@ -464,8 +469,13 @@ local function getDock(): Frame
 			frame.AnchorPoint = Vector2.new(0, if tablet then 0.5 else 1)
 			frame.Position = if tablet then UDim2.new(0, 16, 0.4, 0) else UDim2.new(0, 16, 1, -24)
 		end
-	end)
+	end
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	UiKit.onViewport(function(view: Vector2)
+		current = view
+		place()
+	end)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	return frame
 end
 

@@ -15,7 +15,7 @@ Colours mean something: yellow = travel or buy, green and blue = menus, red = st
 Rules:
 
 - Make ScreenGuis with `UiKit.screen` (it sets `ZIndexBehavior.Sibling`, which the keys need).
-- A phone is a screen under 600 px tall. There the dock is a row of small icon-only tiles under the Coins counter; on desktop it is a column in the bottom left, clear of the launch pads; on a tablet the column sits above the thumbstick.
+- A phone is a screen under 600 px tall. There the dock is a row of small icon-only tiles in the top right corner; on desktop it is a column in the bottom left, clear of the launch pads; on a tablet the column sits above the thumbstick.
 - Register every window with `UiKit.menu(gui, close)`: opening one closes the others, and Roblox's player list hides so it can't cover the X.
 - Touch targets stay at 44 px or more after scaling.
 - Skip shakes and bursts when `UiKit.reducedMotion()` is true.
