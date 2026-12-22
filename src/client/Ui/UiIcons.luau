@@ -8,7 +8,7 @@
 	  coordinates, so the icon scales with its frame. Names: coin, fence, sort, chevronDown,
 	  chevronLeft, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
 	  sparkle, spin, feather, check, paw, book, gear, house, flag, stop, up, drop, run, spring, auto,
-	  sound.
+	  sound, note.
 ]]
 
 local UiIcons = {}
@@ -261,6 +261,13 @@ local DRAW: { [string]: (Frame, Color3, Color3) -> () } = {
 		rect(f, 0.36, 0.5, 0.34, 0.34, c, 45, 0.1)
 		bar(f, 0.7, 0.5, 0.09, 0.34, c)
 		bar(f, 0.88, 0.5, 0.09, 0.6, c)
+	end,
+	note = function(f, c)
+		dot(f, 0.28, 0.76, 0.28, c)
+		dot(f, 0.72, 0.68, 0.28, c)
+		rect(f, 0.38, 0.48, 0.09, 0.58, c, 0, 0)
+		rect(f, 0.82, 0.4, 0.09, 0.58, c, 0, 0)
+		rect(f, 0.6, 0.18, 0.54, 0.17, c, -9, 0.1)
 	end,
 	spin = function(f, c)
 		local r = ring(f, 0.48, 0.52, 0.64, c, 2.4)

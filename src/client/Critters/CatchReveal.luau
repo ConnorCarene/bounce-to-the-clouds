@@ -39,6 +39,7 @@ local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
 local CatchBurst = require(script.Parent.CatchBurst)
 local CritterVisibility = require(script.Parent.CritterVisibility)
+local Music = require(script.Parent.Parent.Visuals.Music)
 local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
 
@@ -641,9 +642,10 @@ local function framing(stage: Stage): CFrame
 	return CFrame.lookAt(look + offset, look)
 end
 
--- The other HUD (Plot/Spawn buttons, coins, menus) steps aside during the reveal.
+-- The other HUD (Plot/Spawn buttons, coins, menus) and the music step aside during the reveal.
 local hiddenGuis: { ScreenGui } = {}
 local function setHudHidden(hidden: boolean)
+	Music.duck(hidden)
 	if hidden then
 		for _, g in player:WaitForChild("PlayerGui"):GetChildren() do
 			if g:IsA("ScreenGui") and g ~= gui and g.Enabled then
