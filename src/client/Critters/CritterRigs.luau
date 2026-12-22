@@ -587,6 +587,320 @@ CritterRigs.SPECIES = {
 			},
 		},
 	},
+
+	-- Floor 3's Drizzle family. Hinges are measured on the models in art/critters/rainbow-rafters
+	-- (built by build_critters_drizzle.py).
+
+	-- high, slow hops
+	Puddlehop = {
+		gait = "biped",
+		stepHz = 1.8,
+		speed = 2.2,
+		bounce = 0.28,
+		hip = 0.4,
+		limbs = {
+			Puddlehop_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.89, -0.1, 0.3),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.14,
+			},
+			Puddlehop_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.89, -0.1, 0.3),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.14,
+			},
+			Puddlehop_ArmL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.6, -0.5, 1.1),
+				phase = 0.5,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+			Puddlehop_ArmR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.6, -0.5, 1.1),
+				phase = 0.5,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- no feet: it slides along, stretching a little
+	Dripsnail = {
+		gait = "quad",
+		stepHz = 0.9,
+		speed = 0.8,
+		bounce = 0.03,
+		hip = 0.2,
+	},
+
+	-- paddles along on its big digging hands
+	Prismole = {
+		gait = "quad",
+		stepHz = 2.4,
+		speed = 1.8,
+		bounce = 0.06,
+		hip = 0.5,
+		limbs = {
+			Prismole_ArmL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.75, -0.5, 0.45),
+				phase = 0,
+				amp = 0.2,
+				lift = 0.14,
+			},
+			Prismole_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.62, 0.75, 0.25),
+				phase = 0,
+				amp = 0.14,
+				lift = 0.08,
+			},
+			Prismole_ArmR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.75, -0.5, 0.45),
+				phase = 0.5,
+				amp = 0.2,
+				lift = 0.14,
+			},
+			Prismole_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.62, 0.75, 0.25),
+				phase = 0.5,
+				amp = 0.14,
+				lift = 0.08,
+			},
+			Prismole_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.18, 0.6),
+				yaw = 16,
+				roll = 4,
+				hz = 1.1,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- stamps along in its boots
+	Wellyduck = {
+		gait = "biped",
+		stepHz = 2.6,
+		speed = 2,
+		bounce = 0.1,
+		hip = 0.5,
+		limbs = {
+			Wellyduck_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.36, -0.1, 0.6),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.18,
+			},
+			Wellyduck_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.36, -0.1, 0.6),
+				phase = 0.5,
+				amp = 0.18,
+				lift = 0.18,
+			},
+			Wellyduck_WingL = { kind = "wing", hinge = B(0.68, 0, 1.35), amp = 12, hz = 1.5, attach = "body" },
+			Wellyduck_WingR = { kind = "wing", hinge = B(-0.68, 0, 1.35), amp = 12, hz = 1.5, attach = "body" },
+		},
+	},
+
+	-- the "wings" are its gills
+	Drizzolotl = {
+		gait = "quad",
+		stepHz = 2.2,
+		speed = 1.9,
+		bounce = 0.06,
+		hip = 0.6,
+		limbs = {
+			Drizzolotl_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.48, -0.75, 0.65),
+				phase = 0,
+				amp = 22,
+				lift = 0.1,
+			},
+			Drizzolotl_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.48, 0.22, 0.65),
+				phase = 0,
+				amp = 22,
+				lift = 0.1,
+			},
+			Drizzolotl_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.48, -0.75, 0.65),
+				phase = 0.5,
+				amp = 22,
+				lift = 0.1,
+			},
+			Drizzolotl_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.48, 0.22, 0.65),
+				phase = 0.5,
+				amp = 22,
+				lift = 0.1,
+			},
+			Drizzolotl_WingL = { kind = "wing", hinge = B(0.66, -0.95, 1.35), amp = 7, hz = 0.7, attach = "body" },
+			Drizzolotl_WingR = { kind = "wing", hinge = B(-0.66, -0.95, 1.35), amp = 7, hz = 0.7, attach = "body" },
+			Drizzolotl_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.6, 0.8),
+				yaw = 16,
+				hz = 0.8,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- drifts under its umbrella; the frills and the handle hang and swing
+	Brollyfish = {
+		gait = "hover",
+		speed = 1.8,
+		minHover = 1.0,
+		limbs = {
+			Brollyfish_Tail = {
+				kind = "tail",
+				hinge = B(0, 0, 1.6),
+				roll = 8,
+				pitch = 6,
+				hz = 0.5,
+				trail = 14,
+				attach = "body",
+			},
+		},
+	},
+
+	-- trots with its arms swinging against its boots
+	Raincoon = {
+		gait = "biped",
+		stepHz = 2.4,
+		speed = 2.3,
+		bounce = 0.09,
+		hip = 0.5,
+		limbs = {
+			Raincoon_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.38, -0.5, 0.55),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.14,
+			},
+			Raincoon_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.38, -0.5, 0.55),
+				phase = 0.5,
+				amp = 0.18,
+				lift = 0.14,
+			},
+			Raincoon_ArmL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.55, -0.45, 1.45),
+				phase = 0.5,
+				amp = 16,
+				lift = 0,
+				attach = "body",
+			},
+			Raincoon_ArmR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.55, -0.45, 1.45),
+				phase = 0,
+				amp = 16,
+				lift = 0,
+				attach = "body",
+			},
+			Raincoon_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.2, 0.5),
+				yaw = 12,
+				roll = 4,
+				hz = 0.6,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- flops along on its flippers
+	Drizzlesaur = {
+		gait = "quad",
+		stepHz = 1.5,
+		speed = 1.6,
+		bounce = 0.08,
+		hip = 0.4,
+		limbs = {
+			Drizzlesaur_LegFL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.7, -0.6, 0.45),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.1,
+			},
+			Drizzlesaur_LegBR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.7, 0.5, 0.45),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.1,
+			},
+			Drizzlesaur_LegFR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.7, -0.6, 0.45),
+				phase = 0.5,
+				amp = 0.18,
+				lift = 0.1,
+			},
+			Drizzlesaur_LegBL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.7, 0.5, 0.45),
+				phase = 0.5,
+				amp = 0.18,
+				lift = 0.1,
+			},
+			Drizzlesaur_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.7, 0.5),
+				yaw = 14,
+				hz = 0.5,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
 }
 
 local DEFAULT = CritterRigs.SPECIES.Puff

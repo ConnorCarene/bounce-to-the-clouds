@@ -597,10 +597,21 @@ Islands.Layer2 = {
 	Peak = { zone = "Summit", title = "The Peak", depth = 210, spawns = 4, kinds = { "KitePost" }, cap = "rock" },
 }
 
--- The islands of a layer in zone order (Loop, Spur, Summit); layer 2's are its tiers, bottom up.
+-- Layer 3, Rainbow Rafters (Layouts.Layer3): the ring round the mirror lake, the dye terrace and the
+-- prism garden on it, and the Cloud Loft on the rainbow's crown. The layout works out the outlines
+-- and the hiding spots; the look is RafterBuilder's (the loft is parts, not terrain).
+Islands.Layer3 = {
+	Shore = { zone = "Loop", title = "Mirror Lake", depth = 110, spawns = 6, kinds = { "Puddle", "Barrel" } },
+	Terrace = { title = "Dye Terrace", depth = 60, spawns = 0 },
+	Garden = { zone = "Spur", title = "Prism Garden", depth = 70, spawns = 6, kinds = { "Brolly", "Barrel" } },
+	Loft = { zone = "Summit", title = "Cloud Loft", depth = 0, spawns = 4, kinds = { "Brolly" } },
+}
+
+-- The islands of a layer in zone order (Loop, Spur, Summit); the sky layers' are their tiers, bottom up.
 Islands.Order = {
 	Layer1 = { "Daisy", "Windmill", "Hilltop" },
 	Layer2 = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" },
+	Layer3 = { "Shore", "Terrace", "Garden", "Loft" },
 }
 
 local function moved(point, cx: number, cz: number)

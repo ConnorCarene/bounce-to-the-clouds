@@ -29,6 +29,28 @@ Config.Abilities = {
 		-- A toggled sprint switches off after standing still this long, seconds.
 		StopAfterIdle = 0.3,
 	},
+	-- Double jump (src/client/Movement/DoubleJump): press jump again in the air for one more jump as
+	-- high as the first. Same button on every device. Comes back on landing.
+	DoubleJump = {
+		-- Unlocks the first time the player lands on this layer (Rainbow Rafters).
+		UnlockLayer = 3,
+		-- A second press sooner than this after leaving the ground doesn't count, seconds: a held or
+		-- bouncing jump button would spend the double jump at once.
+		MinAirTime = 0.12,
+		-- Falling faster than this (studs a second, about 3 seconds of falling), it can't save you.
+		MaxFallSpeed = 600,
+	},
+}
+
+-- Prism bridges (layer 3; src/client/Movement/PrismBridges): beams of light that are solid part of
+-- the time. Groups "A" and "B" take turns, on the server's clock, so everyone sees the same thing.
+Config.PrismBridge = {
+	-- One full cycle, seconds. B runs half a cycle behind A.
+	Period = 5,
+	-- Solid for this long from the start of its cycle.
+	OnFor = 3.4,
+	-- It flickers for this long before it goes out (still solid).
+	Warn = 0.9,
 }
 
 -- World layout. The plan stacks the layers in one shared column above the hub, ~1,024 studs apart,
@@ -42,6 +64,7 @@ Config.World = {
 		-- bounce: the Bounce needed to reach the layer with its Sky Spring (design-plan.md §3).
 		{ name = "Meadow Hills", baseY = 0, bounce = 0 },
 		{ name = "Kite Cliffs", baseY = 1024, bounce = 1000 },
+		{ name = "Rainbow Rafters", baseY = 2048, bounce = 5000 },
 	},
 }
 
@@ -214,7 +237,7 @@ Config.Hunt = {
 	WispChance = 0.35,
 	-- At a hiding spot that suits other things (Islands.hideSpots `kinds`, src/shared/HidingSpots),
 	-- the chance it's still a cloud, by layer. Spots with no kinds are always clouds.
-	CloudChance = { 0.4, 0.15 },
+	CloudChance = { 0.4, 0.15, 0.15 },
 	-- Which tells the real critter can show (one per spawn): a twitching nub on top, little feet
 	-- poking out, or z's floating up. Decoys show none. These are for clouds; every other hiding
 	-- spot has a peek of its own (src/shared/HidingSpots).
@@ -631,6 +654,24 @@ Config.SkyThemes = {
 			},
 			tint = { TintColor = Color3.fromRGB(255, 240, 228), Saturation = 0.12, Contrast = 0.03, Brightness = 0 },
 		},
+		-- Rainbow Rafters: just after the rain. A washed lavender sky, soft light, colours fresh.
+		{
+			atmosphere = {
+				Color = Color3.fromRGB(214, 210, 246),
+				Decay = Color3.fromRGB(150, 150, 214),
+				Density = 0.27,
+				Offset = 0.25,
+				Glare = 0.2,
+				Haze = 0.6,
+			},
+			lighting = {
+				Ambient = Color3.fromRGB(92, 88, 108),
+				OutdoorAmbient = Color3.fromRGB(128, 122, 146),
+				Brightness = 2.7,
+				ClockTime = 10.2,
+			},
+			tint = { TintColor = Color3.fromRGB(250, 246, 255), Saturation = 0.1, Contrast = 0.02, Brightness = 0.01 },
+		},
 	},
 }
 
@@ -650,6 +691,8 @@ Config.Dev = {
 	-- Studio only: every player can sprint before reaching layer 2. Nothing is saved, so turning this
 	-- off brings back each player's real (saved) unlock. Never applies in a live server.
 	UnlockSprint = true,
+	-- The same for the double jump (layer 3).
+	UnlockDoubleJump = true,
 	-- Studio only: the Sky preview panel (src/client/Dev/SkyPreview) on the right of the screen in
 	-- playtests. Drag to preview the sky at any height, freeze the blend to tweak Lighting by hand,
 	-- and print the live values as a Config.SkyThemes floor.

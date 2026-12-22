@@ -115,6 +115,32 @@ PlaygroundConfig.Floors = {
 			{ 53, -420, y = 400, id = "L2_Peak" },
 		},
 	},
+	{
+		layer = 3,
+		name = "Rainbow Rafters",
+		top = 2048,
+		hops = {
+			{
+				-- From the landing round the east shore to the far side of the lake.
+				title = "Round the Lake",
+				points = { { 40, -52 }, { 128, -112 }, { 172, -262 }, { 118, -372 }, { 20, -420 } },
+			},
+		},
+		feathers = {
+			{ -45, -18, id = "L3_Landing" }, -- in plain sight
+			{ 0, -232, y = -4, slack = 3, id = "L3_MidLake" },
+			{ 222, -238, id = "L3_RainbowsEnd" }, -- where else
+			{ 60, -505, id = "L3_FarShore" },
+			{ -150, -60, id = "L3_DyeWorks" },
+			{ -205, -180, y = 48, id = "L3_DyeTerrace" },
+			{ -338, -348, id = "L3_BehindTheLoft" },
+			{ -262, -362, y = 88, id = "L3_GardenWest" },
+			{ -98, -388, y = 88, id = "L3_GardenEast" },
+			{ -170, -234, y = 128, slack = 3, id = "L3_Eaves" },
+			{ -62, -300, y = 280, slack = 3, id = "L3_CloudLoftWest" },
+			{ 60, -305, y = 280, slack = 3, id = "L3_CloudLoftEast" },
+		},
+	},
 } :: { Floor }
 
 -- The floor an id belongs to.

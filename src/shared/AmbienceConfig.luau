@@ -56,6 +56,7 @@ AmbienceConfig.Wisps = {
 	Islands = {
 		Layer1 = { "Daisy", "Windmill", "Hilltop" },
 		Layer2 = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" },
+		Layer3 = { "Shore", "Garden", "Loft" },
 	},
 	-- The hub's cloud floor ring (Config.HubGround: the ground disc is r 260).
 	Hub = { radius = 330, y = 6, count = 12 },
@@ -75,6 +76,7 @@ AmbienceConfig.Birds = {
 		{ island = { "Layer1", "Hilltop" }, up = 60, radius = 130, count = 5 },
 		{ island = { "Layer2", "Town" }, up = 70, radius = 120, count = 5 },
 		{ island = { "Layer2", "Peak" }, up = 45, radius = 90, count = 4 },
+		{ island = { "Layer3", "Shore" }, up = 60, radius = 120, count = 5 },
 	},
 }
 
@@ -117,6 +119,9 @@ AmbienceConfig.Sound = {
 		-- Kite Town (floor 2, autumn): rustling leaves, distant mountain birds.
 		TownLeaves = { id = id(9116258282), volume = 0.3, zone = "Town" },
 		TownBirds = { id = id(9112832297), volume = 0.2, zone = "Town" },
+		-- Rainbow Rafters (floor 3): soft birds after the rain, a little breeze.
+		RaftersBirds = { id = id(9113444532), volume = 0.2, zone = "Rafters" },
+		RaftersLeaves = { id = id(9116258071), volume = 0.12, zone = "Rafters" },
 		-- Wind: rises between floors (flying up), up high on the Hilltop and the Peak.
 		Wind = { id = id(9113286969), volume = 0.45, zone = "Wind" },
 		HighWind = { id = id(9114057104), volume = 0.4, zone = "HighWind" },

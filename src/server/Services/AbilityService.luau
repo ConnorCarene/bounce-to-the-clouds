@@ -6,12 +6,13 @@
 	Every load also unlocks anything the saved highest layer has earned, so an old save never misses
 	one. Unlocks are permanent: an ability works on every layer from then on.
 
-	Abilities so far: Sprint (Config.Abilities.Sprint, layer 2). Double jump comes next.
+	Abilities so far: Sprint (Config.Abilities.Sprint, layer 2) and DoubleJump
+	(Config.Abilities.DoubleJump, layer 3).
 
-	Player attributes, read by the client (src/client/Movement/Sprint):
+	Player attributes, read by the client (src/client/Movement/Sprint, DoubleJump), for each ability:
 	  SprintUnlocked   the saved unlock (real progress)
-	  CanSprint        whether sprint works for this player now: the saved unlock, or the Studio-only
-	                   dev unlock (Config.Dev.UnlockSprint, or the DevSetAbility remote)
+	  CanSprint        whether it works for this player now: the saved unlock, or the Studio-only
+	                   dev unlock (Config.Dev.Unlock<name>, or the DevSetAbility remote)
 
 	Studio only, for testing: Remotes.DevSetAbility, fired from the client:
 	  FireServer("Sprint", "dev", true/false)    dev unlock on or off (not saved)
@@ -34,6 +35,11 @@ local AbilityService = {}
 -- Each ability: its name in data.abilities and the layer that unlocks it.
 local ABILITIES = {
 	{ name = "Sprint", layer = Config.Abilities.Sprint.UnlockLayer, hint = "Sprint unlocked! Hold Ctrl or tap RUN" },
+	{
+		name = "DoubleJump",
+		layer = Config.Abilities.DoubleJump.UnlockLayer,
+		hint = "Double jump unlocked! Press jump again in the air",
+	},
 }
 
 local devUnlocked: { [Player]: { [string]: boolean } } = {}
@@ -47,7 +53,7 @@ local function devOn(player: Player, name: string): boolean
 	if override ~= nil then
 		return override
 	end
-	return name == "Sprint" and Config.Dev.UnlockSprint == true
+	return Config.Dev["Unlock" .. name] == true
 end
 
 local function publish(player: Player)

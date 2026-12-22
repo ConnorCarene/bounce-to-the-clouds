@@ -1,7 +1,9 @@
 -- Client entry point. Runs once per player in StarterPlayerScripts.
 
 local Bouncers = require(script.Parent.Movement.Bouncers)
+local DoubleJump = require(script.Parent.Movement.DoubleJump)
 local JumpAssist = require(script.Parent.Movement.JumpAssist)
+local PrismBridges = require(script.Parent.Movement.PrismBridges)
 local SkyFlight = require(script.Parent.Movement.SkyFlight)
 local Sprint = require(script.Parent.Movement.Sprint)
 local Toast = require(script.Parent.Ui.Toast)
@@ -28,6 +30,8 @@ local AmbientSound = require(script.Parent.Visuals.AmbientSound)
 
 JumpAssist.start()
 Bouncers.start()
+DoubleJump.start()
+PrismBridges.start()
 SkyThemes.start()
 Spinners.start()
 Ambience.start()

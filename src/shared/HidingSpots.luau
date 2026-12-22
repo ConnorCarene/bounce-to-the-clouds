@@ -126,6 +126,69 @@ HidingSpots.KINDS = {
 			TellFace = { hide = Vector3.new(0, -0.75, 0) },
 		},
 	},
+	-- A head comes up out of the water, ripples round it.
+	Puddle = {
+		layer = 3,
+		noun = "puddle",
+		scale = 0.95,
+		puff = Color3.fromHex("BFE6F5"),
+		sway = 0,
+		groups = {
+			TellHead = { hide = Vector3.new(0, -0.95, 0) },
+			TellFace = { hide = Vector3.new(0, -0.95, 0) },
+			TellFeet = { hide = Vector3.new(0, -0.6, 0) },
+		},
+	},
+	-- Someone looks over the rim of the rain barrel, and it rocks.
+	Barrel = {
+		layer = 3,
+		noun = "rain barrel",
+		scale = 0.9,
+		puff = Color3.fromHex("8FD3EC"),
+		sway = 0,
+		rock = 2,
+		groups = {
+			TellHead = { hide = Vector3.new(0, -1.25, 0) },
+			TellFace = { hide = Vector3.new(0, -1.25, 0) },
+		},
+	},
+	-- The umbrella tips back; whoever was up inside it drops down to look.
+	Brolly = {
+		layer = 3,
+		noun = "umbrella",
+		scale = 0.9,
+		puff = Color3.fromHex("F08FB0"),
+		sway = 1.2,
+		groups = {
+			Canopy = {
+				hinge = Vector3.new(0, 1.2, 1.3),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -24,
+				slide = Vector3.new(0, 0.1, 0),
+			},
+			TellHead = { hide = Vector3.new(0, 0.8, 0.35) },
+			TellFace = { hide = Vector3.new(0, 0.8, 0.35) },
+			TellFeet = { hide = Vector3.new(0, 1.3, 0.8) },
+		},
+	},
+	-- The lily pad lifts at the front.
+	Lily = {
+		layer = 3,
+		noun = "lily pad",
+		scale = 0.95,
+		puff = Color3.fromHex("A5DDB4"),
+		sway = 0.4,
+		groups = {
+			Pad = {
+				hinge = Vector3.new(0, 0.55, 1.4),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -20,
+				slide = Vector3.new(0, 0.1, 0),
+			},
+			TellHead = { hide = Vector3.new(0, -0.95, 0.3) },
+			TellFace = { hide = Vector3.new(0, -0.95, 0.3) },
+		},
+	},
 } :: { [string]: Kind }
 
 -- The group a part belongs to, from its name: "Bloom_PetalL_Outline" -> "PetalL".

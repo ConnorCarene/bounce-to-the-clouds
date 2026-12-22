@@ -3191,12 +3191,35 @@ function IslandBuilder.buildLayer2()
 	return layer
 end
 
+-- The pieces RafterBuilder (layer 3) builds with too.
+IslandBuilder.kit = {
+	part = part,
+	ghost = ghost,
+	folder = folder,
+	model = model,
+	ball = ball,
+	column = column,
+	rope = rope,
+	bounds = bounds,
+	insideLobes = insideLobes,
+	buildTerrain = buildTerrain,
+	flattenTop = flattenTop,
+	cloudBanks = cloudBanks,
+	clearRegion = clearRegion,
+	materials = { grass = GRASS, cliff = CLIFF, spire = SPIRE },
+	-- Restarts the random numbers, so a rebuild comes out the same.
+	seed = function(n: number)
+		rng = Random.new(n)
+	end,
+}
+
 -- Every layer: the course and gameplay pieces (GrayboxBuilder), then the islands.
 function IslandBuilder.buildAll()
 	local GrayboxBuilder = require(script.Parent.GrayboxBuilder)
 	GrayboxBuilder.build()
 	local root = IslandBuilder.build()
 	IslandBuilder.buildLayer2()
+	require(script.Parent.RafterBuilder).build()
 	return root
 end
 

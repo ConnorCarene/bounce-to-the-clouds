@@ -2359,4 +2359,7 @@ do
 	layout.returnCloudTop = B2 - 50
 end
 
+-- Layer 3: Rainbow Rafters (its own module; docs/layer3-rainbow-rafters.md).
+Layouts.Layer3 = require(ReplicatedStorage.Shared.RaftersLayout)
+
 return Layouts

@@ -27,6 +27,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Bouncers = {}
 
+-- The hop the local player is on, if any.
+local hop: Hop? = nil
+
 type Hop = { start: number, duration: number, velocity: Vector3, soft: boolean }
 
 -- The trail behind a player on a bounce cloud's hop, made once per character.
@@ -75,11 +78,15 @@ function Bouncers.arc(
 	return Vector3.new(across.X, up, across.Z), duration
 end
 
+-- True while a bounce cloud is carrying the local player.
+function Bouncers.hopping(): boolean
+	return hop ~= nil
+end
+
 function Bouncers.start()
 	local player = Players.LocalPlayer
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local hop: Hop? = nil
 	local lastToss = 0
 	local sliding: Vector3? = nil
 	local whoosh = Instance.new("Sound")

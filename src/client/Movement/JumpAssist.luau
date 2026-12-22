@@ -44,9 +44,12 @@ local jumpedSinceGrounded = false
 local bufferedAt: number? = nil -- when a jump was pressed in the air, waiting for a landing
 local characterConnections: { RBXScriptConnection } = {}
 
-local function isOnFloor(h: Humanoid): boolean
+-- Standing on something, as the assists (and DoubleJump) see it.
+function JumpAssist.isOnFloor(h: Humanoid): boolean
 	return h.FloorMaterial ~= Enum.Material.Air and GROUNDED_STATES[h:GetState()] == true
 end
+
+local isOnFloor = JumpAssist.isOnFloor
 
 local function forceJump(h: Humanoid)
 	jumpedSinceGrounded = true

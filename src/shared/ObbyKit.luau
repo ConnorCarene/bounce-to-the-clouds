@@ -34,12 +34,25 @@
 	flush with both (no gap, no step). `cursor.beam` lays one and `cursor.walk` steps off it onto
 	the next roof; both are band "Beam", which the audit checks as a walk (touching, level).
 
+	Double-jump bands (layer 3 on, where double jump unlocks): a gap or a rise no single jump clears
+	(a walking jump ends at 8.7 flat and 7.2 up). Walking reach with one air jump at the top of the
+	first is ~14.8 flat, 13.9 at +4, 12.8 at +8 and 12 at +10 (theory, docs/layer3-rainbow-rafters.md);
+	each band keeps 2.5+ under that. DoubleSafe doubles as the "high step": a short gap with +8 or so.
+
+	  DoubleSafe      gap 8.5,  landing 6x6, rise at most 9
+	  DoubleStandard  gap 10,   landing 5x5, rise at most 10
+	  DoubleTight     gap 12.5, landing 4x4, rise at most 10
+
+	Prism bridges (layer 3): a beam of light laid with `cursor.prism`, crossed like a string bridge
+	but only solid part of the time. Pads carry `prism` = "A" or "B"; the two groups blink in turn
+	(Config.PrismBridge, src/client/Movement/PrismBridges).
+
 	Directions are compass words: N is -Z (away from the plaza), S is +Z, E is +X, W is -X.
 ]]
 
 local ObbyKit = {}
 
-export type Band = "Safe" | "Standard" | "Tight" | "SprintSafe" | "SprintStandard" | "SprintTight" | "Beam"
+export type Band = "Safe" | "Standard" | "Tight" | "SprintSafe" | "SprintStandard" | "SprintTight" | "Beam" | "DoubleSafe" | "DoubleStandard" | "DoubleTight"
 
 export type Pad = {
 	name: string,
@@ -56,6 +69,8 @@ export type Pad = {
 	zone: string?,
 	bottom: number?, -- a rooftop: a solid block down to this height (its street)
 	beam: boolean?, -- a string bridge
+	prism: string?, -- a prism bridge: which group it blinks with, "A" or "B"
+	look: string?, -- layer 3: how RafterBuilder dresses it
 }
 
 ObbyKit.Bands = {
@@ -65,6 +80,9 @@ ObbyKit.Bands = {
 	SprintSafe = { gap = 6.5, landing = 6, maxRise = 0, minGap = 5, maxGap = 7, minLanding = 5, sprint = true },
 	SprintStandard = { gap = 8.5, landing = 4, maxRise = 0, minGap = 7, maxGap = 9.5, minLanding = 4, sprint = true },
 	SprintTight = { gap = 10.5, landing = 3, maxRise = 0, minGap = 9.5, maxGap = 11.5, minLanding = 3, sprint = true },
+	DoubleSafe = { gap = 8.5, landing = 6, maxRise = 9, minGap = 2, maxGap = 9.5, minLanding = 6, double = true },
+	DoubleStandard = { gap = 10, landing = 5, maxRise = 10, minGap = 2, maxGap = 12, minLanding = 5, double = true },
+	DoubleTight = { gap = 12.5, landing = 4, maxRise = 10, minGap = 2, maxGap = 14, minLanding = 4, double = true },
 	-- A walk, not a jump: onto or off a string bridge.
 	Beam = { gap = 0, landing = 2, maxRise = 0, minGap = 0, maxGap = 0, minLanding = 2, walk = true },
 }
@@ -83,6 +101,9 @@ ObbyKit.MaxGapAtRise = {
 	SprintSafe = { { 0, 7 }, { 0.05, 7 } },
 	SprintStandard = { { 0, 9.5 }, { 0.05, 9.5 } },
 	SprintTight = { { 0, 11.5 }, { 0.05, 11.5 } },
+	DoubleSafe = { { 0, 9.5 }, { 4, 8.5 }, { 8, 6.5 }, { 9, 5.5 } },
+	DoubleStandard = { { 0, 12 }, { 4, 11 }, { 8, 9.5 }, { 10, 8.5 } },
+	DoubleTight = { { 0, 13 }, { 4, 12.5 }, { 8, 11 }, { 10, 10 } },
 	Beam = { { 0, 0.05 }, { 0.05, 0.05 } },
 	Standard = { { 0, 7 }, { 2, 6 }, { 4, 5.5 }, { 5, 4.5 } },
 	Tight = { { 0, 8.5 }, { 2, 7 }, { 4, 6.5 }, { 5, 6 } },
@@ -149,6 +170,8 @@ function ObbyKit.course(start: Pad, zone: string?)
 			zone = cursor.zone,
 			bottom = opts.bottom,
 			beam = opts.beam,
+			prism = opts.prism,
+			look = opts.look,
 		}
 		if d.X ~= 0 then
 			pad.x = from.x + d.X * (from.sx / 2 + gap + pad.sx / 2)
@@ -176,6 +199,17 @@ function ObbyKit.course(start: Pad, zone: string?)
 		opts.color = opts.color or "beam"
 		opts.beam = true
 		return place(name, dir, "Beam", 0, opts)
+	end
+
+	-- A prism bridge: a beam of light 4 wide, in blink group "A" or "B" (band Beam). Step off it with
+	-- `walk`, like a string bridge.
+	function cursor.prism(name: string, dir: string, length: number, group: string): Pad
+		return place(name, dir, "Beam", 0, {
+			size = if DIRS[dir].X ~= 0 then { length, 4 } else { 4, length },
+			color = "prism",
+			beam = true,
+			prism = group,
+		})
 	end
 
 	-- Off a string bridge onto the next pad, level with it (band Beam).

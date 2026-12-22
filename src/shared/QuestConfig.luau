@@ -2,8 +2,8 @@
 	QuestConfig: every quest, as data (design: "Quests that drive progression", 2026-12-18).
 
 	- Chapters: the Climb Log, the main chain. One chapter per layer; its steps run in order and
-	  each one's last step leads to the next layer. Only Chapters 1-2 exist, because only layers
-	  1-2 are built. A new chapter is a new table here.
+	  each one's last step leads to the next layer. Only Chapters 1-3 exist, because only layers
+	  1-3 are built. A new chapter is a new table here.
 	- Daily: the pool the three daily quests are rolled from, and the bonus for finishing all three.
 
 	Step kinds (QuestService checks them):
@@ -128,7 +128,6 @@ QuestConfig.Chapters = {
 	},
 	{
 		name = "Kite Cliffs",
-		nextText = "Rainbow Rafters opens soon. Keep training!",
 		steps = {
 			{
 				id = "c2_kite",
@@ -186,6 +185,55 @@ QuestConfig.Chapters = {
 				text = "Reach 5,000 Bounce",
 				kind = "bounce",
 				count = 5000,
+				reward = { feathers = 5 },
+			},
+		},
+	},
+	{
+		name = "Rainbow Rafters",
+		nextText = "Thunder Shelf opens soon. Keep training!",
+		steps = {
+			{
+				id = "c3_reach",
+				giver = "Launchmaster Pip",
+				text = "Launch to Rainbow Rafters",
+				kind = "reach",
+				layer = 3,
+				reward = { feathers = 5 },
+			},
+			{
+				id = "c3_catch",
+				giver = "Launchmaster Pip",
+				text = "Catch a critter by the Mirror Lake",
+				kind = "catch",
+				layer = 3,
+				zone = "Loop",
+				reward = { feathers = 2 },
+			},
+			{
+				id = "c3_bank",
+				giver = "Puff",
+				text = "Bank a critter from Rainbow Rafters",
+				kind = "deliver",
+				layer = 3,
+				reward = { incomeMinutes = 1 },
+			},
+			{
+				id = "c3_spur",
+				giver = "Launchmaster Pip",
+				text = "Catch a critter in the Prism Garden",
+				kind = "catch",
+				layer = 3,
+				zone = "Spur",
+				reward = { feathers = 3 },
+			},
+			{
+				id = "c3_summit",
+				giver = "Launchmaster Pip",
+				text = "Climb the rainbow and catch a critter on the Cloud Loft",
+				kind = "catch",
+				layer = 3,
+				zone = "Summit",
 				reward = { feathers = 5 },
 			},
 		},

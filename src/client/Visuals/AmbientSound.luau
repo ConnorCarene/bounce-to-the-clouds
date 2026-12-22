@@ -46,7 +46,8 @@ function AmbientSound.weights(pos: Vector3): { [string]: number }
 	-- 1 halfway between floors, 0 on a floor.
 	local transit = math.sin(math.pi * frac)
 	local floor1 = math.clamp(2 - floor, 0, 1) * (1 - transit)
-	local floor2 = math.clamp(floor - 1, 0, 1) * (1 - transit)
+	local floor2 = math.clamp(1 - math.abs(floor - 2), 0, 1) * (1 - transit)
+	local floor3 = math.clamp(floor - 2, 0, 1) * (1 - transit)
 	local flat = Vector2.new(pos.X, pos.Z).Magnitude
 	local near = math.clamp((Cfg.PlazaRadius + Cfg.PlazaFade - flat) / Cfg.PlazaFade, 0, 1)
 	if pos.Y > Cfg.PlazaTop then
@@ -56,12 +57,15 @@ function AmbientSound.weights(pos: Vector3): { [string]: number }
 	-- Higher up a floor: the Hilltop (floor 1, ~500) and the shoulders/peak (floor 2).
 	local high1 = math.clamp((pos.Y - 250) / 300, 0, 1)
 	local high2 = math.clamp((pos.Y - (base2 + 180)) / 220, 0, 1)
+	-- Floor 3 up the rainbow.
+	local high3 = math.clamp((pos.Y - (Config.World.Layers[3].baseY + 130)) / 150, 0, 1)
 	return {
 		Plaza = floor1 * near,
 		Meadow = floor1 * (1 - near),
 		Town = floor2 * (1 - 0.5 * high2),
+		Rafters = floor3 * (1 - 0.4 * high3),
 		Wind = math.clamp(0.25 + 0.75 * transit + 0.35 * floor1 * high1, 0, 1) * (1 - 0.6 * floor2 * high2),
-		HighWind = math.clamp(0.8 * transit * transit + floor2 * high2, 0, 1),
+		HighWind = math.clamp(0.8 * transit * transit + floor2 * high2 + 0.7 * floor3 * high3, 0, 1),
 	}
 end
 

@@ -1,5 +1,5 @@
 --[[
-	GrayboxBuilder: builds the graybox (ground hub, layer 1 "Meadow Hills", layer 2 "Kite Cliffs") as
+	GrayboxBuilder: builds the graybox (ground hub, layers 1 "Meadow Hills", 2 "Kite Cliffs", 3 "Rainbow Rafters") as
 	plain anchored parts in Workspace.Graybox, from the layout data in ReplicatedStorage.Shared.Layouts.
 	Studio-only developer tool. The geometry it makes is owned by the place (Studio), not by Rojo, so
 	run it once in Edit mode and save the place.
@@ -51,13 +51,13 @@ local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local ObbyKit = require(ReplicatedStorage.Shared.ObbyKit)
 
 local Layer1Pois = require(script.Parent.Layer1Pois)
+local RafterPieces = require(script.Parent.RafterPieces)
 
 local GrayboxBuilder = {}
 
 GrayboxBuilder.Layouts = Layouts
 
 local HUB_BASE = Config.World.Layers[1].baseY
-local LAYER2 = Config.World.Layers[2]
 
 -- Headroom for route zones: standing root height (~3.4) + jump apex (7.2) + 3 studs, rounded up.
 local ROUTE_HEADROOM = 14
@@ -106,6 +106,14 @@ local COLORS = {
 	beam = Color3.fromRGB(236, 224, 196),
 	rock = Color3.fromRGB(150, 140, 134),
 	post = Color3.fromRGB(150, 104, 64), -- the Summit's kite-anchor posts
+	-- Layer 3's pads (RafterBuilder dresses them)
+	vat = Color3.fromRGB(240, 143, 176),
+	spool = Color3.fromRGB(233, 203, 163),
+	plank = Color3.fromRGB(222, 190, 150),
+	rafter = Color3.fromRGB(214, 178, 136),
+	bucket = Color3.fromRGB(127, 211, 192),
+	cushion = Color3.fromRGB(250, 251, 255),
+	prism = Color3.fromRGB(196, 236, 255),
 }
 
 -- Back-compat names used by older tools.
@@ -200,14 +208,19 @@ local function buildPad(pad, layout, parent, color)
 	return part
 end
 
--- A route zone over one jump: both pads and the gap between them, from 3 below the lower top to 14
--- above the higher one.
+-- How far a route zone reaches over a pad. From layer 3 on there's the double jump, twice as high.
+local function headroom(layerIndex): number
+	return if layerIndex >= 3 then ROUTE_HEADROOM + 8 else ROUTE_HEADROOM
+end
+
+-- A route zone over one jump: both pads and the gap between them, from 3 below the lower top to
+-- `headroom` above the higher one.
 local function jumpZone(name, a, b, parent, layerIndex)
 	local ab, bb = padBounds(a), padBounds(b)
 	local minX, maxX = math.min(ab.minX, bb.minX), math.max(ab.maxX, bb.maxX)
 	local minZ, maxZ = math.min(ab.minZ, bb.minZ), math.max(ab.maxZ, bb.maxZ)
 	local minY = math.min(a.top, b.top) - ROUTE_FLOOR_MARGIN
-	local maxY = math.max(a.top, b.top) + ROUTE_HEADROOM
+	local maxY = math.max(a.top, b.top) + headroom(layerIndex)
 	return boxVolume(
 		name,
 		Vector3.new(minX, minY, minZ),
@@ -223,7 +236,7 @@ local function padZone(name, pad, parent, layerIndex)
 	return boxVolume(
 		name,
 		Vector3.new(b.minX, pad.top - ROUTE_FLOOR_MARGIN, b.minZ),
-		Vector3.new(b.maxX, pad.top + ROUTE_HEADROOM, b.maxZ),
+		Vector3.new(b.maxX, pad.top + headroom(layerIndex), b.maxZ),
 		"RouteZone",
 		parent,
 		layerIndex
@@ -407,6 +420,46 @@ local function spawnMarker(name, position, layout, parent, zone)
 	return marker
 end
 
+-- The Sky Spring pads (SkySpringService launches from them), one per sky layer, on the plaza's west
+-- side. Each stands under open sky: straight up from it is clear of every layer below its own.
+local SKY_SPRINGS = {
+	{ layer = 2, x = -18, z = 0 },
+	{ layer = 3, x = -18, z = 13 },
+}
+
+local function withCommas(n: number): string
+	local text = tostring(n)
+	while true do
+		local out, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+		text = out
+		if count == 0 then
+			return text
+		end
+	end
+end
+
+-- Adds the pads that `hub` doesn't have yet.
+local function buildSkySprings(hub)
+	for _, spec in SKY_SPRINGS do
+		local info = Config.World.Layers[spec.layer]
+		local name = "SkySpring_Layer" .. spec.layer
+		if hub:FindFirstChild(name) then
+			continue
+		end
+		local pad = makePart({
+			Name = name,
+			Size = Vector3.new(10, 1, 10),
+			Position = Vector3.new(spec.x, HUB_BASE + 0.5, spec.z),
+			Color = COLORS.skySpring,
+			Parent = hub,
+		})
+		pad:SetAttribute("TargetLayer", spec.layer)
+		pad:SetAttribute("BounceThreshold", info.bounce)
+		CollectionService:AddTag(pad, "SkySpring")
+		label(pad, string.format("%s · %s", info.name, withCommas(info.bounce)), Color3.fromRGB(220, 200, 255))
+	end
+end
+
 local function buildHub(parent)
 	local hub = folder("Hub", parent)
 
@@ -426,19 +479,7 @@ local function buildHub(parent)
 		Color = COLORS.springboard,
 		Parent = hub,
 	})
-	-- The layer-2 Sky Spring pad (SkySpringService launches from it). The plan puts one pad per layer
-	-- in a ring on the plaza; this is the first, in the ring's first slot.
-	local skySpring = makePart({
-		Name = "SkySpring_Layer2",
-		Size = Vector3.new(10, 1, 10),
-		Position = Vector3.new(-18, HUB_BASE + 0.5, 0),
-		Color = COLORS.skySpring,
-		Parent = hub,
-	})
-	skySpring:SetAttribute("TargetLayer", 2)
-	skySpring:SetAttribute("BounceThreshold", LAYER2.bounce)
-	CollectionService:AddTag(skySpring, "SkySpring")
-	label(skySpring, string.format("%s · %s", LAYER2.name, "1,000"), Color3.fromRGB(220, 200, 255))
+	buildSkySprings(hub)
 	-- The footprint of the shared sky column above the plaza (visual marker, no collision).
 	makePart({
 		Name = "SkyColumnBase",
@@ -983,13 +1024,14 @@ local function buildLayer1(root)
 	return layer
 end
 
--- Layer 2, layout B "Terraced Kite Town" (Layouts.Layer2, docs/layer2-kite-town.md): the landing
+-- A sky layer (Layouts.Layer2, docs/layer2-kite-town.md; Layouts.Layer3,
+-- docs/layer3-rainbow-rafters.md): the landing
 -- ledge, the Home deck and Home Cloud, the fall-short cloud, the three stages (rooftops, string
 -- bridges, rock ledges) with their arches, ways down and the tiers' gameplay pieces (buildZones),
 -- the deposit boxes, the safe zones and the catch and return clouds. The tiers' terrain and props
 -- are IslandBuilder's.
-local function buildLayer2(root)
-	local layout = Layouts.Layer2
+local function buildSkyLayer(layout, root)
+	local index = layout.index
 	local base = layout.base
 	local layer = folder(layout.folder, root)
 	layer:SetAttribute("Layer", layout.index)
@@ -1000,19 +1042,19 @@ local function buildLayer2(root)
 
 	-- Landing ledge (Sky Spring), Home deck and Home Cloud.
 	local landing = buildPad(layout.landing, layout, layer, COLORS.terrace)
-	landing:SetAttribute("Layer", 2)
+	landing:SetAttribute("Layer", index)
 	CollectionService:AddTag(landing, "LandingLedge")
 	-- The lower town's checkpoint (its CheckpointVolumes anchor here): a fall off the town puts you
 	-- back on the landing ledge, not on a ledge further up.
-	tagCheckpoint(landing, 2, "Loop")
-	label(landing, "Kite Cliffs", COLORS.sky, Vector3.new(0, 6, 0))
+	tagCheckpoint(landing, index, "Loop")
+	label(landing, Config.World.Layers[index].name, COLORS.sky, Vector3.new(0, 6, 0))
 	local deck = buildPad(layout.deck, layout, layer, COLORS.deck)
 	label(deck, "Home deck", COLORS.sky, Vector3.new(0, 9, 0))
 	local home = buildPad(layout.homeCloud, layout, layer, COLORS.homeCloud)
 	home.Size = Vector3.new(home.Size.X, 0.6, home.Size.Z)
 	home.Position = Vector3.new(layout.homeCloud.x, layout.homeCloud.top - 0.3, layout.homeCloud.z)
 	home.Material = Enum.Material.Neon
-	home:SetAttribute("Layer", 2)
+	home:SetAttribute("Layer", index)
 	CollectionService:AddTag(home, "HomeCloud")
 	label(home, "☁ HOME", COLORS.sky)
 
@@ -1027,7 +1069,7 @@ local function buildLayer2(root)
 		Color = COLORS.cloud,
 		Parent = layer,
 	})
-	shortfall:SetAttribute("Layer", 2)
+	shortfall:SetAttribute("Layer", index)
 	shortfall:SetAttribute("Shortfall", true)
 	CollectionService:AddTag(shortfall, "HomeCloud")
 
@@ -1042,6 +1084,19 @@ local function buildLayer2(root)
 		label = label,
 		folder = folder,
 	})
+
+	-- Layer 3's rainbow, its slide and the prism bridges.
+	if layout.arc then
+		RafterPieces.build(layout, layer, routeZones, {
+			makePart = makePart,
+			helperVolume = helperVolume,
+			folder = folder,
+			zoneArch = zoneArch,
+		})
+	end
+	for _, box in layout.routeBoxes or {} do
+		boxVolume(box.name, box.min, box.max, "RouteZone", routeZones, index)
+	end
 
 	-- Checkpoint order and the Summit rest pad's stickiness (CheckpointService), and the lift cloud
 	-- on the shoulders that carries you back up to the rest pad (SkySpringService checks you've
@@ -1061,7 +1116,7 @@ local function buildLayer2(root)
 		lift.Size = Vector3.new(lift.Size.X, 0.6, lift.Size.Z)
 		lift.Position = Vector3.new(spec.x, spec.top - 0.3, spec.z)
 		lift.Material = Enum.Material.Neon
-		lift:SetAttribute("Layer", 2)
+		lift:SetAttribute("Layer", index)
 		lift:SetAttribute("LiftTo", spec.to)
 		if spec.approach then
 			lift:SetAttribute("LiftApproach", spec.approach)
@@ -1080,7 +1135,7 @@ local function buildLayer2(root)
 			Vector3.new(b.maxX + 1, base + 16, b.maxZ + 1),
 			"SafeZone",
 			safeZones,
-			2
+			index
 		)
 	end
 
@@ -1089,7 +1144,7 @@ local function buildLayer2(root)
 	local catchClouds = folder("CatchClouds", layer)
 	local returnTo = Vector3.new(layout.landing.x, layout.landing.top, layout.landing.z)
 	for _, cloud in layout.catchClouds do
-		boxVolume(cloud.name, cloud.min, cloud.max, "CatchCloud", catchClouds, 2)
+		boxVolume(cloud.name, cloud.min, cloud.max, "CatchCloud", catchClouds, index)
 		local floor = makePart({
 			Name = cloud.name .. "Floor",
 			Size = Vector3.new(cloud.max.X - cloud.min.X, 2, cloud.max.Z - cloud.min.Z),
@@ -1103,7 +1158,7 @@ local function buildLayer2(root)
 			CastShadow = false,
 			Parent = catchClouds,
 		})
-		floor:SetAttribute("Layer", 2)
+		floor:SetAttribute("Layer", index)
 		floor:SetAttribute("ReturnTo", returnTo)
 		CollectionService:AddTag(floor, "ReturnCloud")
 	end
@@ -1124,22 +1179,34 @@ function GrayboxBuilder.build()
 	root.Name = "Graybox"
 	buildHub(root)
 	buildLayer1(root)
-	buildLayer2(root)
+	buildSkyLayer(Layouts.Layer2, root)
+	buildSkyLayer(Layouts.Layer3, root)
 	root.Parent = Workspace
 	return root
 end
 
+-- Adds any Sky Spring pad the built hub is missing (after a new layer goes in).
+function GrayboxBuilder.buildSkySprings()
+	local root = Workspace:FindFirstChild("Graybox")
+	assert(root and root:FindFirstChild("Hub"), "Workspace.Graybox is not built")
+	buildSkySprings(root.Hub)
+end
+
 -- Rebuilds one sky layer's folder in the existing Workspace.Graybox, leaving the hub and the other
--- layer as they are (layer 2 only for now).
+-- layers as they are.
 function GrayboxBuilder.buildLayer(layerIndex: number)
-	assert(layerIndex == 2, "only layer 2 rebuilds on its own")
+	assert(layerIndex >= 2, "only the sky layers rebuild on their own")
+	local layout = Layouts["Layer" .. layerIndex]
 	local root = Workspace:FindFirstChild("Graybox")
 	assert(root, "Workspace.Graybox is not built")
-	local old = root:FindFirstChild(Layouts.Layer2.folder)
+	local old = root:FindFirstChild(layout.folder)
 	if old then
 		old:Destroy()
 	end
-	local layer = buildLayer2(root)
+	local layer = buildSkyLayer(layout, root)
+	if layerIndex ~= 2 then
+		return layer
+	end
 	-- If the islands already carry the hillside kit's course dressing (IslandBuilder.kitCourse:
 	-- kit houses, string bridges and rest pads built round these pads), the new pads must be
 	-- invisible like the ones they replace. A visible pad top sits exactly on the kit deck it is
@@ -1214,7 +1281,7 @@ end
 GrayboxBuilder.SafeBand = { minGap = 2, maxGap = 5, maxRise = 4, minLanding = 5 }
 
 function GrayboxBuilder.audit(layerIndex)
-	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layout = Layouts["Layer" .. layerIndex]
 	local layer = layerFolder(layout)
 	local parts = {}
 	if layout.landing then
@@ -1252,7 +1319,7 @@ end
 -- bridge) must touch and be level. Layer 1's Loop climb is audit(1). Returns the list and whether
 -- all pass.
 function GrayboxBuilder.auditZones(layerIndex)
-	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layout = Layouts["Layer" .. layerIndex]
 	local layer = layerFolder(layout)
 	local jumps, allOk = {}, true
 	for _, zone in layout.zones or {} do
@@ -1808,7 +1875,7 @@ end
 -- minus a margin, and the nearest plateau rim is farther than any drift in the air at sprint speed
 -- (Config.Abilities.Sprint, or 30 if that is lower) for the whole bounce. Returns a report and whether both hold.
 function GrayboxBuilder.auditLake(layerIndex)
-	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layout = Layouts["Layer" .. layerIndex]
 	if not layout.mound then
 		return {}, true
 	end
@@ -1869,7 +1936,7 @@ end
 GrayboxBuilder.StandardBand = { minGap = 5, maxGap = 7, minLanding = 4 }
 
 function GrayboxBuilder.auditFastDrop(layerIndex)
-	local layout = if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
+	local layout = Layouts["Layer" .. layerIndex]
 	if not layout.fastDrop or not layout.safePath then
 		return {}, true -- layout B: no fast drop
 	end
