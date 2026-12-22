@@ -410,6 +410,10 @@ tests[8] = {
 		end
 		local start = Layouts.Layer1.climb[1]
 		local humanoid, root = character()
+		-- Stand on the hub's ground first, long enough for the server to see you there: straight onto the
+		-- pad from the island counts as a fall (the zone's MaxFallIn).
+		teleport(Vector3.new(-62, standHeight(humanoid, root) + 0.2, -164))
+		task.wait(1)
 		teleport(Vector3.new(start.x, start.top + standHeight(humanoid, root) + 0.2, start.z), Vector3.zAxis)
 		task.wait(1)
 		result.stillCarryingOnPad = carrying() ~= nil
