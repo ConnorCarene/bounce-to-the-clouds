@@ -2,11 +2,13 @@
 	UiIcons: the Critters menu's icons, drawn from Frames so they need no uploaded images
 	(art/ui design, "Icon set"). Roblox fonts have no glyphs for these, and emoji don't render.
 
-	UiIcons.make(name, color?) -> Frame
+	UiIcons.make(name, color?, color2?) -> Frame
+	  color2 fills an icon's holes and details (the gear's middle, a flag's cloth); default white.
 	  A transparent square Frame (Size 1x1 scale: size it yourself). Every piece uses scale
 	  coordinates, so the icon scales with its frame. Names: coin, fence, sort, chevronDown,
 	  chevronLeft, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
-	  sparkle, spin, feather, check.
+	  sparkle, spin, feather, check, paw, book, gear, house, flag, stop, up, drop, run, spring, auto,
+	  sound.
 ]]
 
 local UiIcons = {}
@@ -83,7 +85,7 @@ local function star(parent: Instance, x: number, y: number, s: number, color: Co
 	rect(parent, x, y, s, s * 0.16, color, 0, 0.5)
 end
 
-local DRAW: { [string]: (Frame, Color3) -> () } = {
+local DRAW: { [string]: (Frame, Color3, Color3) -> () } = {
 	coin = function(f)
 		dot(f, 0.5, 0.5, 0.88, Color3.fromHex("E8901A"))
 		dot(f, 0.5, 0.5, 0.63, Color3.fromHex("FFB938"))
@@ -185,6 +187,81 @@ local DRAW: { [string]: (Frame, Color3) -> () } = {
 		bar(f, 0.36, 0.58, 0.32, 0.14, c, 45)
 		bar(f, 0.6, 0.48, 0.56, 0.14, c, -50)
 	end,
+	paw = function(f, c)
+		bar(f, 0.5, 0.67, 0.52, 0.42, c)
+		bar(f, 0.17, 0.45, 0.2, 0.24, c, -15)
+		bar(f, 0.38, 0.25, 0.2, 0.26, c)
+		bar(f, 0.62, 0.25, 0.2, 0.26, c)
+		bar(f, 0.83, 0.45, 0.2, 0.24, c, 15)
+	end,
+	book = function(f, c, c2)
+		rect(f, 0.28, 0.5, 0.4, 0.66, c, 0, 0.14)
+		rect(f, 0.72, 0.5, 0.4, 0.66, c, 0, 0.14)
+		bar(f, 0.5, 0.52, 0.06, 0.7, c2)
+		for _, x in { 0.28, 0.72 } do
+			bar(f, x, 0.36, 0.22, 0.07, c2)
+			bar(f, x, 0.5, 0.22, 0.07, c2)
+		end
+	end,
+	gear = function(f, c, c2)
+		for i = 0, 3 do
+			rect(f, 0.5, 0.5, 0.2, 0.94, c, i * 45, 0.25)
+		end
+		dot(f, 0.5, 0.5, 0.68, c)
+		dot(f, 0.5, 0.5, 0.28, c2)
+	end,
+	house = function(f, c, c2)
+		rect(f, 0.73, 0.28, 0.12, 0.26, c, 0, 0.1)
+		rect(f, 0.5, 0.42, 0.54, 0.54, c, 45, 0.1)
+		rect(f, 0.5, 0.66, 0.54, 0.44, c, 0, 0.12)
+		rect(f, 0.5, 0.75, 0.17, 0.26, c2, 0, 0.2)
+	end,
+	flag = function(f, c, c2)
+		rect(f, 0.58, 0.32, 0.56, 0.4, c2, 0, 0.15)
+		bar(f, 0.26, 0.52, 0.12, 0.88, c)
+	end,
+	stop = function(f, c)
+		rect(f, 0.5, 0.5, 0.6, 0.6, c, 0, 0.22)
+	end,
+	up = function(f, c)
+		bar(f, 0.5, 0.56, 0.17, 0.66, c)
+		bar(f, 0.35, 0.37, 0.46, 0.17, c, -45)
+		bar(f, 0.65, 0.37, 0.46, 0.17, c, 45)
+	end,
+	drop = function(f, c)
+		bar(f, 0.5, 0.36, 0.16, 0.52, c)
+		bar(f, 0.37, 0.5, 0.4, 0.16, c, 45)
+		bar(f, 0.63, 0.5, 0.4, 0.16, c, -45)
+		bar(f, 0.5, 0.88, 0.74, 0.13, c)
+	end,
+	run = function(f, c)
+		for _, x in { 0.32, 0.66 } do
+			bar(f, x, 0.37, 0.42, 0.15, c, 45)
+			bar(f, x, 0.63, 0.42, 0.15, c, -45)
+		end
+	end,
+	spring = function(f, c)
+		bar(f, 0.5, 0.14, 0.8, 0.14, c)
+		bar(f, 0.5, 0.86, 0.8, 0.14, c)
+		for i, y in { 0.32, 0.5, 0.68 } do
+			bar(f, 0.5, y, 0.62, 0.1, c, if i % 2 == 1 then 14 else -14)
+		end
+	end,
+	auto = function(f, c, c2)
+		-- an "endless" sign: two rings side by side
+		for _, x in { 0.27, 0.73 } do
+			dot(f, x, 0.5, 0.5, c)
+		end
+		for _, x in { 0.27, 0.73 } do
+			dot(f, x, 0.5, 0.26, c2)
+		end
+	end,
+	sound = function(f, c)
+		rect(f, 0.2, 0.5, 0.24, 0.32, c, 0, 0.15)
+		rect(f, 0.36, 0.5, 0.34, 0.34, c, 45, 0.1)
+		bar(f, 0.7, 0.5, 0.09, 0.34, c)
+		bar(f, 0.88, 0.5, 0.09, 0.6, c)
+	end,
 	spin = function(f, c)
 		local r = ring(f, 0.48, 0.52, 0.64, c, 2.4)
 		-- gap in the ring for the arrow head
@@ -194,7 +271,7 @@ local DRAW: { [string]: (Frame, Color3) -> () } = {
 	end,
 }
 
-function UiIcons.make(name: string, color: Color3?): Frame
+function UiIcons.make(name: string, color: Color3?, color2: Color3?): Frame
 	local f = Instance.new("Frame")
 	f.Name = "Icon_" .. name
 	f.BackgroundTransparency = 1
@@ -202,7 +279,7 @@ function UiIcons.make(name: string, color: Color3?): Frame
 	f.Size = UDim2.fromScale(1, 1)
 	local draw = DRAW[name]
 	if draw then
-		draw(f, color or INK)
+		draw(f, color or INK, color2 or Color3.new(1, 1, 1))
 	end
 	return f
 end

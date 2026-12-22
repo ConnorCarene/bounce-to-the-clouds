@@ -1,9 +1,9 @@
 --[[
-	CoinHud: the Coins counter, top left under Roblox's menu buttons (design-plan.md §7: Coins
-	with abbreviated numbers, 12.4K). Shows the balance and the current income ("+6/s"), both
-	from the player's attributes Coins and CoinsPerSecond (set by EconomyService). Every payout
-	(once a second) pops "+N" under the balance. Feathers (the Feathers attribute, set by
-	QuestService) show at the top right of the box. Placeholder look until the real HUD.
+	CoinHud: the Coins counter and the Feathers counter, top left under Roblox's menu buttons
+	(design-plan.md §7: Coins with abbreviated numbers, 12.4K). Coins shows the balance and the
+	current income ("+6/s"), both from the player's attributes Coins and CoinsPerSecond (set by
+	EconomyService). Every payout (once a second) pops "+N" under the balance. Feathers follows the
+	Feathers attribute (QuestService).
 ]]
 
 local Players = game:GetService("Players")
@@ -11,101 +11,70 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Income = require(ReplicatedStorage.Shared.Income)
-local UiIcons = require(script.Parent.UiIcons)
+local UiKit = require(script.Parent.UiKit)
 
 local CoinHud = {}
 
-local INK = Color3.fromRGB(70, 60, 30)
 -- How a "+N" popup drifts under the balance and fades (shorter than a payout, so they never pile up).
 local POP_TWEEN = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local COINS_WIDTH, FEATHERS_WIDTH, HEIGHT, GAP = 150, 76, 48, 12
 
 function CoinHud.start()
 	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CoinHud"
-	gui.ResetOnSpawn = false
+	local gui = UiKit.screen("CoinHud")
+	local row = UiKit.make("Frame", {
+		Name = "Counters",
+		Position = UDim2.fromOffset(13, 8),
+		Size = UDim2.fromOffset(COINS_WIDTH + GAP + FEATHERS_WIDTH, HEIGHT),
+		Parent = gui,
+	})
+	local scale = UiKit.make("UIScale", { Parent = row })
+	UiKit.onViewport(function(view: Vector2)
+		scale.Scale = UiKit.hudScale(view)
+	end)
 
-	local box = Instance.new("Frame")
-	box.Name = "Coins"
-	box.Position = UDim2.fromOffset(10, 8)
-	box.Size = UDim2.fromOffset(230, 56)
-	box.BackgroundColor3 = Color3.fromRGB(255, 236, 150)
-	box.BorderSizePixel = 0
-	box.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 16)
-	corner.Parent = box
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(214, 160, 40)
-	stroke.Thickness = 2
-	stroke.Parent = box
+	local box, coinPlate = UiKit.plate({
+		Name = "Coins",
+		Size = UDim2.fromOffset(COINS_WIDTH, HEIGHT),
+		Parent = row,
+	})
+	UiKit.icon("coin", 46, nil, nil, { Position = UDim2.fromOffset(0, 1), Parent = coinPlate })
+	local amount = UiKit.text({
+		Name = "Amount",
+		Position = UDim2.fromOffset(52, 3),
+		Size = UDim2.new(1, -60, 0, 25),
+		FontFace = UiKit.TITLE,
+		TextSize = 22,
+		Text = "0",
+		Parent = coinPlate,
+	})
+	local rate = UiKit.text({
+		Name = "Rate",
+		Position = UDim2.fromOffset(52, 27),
+		Size = UDim2.new(1, -56, 0, 15),
+		TextSize = 14,
+		TextColor3 = UiKit.GREEN_DARK,
+		Text = "Fill your pen!",
+		Parent = coinPlate,
+	})
 
-	-- A drawn coin: Roblox has no glyph for the coin emoji, so it showed as an empty box.
-	local coin = Instance.new("Frame")
-	coin.Name = "Icon"
-	coin.Position = UDim2.fromOffset(12, 7)
-	coin.Size = UDim2.fromOffset(26, 26)
-	coin.BackgroundColor3 = Color3.fromRGB(255, 200, 40)
-	coin.BorderSizePixel = 0
-	coin.Parent = box
-	local coinCorner = Instance.new("UICorner")
-	coinCorner.CornerRadius = UDim.new(0.5, 0)
-	coinCorner.Parent = coin
-	local coinStroke = Instance.new("UIStroke")
-	coinStroke.Color = Color3.fromRGB(190, 130, 20)
-	coinStroke.Thickness = 2
-	coinStroke.Parent = coin
-	local coinMark = Instance.new("TextLabel")
-	coinMark.BackgroundTransparency = 1
-	coinMark.Size = UDim2.fromScale(1, 1)
-	coinMark.Font = Enum.Font.GothamBlack
-	coinMark.TextSize = 16
-	coinMark.TextColor3 = Color3.fromRGB(190, 130, 20)
-	coinMark.Text = "C"
-	coinMark.Parent = coin
-
-	local amount = Instance.new("TextLabel")
-	amount.Name = "Amount"
-	amount.BackgroundTransparency = 1
-	amount.Position = UDim2.fromOffset(46, 4)
-	amount.Size = UDim2.new(1, -124, 0, 30)
-	amount.Font = Enum.Font.GothamBlack
-	amount.TextSize = 26
-	amount.TextXAlignment = Enum.TextXAlignment.Left
-	amount.TextColor3 = INK
-	amount.Text = "0"
-	amount.Parent = box
-
-	local rate = Instance.new("TextLabel")
-	rate.Name = "Rate"
-	rate.BackgroundTransparency = 1
-	rate.Position = UDim2.fromOffset(46, 32)
-	rate.Size = UDim2.new(1, -54, 0, 18)
-	rate.Font = Enum.Font.GothamBold
-	rate.TextSize = 15
-	rate.TextXAlignment = Enum.TextXAlignment.Left
-	rate.TextColor3 = Color3.fromRGB(120, 100, 40)
-	rate.Text = "Put critters in your pen to earn"
-	rate.Parent = box
-
-	-- Feathers: icon + count, top right of the box.
-	local feathers = Instance.new("TextLabel")
-	feathers.Name = "Feathers"
-	feathers.BackgroundTransparency = 1
-	feathers.AnchorPoint = Vector2.new(1, 0)
-	feathers.Position = UDim2.new(1, -10, 0, 6)
-	feathers.Size = UDim2.fromOffset(52, 26)
-	feathers.Font = Enum.Font.GothamBlack
-	feathers.TextSize = 18
-	feathers.TextXAlignment = Enum.TextXAlignment.Left
-	feathers.TextColor3 = Color3.fromRGB(40, 95, 150)
-	feathers.Text = "0"
-	feathers.Parent = box
-	local featherIcon = UiIcons.make("feather")
-	featherIcon.AnchorPoint = Vector2.new(1, 0.5)
-	featherIcon.Position = UDim2.new(0, -2, 0.5, 0)
-	featherIcon.Size = UDim2.fromOffset(22, 22)
-	featherIcon.Parent = feathers
+	local _, featherPlate = UiKit.plate({
+		Name = "Feathers",
+		Position = UDim2.fromOffset(COINS_WIDTH + GAP, 0),
+		Size = UDim2.fromOffset(FEATHERS_WIDTH, HEIGHT),
+		Parent = row,
+	})
+	UiKit.icon("feather", 30, nil, nil, { Position = UDim2.fromOffset(5, 9), Parent = featherPlate })
+	local feathers = UiKit.text({
+		Name = "Count",
+		Position = UDim2.fromOffset(36, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		FontFace = UiKit.TITLE,
+		TextSize = 18,
+		TextColor3 = Color3.fromHex("1A5593"),
+		Text = "0",
+		Parent = featherPlate,
+	})
 	local function refreshFeathers()
 		local n = player:GetAttribute("Feathers")
 		feathers.Text = if type(n) == "number" then Income.format(n) else "0"
@@ -118,22 +87,19 @@ function CoinHud.start()
 	-- Each payout (once a second) updates the balance and pops "+N" just under the box, which
 	-- drifts down and fades. Any other gain (an index reward) pops the same way.
 	local function popup(gain: number)
-		local pop = Instance.new("TextLabel")
-		pop.Name = "Gain"
-		pop.BackgroundTransparency = 1
-		pop.AnchorPoint = Vector2.new(0, 0)
-		pop.Position = UDim2.new(0, 46, 1, 2)
-		pop.Size = UDim2.fromOffset(180, 26)
-		pop.Font = Enum.Font.GothamBlack
-		pop.TextSize = 22
-		pop.TextXAlignment = Enum.TextXAlignment.Left
-		pop.TextColor3 = Color3.fromRGB(255, 214, 60)
-		pop.TextStrokeColor3 = Color3.fromRGB(120, 80, 10)
-		pop.TextStrokeTransparency = 0.2
-		pop.Text = "+" .. Income.format(gain)
-		pop.Parent = box
+		local pop = UiKit.text({
+			Name = "Gain",
+			Position = UDim2.new(0, 52, 1, 7),
+			FontFace = UiKit.TITLE,
+			TextSize = 18,
+			TextColor3 = Color3.fromHex("FFD75A"),
+			TextStrokeColor3 = Color3.fromHex("5A3A08"),
+			TextStrokeTransparency = 0.1,
+			Text = "+" .. Income.format(gain),
+			Parent = box,
+		})
 		local tween = TweenService:Create(pop, POP_TWEEN, {
-			Position = UDim2.new(0, 46, 1, 24),
+			Position = UDim2.new(0, 52, 1, 18),
 			TextTransparency = 1,
 			TextStrokeTransparency = 1,
 		})
@@ -161,9 +127,7 @@ function CoinHud.start()
 			end
 			last = coins
 		end
-		rate.Text = if perSecond > 0
-			then "+" .. Income.format(perSecond) .. "/s"
-			else "Put critters in your pen to earn"
+		rate.Text = if perSecond > 0 then "+" .. Income.format(perSecond) .. "/s" else "Fill your pen!"
 	end
 	player:GetAttributeChangedSignal("Coins"):Connect(refresh)
 	player:GetAttributeChangedSignal("CoinsPerSecond"):Connect(refresh)

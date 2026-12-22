@@ -156,7 +156,7 @@ function SkyFlight.start()
 	overlay.Text = "Launching…"
 	overlay.TextScaled = false
 	overlay.TextSize = 42
-	overlay.Font = Enum.Font.GothamBlack
+	overlay.Font = Enum.Font.FredokaOne
 	overlay.TextColor3 = Color3.new(1, 1, 1)
 	overlay.Visible = false
 	overlay.Parent = gui

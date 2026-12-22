@@ -1,133 +1,143 @@
 --[[
-	SettingsMenu: the "Settings" button (left side, under Index) and its panel of on/off switches,
-	one per row of ReplicatedStorage.Shared.SettingsConfig. A switch asks the server to save the
-	change (SettingsService); the panel follows the player's "Setting_<Key>" attributes.
+	SettingsMenu: the "Settings" tile in the menu dock and its window of on/off switches, one per row
+	of ReplicatedStorage.Shared.SettingsConfig. A switch asks the server to save the change
+	(SettingsService); the window follows the player's "Setting_<Key>" attributes.
 
-	Mobile first: 52 px button, 56 px rows, the panel fits a 375 px phone. Placeholder look until
-	the HUD pass.
+	Mobile first: 44 px switches in 62 px rows. The window is laid out in design pixels and shrinks
+	to fit a small screen.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local SettingsConfig = require(ReplicatedStorage.Shared.SettingsConfig)
+local UiKit = require(script.Parent.UiKit)
 
 local SettingsMenu = {}
 
-local HUD_GREY = Color3.fromRGB(95, 105, 130)
-local ON_COLOR = Color3.fromRGB(110, 210, 120)
-local OFF_COLOR = Color3.fromRGB(150, 155, 165)
-local ROW_HEIGHT = 56
+local WIDTH = 380
+local TOP = 70
+local ROW_HEIGHT, ROW_GAP = 62, 10
+local SWITCH_W, SWITCH_H, KNOB = 84, 44, 36
+local OFF_COLOR = Color3.fromHex("C9BA98")
+local SLIDE = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+-- The icon beside each setting (a paw for any new one).
+local ICONS = { TrainingSounds = "sound" }
 
 local player = Players.LocalPlayer
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
-local function stroke(parent: Instance)
-	local s = Instance.new("UIStroke")
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Thickness = 3
-	s.Color = Color3.new(1, 1, 1)
-	s.Parent = parent
-end
-
-local function text(parent: Instance, kind: string, props: { [string]: any }): any
-	local inst = Instance.new(kind) :: any
-	inst.BorderSizePixel = 0
-	inst.Font = Enum.Font.GothamBlack
-	inst.TextColor3 = Color3.new(1, 1, 1)
-	for k, v in props do
-		inst[k] = v
-	end
-	inst.Parent = parent
-	return inst
+-- An on/off switch with a sliding knob. Returns the button and a function that shows its state.
+local function makeSwitch(name: string, parent: Instance): (TextButton, (on: boolean, animate: boolean) -> ())
+	local button = UiKit.make("TextButton", {
+		Name = name,
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(SWITCH_W, SWITCH_H),
+		BackgroundColor3 = OFF_COLOR,
+		Parent = parent,
+	})
+	UiKit.corner(button)
+	local word = UiKit.text({
+		Name = "Word",
+		Size = UDim2.new(1, -KNOB - 4, 1, 0),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = button,
+	})
+	local knob = UiKit.make("Frame", {
+		Name = "Knob",
+		Size = UDim2.fromOffset(KNOB, KNOB),
+		BackgroundColor3 = UiKit.WHITE,
+		ZIndex = 2,
+		Parent = button,
+	})
+	UiKit.corner(knob)
+	UiKit.stroke(knob, 1, UiKit.SHADOW)
+	return button,
+		function(on: boolean, animate: boolean)
+			local edge = (SWITCH_H - KNOB) / 2
+			local info = if animate then SLIDE else TweenInfo.new(0)
+			TweenService:Create(knob, info, {
+				Position = UDim2.fromOffset(if on then SWITCH_W - KNOB - edge else edge, edge),
+			}):Play()
+			TweenService:Create(button, info, { BackgroundColor3 = if on then UiKit.GREEN else OFF_COLOR }):Play()
+			word.Text = if on then "ON" else "OFF"
+			word.TextColor3 = if on then UiKit.WHITE else UiKit.INK
+			word.Position = UDim2.fromOffset(if on then 2 else KNOB + 2, 0)
+		end
 end
 
 function SettingsMenu.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Settings") :: RemoteEvent
-	local playerGui = player:WaitForChild("PlayerGui")
+	local open = UiKit.dockKey("Settings", "gear", "cream", 3).button
 
-	local hud = Instance.new("ScreenGui")
-	hud.Name = "SettingsHud"
-	hud.ResetOnSpawn = false
-	local open = text(hud, "TextButton", {
-		Name = "Settings",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.42, 124),
-		Size = UDim2.fromOffset(120, 52),
-		BackgroundColor3 = HUD_GREY,
-		Text = "Settings",
-		TextSize = 22,
+	local gui = UiKit.screen("SettingsMenu", { Enabled = false, DisplayOrder = 7 })
+	local height = TOP + #SettingsConfig.List * (ROW_HEIGHT + ROW_GAP) + 8
+	local holder, window = UiKit.plate({
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(WIDTH, height),
+		Parent = gui,
+	}, 22)
+	local fit = UiKit.make("UIScale", { Parent = holder })
+	UiKit.onViewport(function(view: Vector2)
+		-- 58 px: Roblox's top bar, which this gui sits under.
+		fit.Scale = math.clamp(math.min(view.X * 0.92 / WIDTH, (view.Y - 58) * 0.92 / height), 0.6, 1.25)
+	end)
+
+	local chip = UiKit.make("Frame", {
+		Name = "Chip",
+		Position = UDim2.fromOffset(18, 14),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundColor3 = UiKit.GOLD,
+		Parent = window,
 	})
-	corner(open, 26)
-	stroke(open)
-	hud.Parent = playerGui
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SettingsMenu"
-	gui.ResetOnSpawn = false
-	gui.Enabled = false
-	gui.DisplayOrder = 7
-	local rows = #SettingsConfig.List
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(320, 70 + rows * (ROW_HEIGHT + 8) + 12)
-	panel.BackgroundColor3 = Color3.fromRGB(35, 45, 70)
-	panel.BackgroundTransparency = 0.05
-	panel.Parent = gui
-	corner(panel, 18)
-	stroke(panel)
-	text(panel, "TextLabel", {
+	UiKit.corner(chip, 13)
+	UiKit.icon("gear", 26, UiKit.INK, UiKit.GOLD, { Position = UDim2.fromOffset(7, 7), Parent = chip })
+	UiKit.text({
 		Name = "Title",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 10),
-		Size = UDim2.new(1, -90, 0, 48),
+		Position = UDim2.fromOffset(68, 14),
+		Size = UDim2.fromOffset(200, 40),
+		FontFace = UiKit.TITLE,
+		TextSize = 28,
 		Text = "Settings",
-		TextSize = 26,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = window,
 	})
-	local close = text(panel, "TextButton", {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 10),
-		Size = UDim2.fromOffset(48, 48),
-		BackgroundColor3 = Color3.fromRGB(235, 95, 85),
-		Text = "X",
-		TextSize = 24,
-	})
-	corner(close, 24)
+	local close = UiKit.closeKey(46, window).button
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -14, 0, 12)
 
-	local refreshers = {}
+	local refreshers: { (boolean) -> () } = {}
 	for i, setting in SettingsConfig.List do
-		local y = 70 + (i - 1) * (ROW_HEIGHT + 8)
-		text(panel, "TextLabel", {
-			Name = setting.Key .. "Label",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(18, y),
-			Size = UDim2.new(1, -130, 0, ROW_HEIGHT),
-			Text = setting.Label,
-			TextSize = 20,
+		local row = UiKit.make("Frame", {
+			Name = setting.Key .. "Row",
+			Position = UDim2.fromOffset(16, TOP + (i - 1) * (ROW_HEIGHT + ROW_GAP)),
+			Size = UDim2.new(1, -32, 0, ROW_HEIGHT),
+			BackgroundColor3 = UiKit.WHITE,
+			Parent = window,
+		})
+		UiKit.corner(row, 16)
+		UiKit.stroke(row, 2, UiKit.LINE)
+		UiKit.icon(ICONS[setting.Key] or "paw", 26, UiKit.SOFT, UiKit.WHITE, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 14, 0.5, 0),
+			Parent = row,
+		})
+		UiKit.text({
+			Name = "Label",
+			Position = UDim2.fromOffset(52, 0),
+			Size = UDim2.new(1, -SWITCH_W - 72, 1, 0),
+			TextSize = 18,
 			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = setting.Label,
+			Parent = row,
 		})
-		local switch = text(panel, "TextButton", {
-			Name = setting.Key,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -14, 0, y + 4),
-			Size = UDim2.fromOffset(96, ROW_HEIGHT - 8),
-			TextSize = 20,
-		})
-		corner(switch, (ROW_HEIGHT - 8) // 2)
-		local function refresh()
-			local on = SettingsConfig.isOn(player, setting.Key)
-			switch.Text = if on then "ON" else "OFF"
-			switch.BackgroundColor3 = if on then ON_COLOR else OFF_COLOR
+		local switch, show = makeSwitch(setting.Key, row)
+		local function refresh(animate: boolean)
+			show(SettingsConfig.isOn(player, setting.Key), animate)
 		end
 		switch.Activated:Connect(function()
 			local on = not SettingsConfig.isOn(player, setting.Key)
@@ -135,14 +145,16 @@ function SettingsMenu.start()
 			player:SetAttribute("Setting_" .. setting.Key, on)
 			remote:FireServer("set", setting.Key, on)
 		end)
-		player:GetAttributeChangedSignal("Setting_" .. setting.Key):Connect(refresh)
+		player:GetAttributeChangedSignal("Setting_" .. setting.Key):Connect(function()
+			refresh(gui.Enabled)
+		end)
 		table.insert(refreshers, refresh)
 	end
-	gui.Parent = playerGui
+	gui.Parent = player:WaitForChild("PlayerGui")
 
 	open.Activated:Connect(function()
 		for _, refresh in refreshers do
-			refresh()
+			refresh(false)
 		end
 		gui.Enabled = not gui.Enabled
 	end)

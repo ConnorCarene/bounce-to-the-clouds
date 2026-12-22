@@ -27,6 +27,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local UiKit = require(script.Parent.Parent.Ui.UiKit)
 
 local Sprint = {}
 
@@ -34,12 +35,8 @@ local SETTINGS = Config.Abilities.Sprint
 local HOLD_KEYS = { [Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.RightShift] = true }
 local TOGGLE_BUTTON = Enum.KeyCode.ButtonL3
 local MIN_BUTTON = 56 -- px, over the 44 px minimum touch target (design-plan.md §7)
-local BUTTON_GAP = 10 -- px between the RUN button and the jump button
-
-local ON_COLOR = Color3.fromRGB(90, 220, 255)
-local ON_TEXT = Color3.fromRGB(10, 50, 70)
-local OFF_COLOR = Color3.fromRGB(40, 45, 60)
-local OFF_TEXT = Color3.new(1, 1, 1)
+local DESIGN_SIZE = 66 -- px the key is drawn at before it is matched to the jump button
+local BUTTON_GAP = 10 -- px between the Run key and the jump button
 
 local player = Players.LocalPlayer
 local humanoid: Humanoid? = nil
@@ -56,7 +53,7 @@ local function allowed(): boolean
 	return player:GetAttribute("CanSprint") == true and player:GetAttribute("InFlight") == nil
 end
 
--- Turns the toggled sprint on or off (the RUN button and L3 call this).
+-- Turns the toggled sprint on or off (the Run key and L3 call this).
 function Sprint.toggle()
 	if not allowed() then
 		toggled = false
@@ -114,35 +111,27 @@ end
 
 -- The RUN button for touch screens, placed above Roblox's own jump button.
 local function makeButton()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SprintHud"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 5
+	local gui = UiKit.screen("SprintHud", { DisplayOrder = 5 })
 
-	local button = Instance.new("TextButton")
-	button.Name = "Run"
-	button.AnchorPoint = Vector2.new(0.5, 1)
-	button.AutoButtonColor = false
-	button.BorderSizePixel = 0
-	button.Font = Enum.Font.GothamBlack
-	button.Text = "RUN"
-	button.TextScaled = true
+	local key = UiKit.key({
+		Name = "Run",
+		Width = DESIGN_SIZE,
+		Height = DESIGN_SIZE,
+		Palette = "cream",
+		Icon = "run",
+		IconSize = 28,
+		Label = "Run",
+		LabelSize = 15,
+		Stacked = true,
+		Parent = gui,
+	})
+	local button = key.button
 	button.Visible = false
-	button.Parent = gui
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.18, 0)
-	padding.PaddingRight = UDim.new(0.18, 0)
-	padding.PaddingTop = UDim.new(0.3, 0)
-	padding.PaddingBottom = UDim.new(0.3, 0)
-	padding.Parent = button
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 3
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = button
+	-- The key is resized to match the jump button; its icon and label scale along.
+	local contentScale = UiKit.make("UIScale", { Parent = key.content })
+	button:GetPropertyChangedSignal("Size"):Connect(function()
+		contentScale.Scale = button.Size.X.Offset / DESIGN_SIZE
+	end)
 
 	local playerGui = player:WaitForChild("PlayerGui")
 	gui.Parent = playerGui
@@ -187,12 +176,9 @@ local function makeButton()
 	local function paint()
 		local on = active
 		button:SetAttribute("On", on)
-		button.BackgroundColor3 = if on then ON_COLOR else OFF_COLOR
-		button.BackgroundTransparency = if on then 0 else 0.3
-		button.TextColor3 = if on then ON_TEXT else OFF_TEXT
 		local flying = player:GetAttribute("InFlight") ~= nil
 		button.Active = not flying
-		button.TextTransparency = if flying then 0.5 else 0
+		key.setPalette(if flying then "locked" elseif on then "yellow" else "cream")
 	end
 
 	player:GetAttributeChangedSignal("Sprinting"):Connect(paint)

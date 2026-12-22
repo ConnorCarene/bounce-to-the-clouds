@@ -37,6 +37,7 @@ local INK = hex("462D0A")
 local SOFT = hex("8C7350")
 local WHITE = hex("FFFFFF")
 local LINE = hex("EADCC0")
+local LIP = hex("D9C49A")
 local PILL = hex("F3E6CB")
 local GREEN = hex("1F9D57")
 local GREEN_LIGHT = hex("DDF5E6")
@@ -55,7 +56,7 @@ local EXTRA = builder(Enum.FontWeight.ExtraBold)
 -- Design sizes (px before UIScale).
 local TRACKER_W, TRACKER_H = 300, 62
 local PANEL_W, PANEL_H = 560, 330
--- The tracker sits under TeleportButtons' row (8 px down, 52 px tall).
+-- The tracker sits under TeleportButtons' row (8 px down, 50 px tall).
 local TRACKER_Y = 68
 local FLASH_SECONDS = 2.2
 local FADE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -278,17 +279,27 @@ function QuestHud.start()
 	-- The tracker grows a little on big screens, never past 1.25.
 	fitScale(trackerScale, TRACKER_W * 2.8, TRACKER_H * 7, 1, 1.25)
 
+	local lip = make("Frame", {
+		Name = "Lip",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = LIP,
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+		Parent = holder,
+	})
+	corner(lip, 14)
+	stroke(lip, 3, LIP)
 	local tracker = make("TextButton", {
 		Name = "Tracker",
 		Text = "",
 		AutoButtonColor = true,
 		BackgroundColor3 = CREAM,
-		BackgroundTransparency = 0.04,
 		Size = UDim2.fromScale(1, 1),
 		Parent = holder,
 	})
 	corner(tracker, 14)
-	stroke(tracker, 2, LINE)
+	stroke(tracker, 3, WHITE)
 	padding(tracker, 6, 10, 6, 10)
 
 	local trackerHeader = text({
@@ -344,7 +355,7 @@ function QuestHud.start()
 		Parent = holder,
 	})
 	corner(flash, 14)
-	stroke(flash, 2, WHITE)
+	stroke(flash, 3, WHITE)
 	padding(flash, 6, 10, 6, 10)
 	local flashTitle = text({
 		FontFace = FREDOKA,
@@ -363,6 +374,12 @@ function QuestHud.start()
 		ZIndex = 6,
 		Parent = flash,
 	})
+	-- Out of the way while you train: on a phone it would sit over the minigame.
+	local function refreshTrackerShown()
+		trackerGui.Enabled = player:GetAttribute("Training") ~= true
+	end
+	player:GetAttributeChangedSignal("Training"):Connect(refreshTrackerShown)
+	refreshTrackerShown()
 	trackerGui.Parent = playerGui
 
 	local function renderTracker()

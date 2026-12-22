@@ -1,8 +1,8 @@
 --[[
-	CritterIndex: the "Index" button and the critter index (collection book).
+	CritterIndex: the "Index" tile in the menu dock and the critter index (collection book).
 
 	Layout (left to right): floor tabs (one art tile per layer, with its found count), a grid of
-	species cards for the chosen floor (background = rarity colour, a 3D picture once found, a dark
+	species cards for the chosen floor (frame = rarity colour, a 3D picture once found, a dark
 	silhouette and ??? until then), and a detail pane for the chosen card above the floor's reward
 	box. Under the grid: the floor's progress bar, then the total unlocked across every floor.
 
@@ -11,8 +11,8 @@
 	through the same remote.
 
 	Sizing: the panel keeps a 1.8:1 shape and shrinks to fit, so it fills a landscape phone and
-	stays a card on desktop. Everything inside is sized by scale. Text is chunky (Fredoka One with a
-	dark outline). Placeholder art until the HUD pass (week 7): the floor tiles are gradients.
+	stays a card on desktop. Everything inside is sized by scale. Same cream look as the Critters
+	menu (UiKit). The floor tiles are simple drawn hills until they get real art.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,27 +22,24 @@ local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
 local Toast = require(script.Parent.Toast)
+local UiIcons = require(script.Parent.UiIcons)
+local UiKit = require(script.Parent.UiKit)
 
 local CritterIndex = {}
 
 local FONT = Enum.Font.FredokaOne
-local OUTLINE = Color3.fromRGB(18, 20, 32)
-local PANEL = Color3.fromRGB(44, 48, 66)
-local WELL = Color3.fromRGB(28, 30, 44)
-local TITLE_TOP = Color3.fromRGB(120, 225, 255)
-local TITLE_BOTTOM = Color3.fromRGB(30, 150, 240)
-local CLOSE_RED = Color3.fromRGB(225, 40, 40)
-local BAR_FILL = Color3.fromRGB(80, 220, 90)
-local REWARD_BG = Color3.fromRGB(20, 62, 40)
-local CLAIM_READY = Color3.fromRGB(255, 205, 50)
-local CLAIM_DONE = Color3.fromRGB(190, 192, 200)
-local CLAIM_LOCKED = Color3.fromRGB(70, 74, 92)
-local HUD_BLUE = Color3.fromRGB(60, 190, 255)
+local INK, SOFT = UiKit.INK, UiKit.SOFT
+local WHITE = UiKit.WHITE
+local LINE = UiKit.LINE
+local WELL = UiKit.PILL
+local THUMB_TOP, THUMB_BOTTOM = Color3.fromHex("E6F4FF"), Color3.fromHex("CFE9FB")
+local REWARD_BG = Color3.fromHex("DDF5E6")
 local MUTATION_ORDER = { "None", "Sunny", "Stormy", "Rainbow", "Galaxy" }
 -- Floor tile art (placeholder): sky colour, ground colour.
 local FLOOR_ART = {
 	[1] = { sky = Color3.fromRGB(140, 215, 255), ground = Color3.fromRGB(110, 200, 90) },
 	[2] = { sky = Color3.fromRGB(255, 196, 140), ground = Color3.fromRGB(196, 140, 95) },
+	[3] = { sky = Color3.fromRGB(201, 184, 236), ground = Color3.fromRGB(242, 167, 198) },
 }
 
 local player = Players.LocalPlayer
@@ -51,16 +48,6 @@ local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
 	c.Parent = parent
-end
-
-local function stroke(parent: Instance, thickness: number, color: Color3?, border: boolean?)
-	local s = Instance.new("UIStroke")
-	s.Thickness = thickness
-	s.Color = color or OUTLINE
-	s.ApplyStrokeMode = if border then Enum.ApplyStrokeMode.Border else Enum.ApplyStrokeMode.Contextual
-	s.LineJoinMode = Enum.LineJoinMode.Round
-	s.Parent = parent
-	return s
 end
 
 local function gradient(parent: Instance, top: Color3, bottom: Color3, rotation: number?)
@@ -80,44 +67,20 @@ local function frame(props: { [string]: any }): Frame
 	return f
 end
 
--- Chunky outlined text that scales to its box (up to maxSize px).
-local function text(props: { [string]: any }, maxSize: number?, outline: number?): TextLabel
+-- Chunky text that scales to its box (up to maxSize px).
+local function text(props: { [string]: any }, maxSize: number?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Font = FONT
 	l.TextScaled = true
-	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextColor3 = INK
 	for key, value in props do
 		(l :: any)[key] = value
 	end
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = maxSize or 40
 	limit.Parent = l
-	if (outline or 2) > 0 then
-		stroke(l, outline or 2)
-	end
 	return l
-end
-
--- A button with an outlined border and chunky outlined text (a GuiObject takes one UIStroke, so
--- the text is a child label). Returns the button and its label.
-local function button(props: { [string]: any }, label: string, maxSize: number): (TextButton, TextLabel)
-	local b = Instance.new("TextButton")
-	b.BorderSizePixel = 0
-	b.Text = ""
-	b.AutoButtonColor = true
-	for key, value in props do
-		(b :: any)[key] = value
-	end
-	stroke(b, 3, OUTLINE, true)
-	local l = text({
-		Name = "Label",
-		Position = UDim2.fromScale(0.06, 0.12),
-		Size = UDim2.fromScale(0.88, 0.76),
-		Text = label,
-		Parent = b,
-	}, maxSize, 2)
-	return b, l
 end
 
 -- A small pill naming a critter family ("Cloud", "Kite"). Family is shown by label, never by
@@ -137,7 +100,7 @@ local function familyBadge(parent: Instance, family: string?, props: { [string]:
 		(pill :: any)[key] = value
 	end
 	corner(pill, 999)
-	stroke(pill, 2, OUTLINE, true)
+	UiKit.stroke(pill, 2, WHITE)
 	text({
 		Name = "Label",
 		Position = UDim2.fromScale(0.08, 0.1),
@@ -146,7 +109,7 @@ local function familyBadge(parent: Instance, family: string?, props: { [string]:
 		TextColor3 = look.ink,
 		ZIndex = 4,
 		Parent = pill,
-	}, 18, 0)
+	}, 18)
 end
 
 -- A 3D picture of a species in a ViewportFrame. silhouette: drawn as a dark shape.
@@ -160,7 +123,7 @@ local function critterPicture(parent: Instance, species: string?, silhouette: bo
 	view.LightDirection = Vector3.new(-0.4, -1, 0.6)
 	if silhouette then
 		view.ImageColor3 = Color3.new(0, 0, 0)
-		view.ImageTransparency = 0.3
+		view.ImageTransparency = 0.5
 	end
 	view.Parent = parent
 
@@ -204,21 +167,8 @@ function CritterIndex.start()
 	local remote = remotes:WaitForChild("CritterIndex") :: RemoteFunction
 	local changed = remotes:WaitForChild("CritterIndexChanged") :: RemoteEvent
 
-	-- The HUD button, under the Critters button.
-	local hud = Instance.new("ScreenGui")
-	hud.Name = "IndexHud"
-	hud.ResetOnSpawn = false
-	hud.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	local open = button({
-		Name = "Index",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.42, 62),
-		Size = UDim2.fromOffset(120, 52),
-		BackgroundColor3 = HUD_BLUE,
-		Parent = hud,
-	}, "📖 Index", 22)
-	corner(open, 26)
-	open:FindFirstChildOfClass("UIStroke").Color = Color3.new(1, 1, 1)
+	-- The menu tile that opens this, under Critters.
+	local open = UiKit.dockKey("Index", "book", "blue", 2).button
 
 	-- The panel.
 	local gui = Instance.new("ScreenGui")
@@ -228,65 +178,60 @@ function CritterIndex.start()
 	gui.DisplayOrder = 6
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local panel = frame({
+	-- The holder keeps the shape; the lip and the window sit inside it.
+	local holder, panel = UiKit.plate({
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.94, 0.9),
-		BackgroundColor3 = PANEL,
 		Parent = gui,
-	})
-	corner(panel, 12)
-	stroke(panel, 4, OUTLINE, true)
+	}, 22)
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1.8
-	aspect.Parent = panel
+	aspect.Parent = holder
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(940, 522)
-	limit.Parent = panel
+	limit.Parent = holder
 
 	local titleBar = frame({
 		Name = "TitleBar",
-		Size = UDim2.fromScale(1, 0.14),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 0.16),
+		BackgroundTransparency = 1,
 		Parent = panel,
 	})
-	corner(titleBar, 12)
-	gradient(titleBar, TITLE_TOP, TITLE_BOTTOM)
-	-- square off the title bar's bottom corners
-	local titleFill = frame({
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromScale(1, 0.5),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+	local chip = frame({
+		Name = "Chip",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.02, 0.52),
+		Size = UDim2.fromScale(0.66, 0.66),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundColor3 = UiKit.BLUE,
 		Parent = titleBar,
 	})
-	gradient(titleFill, TITLE_TOP:Lerp(TITLE_BOTTOM, 0.5), TITLE_BOTTOM)
+	corner(chip, 12)
+	local chipIcon = UiIcons.make("book", WHITE, UiKit.BLUE)
+	chipIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	chipIcon.Position = UDim2.fromScale(0.5, 0.5)
+	chipIcon.Size = UDim2.fromScale(0.68, 0.68)
+	chipIcon.Parent = chip
 	text({
 		Name = "Title",
-		Position = UDim2.fromScale(0.025, 0.12),
-		Size = UDim2.fromScale(0.6, 0.76),
+		Position = UDim2.fromScale(0.095, 0.18),
+		Size = UDim2.fromScale(0.6, 0.68),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "Critter Index",
-		ZIndex = 2,
 		Parent = titleBar,
-	}, 48, 3)
+	}, 40)
 
-	local close = button({
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.fromScale(0.9, 0.9),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		BackgroundColor3 = CLOSE_RED,
-		ZIndex = 2,
-		Parent = titleBar,
-	}, "X", 48)
-	corner(close, 6)
+	-- 46 px at every size, so it stays easy to hit on a phone.
+	local close = UiKit.closeKey(46, titleBar).button
+	close.AnchorPoint = Vector2.new(1, 0.5)
+	close.Position = UDim2.new(1, -12, 0.54, 0)
 
 	local body = frame({
 		Name = "Body",
-		Position = UDim2.fromScale(0.015, 0.17),
-		Size = UDim2.fromScale(0.97, 0.8),
+		Position = UDim2.fromScale(0.02, 0.175),
+		Size = UDim2.fromScale(0.96, 0.79),
 		BackgroundTransparency = 1,
 		Parent = panel,
 	})
@@ -297,11 +242,12 @@ function CritterIndex.start()
 	tabs.BackgroundColor3 = WELL
 	tabs.BorderSizePixel = 0
 	tabs.ScrollBarThickness = 4
+	tabs.ScrollBarImageColor3 = SOFT
 	tabs.CanvasSize = UDim2.new()
 	tabs.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	tabs.ScrollingDirection = Enum.ScrollingDirection.Y
 	tabs.Parent = body
-	corner(tabs, 8)
+	corner(tabs, 14)
 	local tabList = Instance.new("UIListLayout")
 	tabList.Padding = UDim.new(0, 6)
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -319,7 +265,7 @@ function CritterIndex.start()
 		BackgroundColor3 = WELL,
 		Parent = body,
 	})
-	corner(center, 8)
+	corner(center, 14)
 	local cards = frame({
 		Name = "Cards",
 		Position = UDim2.fromScale(0.03, 0.04),
@@ -339,18 +285,17 @@ function CritterIndex.start()
 		Name = "FloorProgress",
 		Position = UDim2.fromScale(0.03, 0.8),
 		Size = UDim2.fromScale(0.94, 0.16),
-		BackgroundColor3 = Color3.fromRGB(12, 13, 20),
+		BackgroundColor3 = UiKit.TRACK,
 		Parent = center,
 	})
-	corner(floorBar, 6)
+	corner(floorBar, 999)
 	local floorFill = frame({
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = BAR_FILL,
+		BackgroundColor3 = UiKit.GREEN,
 		Parent = floorBar,
 	})
-	corner(floorFill, 6)
-	gradient(floorFill, BAR_FILL:Lerp(Color3.new(1, 1, 1), 0.3), BAR_FILL)
+	corner(floorFill, 999)
 	local floorText = text({
 		Name = "Count",
 		Position = UDim2.fromScale(0, 0.08),
@@ -358,23 +303,23 @@ function CritterIndex.start()
 		Text = "",
 		ZIndex = 2,
 		Parent = floorBar,
-	}, 34, 2)
+	}, 34)
 
 	local totalBar = frame({
 		Name = "Total",
 		Position = UDim2.fromScale(0, 0.87),
 		Size = UDim2.fromScale(0.715, 0.13),
-		BackgroundColor3 = Color3.fromRGB(12, 13, 20),
+		BackgroundColor3 = UiKit.TRACK,
 		Parent = body,
 	})
-	corner(totalBar, 6)
+	corner(totalBar, 999)
 	local totalText = text({
 		Name = "Count",
 		Position = UDim2.fromScale(0.02, 0.1),
 		Size = UDim2.fromScale(0.96, 0.8),
 		Text = "",
 		Parent = totalBar,
-	}, 36, 2)
+	}, 36)
 
 	local detail = frame({
 		Name = "Detail",
@@ -383,9 +328,8 @@ function CritterIndex.start()
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = body,
 	})
-	corner(detail, 8)
-	gradient(detail, Color3.fromRGB(120, 124, 140), Color3.fromRGB(58, 60, 74))
-	stroke(detail, 2, OUTLINE, true)
+	corner(detail, 14)
+	UiKit.stroke(detail, 2, LINE)
 
 	local rewards = frame({
 		Name = "Rewards",
@@ -394,8 +338,8 @@ function CritterIndex.start()
 		BackgroundColor3 = REWARD_BG,
 		Parent = body,
 	})
-	corner(rewards, 8)
-	stroke(rewards, 3, Color3.fromRGB(60, 190, 90), true)
+	corner(rewards, 14)
+	UiKit.stroke(rewards, 2, UiKit.GREEN)
 	text({
 		Name = "Heading",
 		Position = UDim2.fromScale(0.06, 0.04),
@@ -403,36 +347,44 @@ function CritterIndex.start()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "Floor reward:",
 		Parent = rewards,
-	}, 22, 2)
+	}, 22)
 	local rewardTile = frame({
 		Name = "Tile",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.27),
-		Size = UDim2.fromScale(0.6, 0.32),
-		BackgroundColor3 = Color3.fromRGB(14, 40, 26),
+		Position = UDim2.fromScale(0.06, 0.26),
+		Size = UDim2.fromScale(0.88, 0.28),
+		BackgroundTransparency = 1,
 		Parent = rewards,
 	})
-	corner(rewardTile, 6)
-	stroke(rewardTile, 2, OUTLINE, true)
+	local rewardIcon = UiIcons.make("coin")
+	rewardIcon.Size = UDim2.fromScale(1, 1)
+	rewardIcon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	rewardIcon.Parent = rewardTile
 	local rewardText = text({
 		Name = "Amount",
-		Position = UDim2.fromScale(0.05, 0.1),
-		Size = UDim2.fromScale(0.9, 0.8),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0.05),
+		Size = UDim2.fromScale(0.74, 0.9),
+		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
-		TextColor3 = Color3.fromRGB(255, 225, 90),
 		Parent = rewardTile,
-	}, 30, 2)
-	local claim, claimLabel = button({
+	}, 30)
+	-- Sized by scale (its spec size is only for its rounding), so it fits the box on any screen.
+	local claimKey = UiKit.key({
 		Name = "Claim",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 0.95),
-		Size = UDim2.fromScale(0.86, 0.3),
+		Width = 172,
+		Height = 44,
+		Palette = "locked",
+		Label = "",
+		LabelSize = 17,
+		Radius = 14,
 		Parent = rewards,
-	}, "", 30)
-	corner(claim, 6)
+	})
+	local claim = claimKey.button
+	claim.AnchorPoint = Vector2.new(0.5, 1)
+	claim.Position = UDim2.fromScale(0.5, 0.94)
+	claim.Size = UDim2.fromScale(0.88, 0.33)
 
 	local playerGui = player:WaitForChild("PlayerGui")
-	hud.Parent = playerGui
 	gui.Parent = playerGui
 
 	local state: any = nil
@@ -494,10 +446,10 @@ function CritterIndex.start()
 			tab.Text = ""
 			tab.ClipsDescendants = true
 			tab.Parent = tabs
-			corner(tab, 6)
+			corner(tab, 12)
 			gradient(tab, art.sky, art.sky:Lerp(Color3.new(1, 1, 1), 0.35))
 			local selected = floor.layer == selectedLayer
-			stroke(tab, if selected then 3 else 2, if selected then Color3.new(1, 1, 1) else OUTLINE, true)
+			UiKit.stroke(tab, if selected then 4 else 2, if selected then INK else LINE)
 			-- placeholder art: two rounded hills
 			for _, hill in { { 0.25, 0.62, 0.9 }, { 0.8, 0.7, 0.8 } } do
 				local h = frame({
@@ -517,7 +469,7 @@ function CritterIndex.start()
 				Text = floor.name,
 				ZIndex = 2,
 				Parent = tab,
-			}, 26, 2)
+			}, 26)
 			familyBadge(tab, floor.family, {
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.fromScale(0.5, 0.44),
@@ -527,21 +479,19 @@ function CritterIndex.start()
 				Name = "Count",
 				Position = UDim2.fromScale(0.05, 0.72),
 				Size = UDim2.fromScale(0.9, 0.22),
-				Text = if floor.reached
-					then string.format("%d/%d", floor.found, floor.total)
-					else string.format("🔒 %d/%d", floor.found, floor.total),
+				Text = string.format(if floor.reached then "%d/%d" else "Locked %d/%d", floor.found, floor.total),
 				ZIndex = 2,
 				Parent = tab,
-			}, 24, 2)
+			}, 24)
 			if not floor.reached then
 				local shade = frame({
 					Size = UDim2.fromScale(1, 1),
-					BackgroundColor3 = Color3.new(0, 0, 0),
-					BackgroundTransparency = 0.55,
+					BackgroundColor3 = UiKit.CREAM,
+					BackgroundTransparency = 0.45,
 					ZIndex = 1,
 					Parent = tab,
 				})
-				corner(shade, 6)
+				corner(shade, 12)
 			end
 			tab.Activated:Connect(function()
 				if selectedLayer ~= floor.layer then
@@ -568,28 +518,41 @@ function CritterIndex.start()
 			card.Name = "Card" .. i
 			card.LayoutOrder = i
 			card.AutoButtonColor = false
-			card.BackgroundColor3 = Color3.new(1, 1, 1)
+			card.BackgroundColor3 = color
 			card.BorderSizePixel = 0
 			card.Text = ""
 			card.Parent = cards
-			corner(card, 6)
-			gradient(card, color:Lerp(Color3.new(1, 1, 1), 0.25), color:Lerp(Color3.new(0, 0, 0), 0.2), 60)
-			local selected = i == selectedCard
-			stroke(card, 3, if selected then Color3.new(1, 1, 1) else OUTLINE, true)
-			critterPicture(card, critter.name or critter.shape, not critter.found)
+			corner(card, 12)
+			if i == selectedCard then
+				UiKit.stroke(card, 3, INK)
+			end
+			-- white card inside the rarity frame (thicker on top), sky behind the picture
+			local inner = frame({
+				Name = "Inner",
+				Position = UDim2.new(0, 3, 0, 6),
+				Size = UDim2.new(1, -6, 1, -9),
+				BackgroundColor3 = WHITE,
+				Parent = card,
+			})
+			corner(inner, 9)
+			local thumb = frame({
+				Name = "Thumb",
+				Position = UDim2.new(0, 4, 0, 4),
+				Size = UDim2.new(1, -8, 0.76, -4),
+				BackgroundColor3 = WHITE,
+				Parent = inner,
+			})
+			corner(thumb, 7)
+			gradient(thumb, THUMB_TOP, THUMB_BOTTOM)
+			critterPicture(thumb, critter.name or critter.shape, not critter.found)
 			text({
 				Name = "CardName",
-				Position = UDim2.fromScale(0.04, 0.03),
-				Size = UDim2.fromScale(0.92, 0.22),
+				Position = UDim2.fromScale(0.05, 0.79),
+				Size = UDim2.fromScale(0.9, 0.17),
 				Text = critter.name or "???",
-				ZIndex = 2,
-				Parent = card,
-			}, 26, 2)
-			familyBadge(card, critter.family, {
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromScale(0.5, 0.96),
-				Size = UDim2.fromScale(0.62, 0.13),
-			})
+				TextColor3 = if critter.name then INK else SOFT,
+				Parent = inner,
+			}, 22)
 			card.Activated:Connect(function()
 				selectedCard = i
 				render()
@@ -605,11 +568,13 @@ function CritterIndex.start()
 		end
 		local pictureBox = frame({
 			Name = "PictureBox",
-			Position = UDim2.fromScale(0.1, 0.03),
-			Size = UDim2.fromScale(0.8, 0.5),
-			BackgroundTransparency = 1,
+			Position = UDim2.fromScale(0.04, 0.03),
+			Size = UDim2.fromScale(0.92, 0.5),
+			BackgroundColor3 = WHITE,
 			Parent = detail,
 		})
+		corner(pictureBox, 10)
+		gradient(pictureBox, THUMB_TOP, THUMB_BOTTOM)
 		critterPicture(pictureBox, critter.name or critter.shape, not critter.found)
 		text({
 			Name = "CritterName",
@@ -617,15 +582,15 @@ function CritterIndex.start()
 			Size = UDim2.fromScale(0.9, 0.14),
 			Text = critter.name or "???",
 			Parent = detail,
-		}, 34, 2)
+		}, 34)
 		text({
 			Name = "Rarity",
 			Position = UDim2.fromScale(0.05, 0.67),
 			Size = UDim2.fromScale(0.9, 0.1),
 			Text = critter.rarity .. (if critter.family then "  ·  " .. critter.family else ""),
-			TextColor3 = Species.rarityColor(critter.rarity):Lerp(Color3.new(1, 1, 1), 0.2),
+			TextColor3 = Species.rarityColor(critter.rarity):Lerp(INK, 0.35),
 			Parent = detail,
-		}, 28, 2)
+		}, 28)
 
 		local stat
 		if critter.found then
@@ -641,9 +606,9 @@ function CritterIndex.start()
 			Position = UDim2.fromScale(0.05, 0.775),
 			Size = UDim2.fromScale(0.9, 0.08),
 			Text = stat,
-			TextColor3 = if critter.found then Color3.fromRGB(150, 255, 140) else Color3.fromRGB(215, 215, 225),
+			TextColor3 = if critter.found then UiKit.GREEN_DARK else SOFT,
 			Parent = detail,
-		}, 20, 1.5)
+		}, 20)
 
 		-- Mutation stamps: one dot per mutation, lit once one of this species with it is delivered.
 		local stamps = frame({
@@ -672,26 +637,26 @@ function CritterIndex.start()
 				LayoutOrder = i,
 				Size = UDim2.fromScale(1, 1),
 				SizeConstraint = Enum.SizeConstraint.RelativeYY,
-				BackgroundColor3 = if look then Color3.fromHex(look.callout) else Color3.fromRGB(245, 245, 250),
+				BackgroundColor3 = if look then Color3.fromHex(look.callout) else WHITE,
 				BackgroundTransparency = if have[name] then 0 else 0.8,
 				Parent = stamps,
 			})
 			corner(dot, 999)
-			stroke(dot, 2, if have[name] then OUTLINE else Color3.fromRGB(90, 92, 110), true)
+			UiKit.stroke(dot, 2, if have[name] then INK else UiKit.SHADOW)
 		end
 	end
 
 	local function renderReward(floor)
 		rewardText.Text = Income.format(floor.reward.coins) .. " Coins"
 		if floor.claimed then
-			claimLabel.Text = "CLAIMED!"
-			claim.BackgroundColor3 = CLAIM_DONE
+			claimKey.setLabel("Claimed!")
+			claimKey.setPalette("locked")
 		elseif floor.complete then
-			claimLabel.Text = "CLAIM!"
-			claim.BackgroundColor3 = CLAIM_READY
+			claimKey.setLabel("Claim!")
+			claimKey.setPalette("yellow")
 		else
-			claimLabel.Text = string.format("Find all %d", floor.total)
-			claim.BackgroundColor3 = CLAIM_LOCKED
+			claimKey.setLabel(string.format("Find all %d", floor.total))
+			claimKey.setPalette("locked")
 		end
 	end
 
@@ -721,7 +686,7 @@ function CritterIndex.start()
 		renderReward(floor)
 		floorFill.Size = UDim2.fromScale(if floor.total > 0 then floor.found / floor.total else 0, 1)
 		floorText.Text = string.format("%s  %d/%d", floor.name, floor.found, floor.total)
-		totalText.Text = string.format("📖 Unlocked: %d/%d", state.found, state.total)
+		totalText.Text = string.format("Unlocked: %d/%d", state.found, state.total)
 	end
 
 	tabs:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()

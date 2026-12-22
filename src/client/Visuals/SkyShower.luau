@@ -52,7 +52,7 @@ local function makeBanner()
 	banner.Size = UDim2.fromScale(0.7, 0.06)
 	banner.BackgroundTransparency = 1
 	banner.TextScaled = true
-	banner.Font = Enum.Font.GothamBlack
+	banner.Font = Enum.Font.FredokaOne
 	banner.TextColor3 = GOLD
 	banner.TextStrokeColor3 = Color3.fromRGB(80, 50, 10)
 	banner.TextStrokeTransparency = 0.1
@@ -193,7 +193,7 @@ local function makeBeam(star: Instance): Beam
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = GOLD
 	label.TextStrokeTransparency = 0.2
 	label.Parent = gui

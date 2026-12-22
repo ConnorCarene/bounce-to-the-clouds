@@ -18,10 +18,16 @@
 
 	Studio: the Workspace attribute TrainAutoplay ("perfect", "good" or "miss") taps for you.
 
-	Mobile first: the ring sizes to the screen's short side, buttons are 52 px tall.
+	The look (design canvas "Bounce To The Clouds: buttons and bounce minigame", 2026-12-22): a cream
+	dial with the streak multiplier in its hub, a header with your Bounce and a bar that fills to the
+	top multiplier, and toy keys below. It's laid out in design pixels (HOLDER) and one UIScale fits
+	it to the screen. The hand and the zone are each a full-size square turned about the dial's
+	centre by exactly the game's angles, so what you see is what is judged: decorate around them, but
+	never offset, ease or delay their Rotation.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,26 +41,50 @@ local Income = require(ReplicatedStorage.Shared.Income)
 local SettingsConfig = require(ReplicatedStorage.Shared.SettingsConfig)
 local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
 local Toast = require(script.Parent.Toast)
+local UiKit = require(script.Parent.UiKit)
 
 local TrainingGame = {}
 
-local SEGMENTS = 120
-local RING_THICKNESS = 14
-local COLORS = {
-	ring = Color3.fromRGB(40, 52, 82),
-	zone = Color3.fromRGB(110, 230, 140),
-	perfect = Color3.fromRGB(255, 205, 60),
-	hand = Color3.new(1, 1, 1),
-	good = Color3.fromRGB(110, 230, 140),
-	miss = Color3.fromRGB(240, 90, 80),
-	locked = Color3.fromRGB(90, 96, 110),
-	button = Color3.fromRGB(255, 200, 70),
-	buttonText = Color3.fromRGB(70, 45, 10),
-	stop = Color3.fromRGB(235, 95, 85),
-	grey = Color3.fromRGB(120, 125, 135),
-	auto = Color3.fromRGB(90, 150, 230),
-	autoOn = Color3.fromRGB(60, 190, 120),
+-- Design pixels (before the UIScale).
+local HOLDER = Vector2.new(360, 482)
+local RING = 280 -- the square the hand and zone turn in
+local TRACK_RADIUS = RING * 0.45 -- the middle of the track, where the hand's tip runs
+local TRACK_WIDTH = 26
+local PLATE = 304
+local HUB = 116
+local DIAL_Y = 224 -- the dial's centre, from the top
+-- Bars per side of the green zone and across the gold one. They're laid out from the zone's exact
+-- half-widths, so its drawn edges are its judged edges.
+local GREEN_BARS, GOLD_BARS = 8, 4
+
+local function hex(h: string): Color3
+	return Color3.fromHex(h)
+end
+local ZONE_LOOK = {
+	green = hex("4FD683"),
+	greenEdge = hex("1B7F43"),
+	gold = hex("FFC93C"),
+	goldEdge = hex("B87408"),
 }
+-- While taps are ignored after a miss.
+local ZONE_LOCKED = {
+	green = hex("8C96B4"),
+	greenEdge = hex("5D688C"),
+	gold = hex("A9B1C9"),
+	goldEdge = hex("5D688C"),
+}
+local NAVY = hex("2C3A62")
+local TICK = hex("53649A")
+local RESULTS = {
+	perfect = { word = "PERFECT!", width = 172, fill = UiKit.GOLD, text = hex("4F2F05"), hub = UiKit.GOLD },
+	good = { word = "GOOD", width = 108, fill = UiKit.GREEN, text = UiKit.WHITE, hub = UiKit.GREEN },
+	miss = { word = "MISS", width = 102, fill = UiKit.RED, text = UiKit.WHITE, hub = UiKit.RED },
+}
+-- The how-to-play line hides once you clearly have it: a streak this long.
+local HINT_STREAK = 3
+local RESULT_SECONDS = 0.55
+local POP = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local SHRINK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
 local player = Players.LocalPlayer
 local remote: RemoteEvent
@@ -63,25 +93,41 @@ local remote: RemoteEvent
 local gui: ScreenGui
 local ringFrame: Frame
 local ringScale: UIScale
-local segments: { Frame } = {}
 local handPivot: Frame
-local resultLabel: TextLabel
-local gainLabel: TextLabel
+local zonePivot: Frame
+type Bar = { frame: Frame, from: number, to: number, green: boolean, edge: boolean }
+local zoneBars: { Bar } = {}
+local effects: Frame
+local hubStroke: UIStroke
+local hubNumbers: Frame
+local hubAuto: Frame
+local multLabel: TextLabel
 local streakLabel: TextLabel
+local resultPill: Frame
+local resultScale: UIScale
+local resultLabel: TextLabel
+local gainPill: Frame
+local gainScale: UIScale
+local gainLabel: TextLabel
 local bounceLabel: TextLabel
+local boardLabel: TextLabel
+local streakFill: Frame
+local hintPill: Frame
 local hintLabel: TextLabel
-local upgradeButton: TextButton
+local upgradeKey: UiKit.Key
+local upgradeName: TextLabel
+local upgradeCost: TextLabel
+local upgradeCoin: Frame
 
 -- Game
 local state: TrainingConfig.State? = nil
 local active = false
 -- Auto bounce: the server bounces for you at half pay; the ring sits idle.
 local auto = false
-local autoButton: TextButton
+local autoKey: UiKit.Key
 local lockUntil = 0
 local seq = 0
 local board = { tier = 1, name = "Wooden Board", multiplier = 1 } :: { [string]: any }
-local drawnZone = -1
 local drawnHalf = -1
 local drawnLocked = false
 
@@ -99,240 +145,443 @@ local steppedConnection: RBXScriptConnection? = nil
 local autoplay = RunService:IsStudio()
 local inputConnection: RBXScriptConnection? = nil
 
-local function corner(parent: Instance, scale: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(scale, 0)
-	c.Parent = parent
+-- A circle centred on the dial.
+local function disc(name: string, diameter: number, color: Color3, zIndex: number, dy: number?): Frame
+	local f = UiKit.make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, dy or 0),
+		Size = UDim2.fromOffset(diameter, diameter),
+		BackgroundColor3 = color,
+		ZIndex = zIndex,
+		Parent = ringFrame,
+	})
+	UiKit.corner(f)
+	return f
 end
 
-local function label(parent: Instance, name: string, size: UDim2, position: UDim2, textSize: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.AnchorPoint = Vector2.new(0.5, 0.5)
-	l.Size = size
-	l.Position = position
-	l.Font = Enum.Font.GothamBlack
-	l.TextSize = textSize
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.4
-	l.Text = ""
-	l.Parent = parent
-	return l
+-- Puts a bar on the track: its middle at `angle` degrees clockwise from the top of its parent.
+local function placeOnTrack(f: Frame, angle: number)
+	local a = math.rad(angle)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromOffset(RING / 2 + TRACK_RADIUS * math.sin(a), RING / 2 - TRACK_RADIUS * math.cos(a))
+	f.Rotation = angle
 end
 
-local function button(parent: Instance, name: string, text: string, color: Color3, textColor: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.AutoButtonColor = true
-	b.BackgroundColor3 = color
-	b.TextColor3 = textColor
-	b.Font = Enum.Font.GothamBlack
-	b.TextScaled = true
-	b.Text = text
-	b.BorderSizePixel = 0
-	b.Parent = parent
-	corner(b, 0.5)
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 3
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = b
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.Parent = b
-	return b
+-- A full-size square that turns about the dial's centre.
+local function pivot(name: string, zIndex: number): Frame
+	return UiKit.make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = zIndex,
+		Parent = ringFrame,
+	})
 end
 
-local function buildGui()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "TrainingGame"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 5
-	gui.Enabled = false
-	gui.Parent = player:WaitForChild("PlayerGui")
+local function buildHeader(holder: Frame)
+	local _, plate = UiKit.plate({
+		Name = "Header",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 3),
+		Size = UDim2.fromOffset(300, 58),
+		Parent = holder,
+	}, 20)
+	UiKit.icon("spring", 26, UiKit.BLUE, nil, { Position = UDim2.fromOffset(12, 8), Parent = plate })
+	bounceLabel = UiKit.text({
+		Name = "Bounce",
+		Position = UDim2.fromOffset(46, 6),
+		Size = UDim2.fromOffset(120, 28),
+		FontFace = UiKit.TITLE,
+		TextSize = 24,
+		Text = "0",
+		Parent = plate,
+	})
+	boardLabel = UiKit.text({
+		Name = "Board",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 8),
+		Size = UDim2.fromOffset(130, 24),
+		TextColor3 = UiKit.SOFT,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = plate,
+	})
+	-- How far the streak is towards the top multiplier.
+	local track = UiKit.make("Frame", {
+		Name = "StreakBar",
+		Position = UDim2.fromOffset(14, 38),
+		Size = UDim2.new(1, -62, 0, 12),
+		BackgroundColor3 = UiKit.TRACK,
+		Parent = plate,
+	})
+	UiKit.corner(track)
+	streakFill = UiKit.make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = UiKit.GREEN,
+		Parent = track,
+	})
+	UiKit.corner(streakFill)
+	UiKit.text({
+		Name = "Top",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0, 44),
+		FontFace = UiKit.TITLE,
+		TextColor3 = UiKit.SOFT,
+		Text = "x" .. Income.format(TrainingConfig.Game.MaxStreakMultiplier),
+		Parent = plate,
+	})
+end
 
-	-- Everything sits in a square that sizes to the screen's short side, low and centred.
-	local holder = Instance.new("Frame")
-	holder.Name = "Holder"
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromScale(0.62, 0.62)
-	holder.Parent = gui
-	-- On a wide screen the ring sits right of centre so your character stays in view; on a narrow
-	-- (portrait) one it sits at the bottom.
-	local function place()
-		local camera = Workspace.CurrentCamera
-		local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-		if size.X >= size.Y * 1.2 then
-			holder.AnchorPoint = Vector2.new(0.5, 0.5)
-			holder.Position = UDim2.fromScale(0.73, 0.55)
-		else
-			holder.AnchorPoint = Vector2.new(0.5, 1)
-			holder.Position = UDim2.new(0.5, 0, 1, -16)
+local function buildDial(holder: Frame)
+	ringFrame = UiKit.make("Frame", {
+		Name = "Ring",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, DIAL_Y),
+		Size = UDim2.fromOffset(RING, RING),
+		Parent = holder,
+	})
+	ringScale = UiKit.make("UIScale", { Parent = ringFrame })
+
+	UiKit.stroke(disc("Lip", PLATE, UiKit.SHADOW, 1, 7), 3, UiKit.WHITE)
+	UiKit.stroke(disc("Plate", PLATE, UiKit.CREAM, 2), 3, UiKit.WHITE)
+
+	-- Sky with a bank of clouds. The track is drawn over it and hides the clouds' outer edges.
+	local inner = 2 * TRACK_RADIUS - TRACK_WIDTH
+	UiKit.gradient(disc("Sky", inner, UiKit.WHITE, 3), hex("BFE4FF"), hex("F2FAFF"))
+	local clouds = pivot("Clouds", 4)
+	for _, puff in
+		{
+			{ 66, 202, 46, 46 },
+			{ 94, 210, 56, 56 },
+			{ 124, 220, 60, 60 },
+			{ 160, 220, 64, 64 },
+			{ 192, 210, 54, 54 },
+			{ 216, 200, 42, 42 },
+			{ 140, 230, 156, 44 },
+		}
+	do
+		local f = UiKit.make("Frame", {
+			Name = "Puff",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(puff[1], puff[2]),
+			Size = UDim2.fromOffset(puff[3], puff[4]),
+			BackgroundColor3 = UiKit.WHITE,
+			Parent = clouds,
+		})
+		UiKit.corner(f)
+	end
+
+	-- The track: a thick smooth ring, with a dot every 15 degrees.
+	local track = disc("Track", inner, UiKit.WHITE, 5)
+	track.BackgroundTransparency = 1
+	UiKit.stroke(track, TRACK_WIDTH, NAVY)
+	local ticks = pivot("Ticks", 6)
+	for i = 0, 23 do
+		local tick = UiKit.make("Frame", {
+			Name = "Tick",
+			Size = UDim2.fromOffset(4, 4),
+			BackgroundColor3 = TICK,
+			Parent = ticks,
+		})
+		UiKit.corner(tick)
+		placeOnTrack(tick, i * 15 + 7.5)
+	end
+
+	-- The zone, drawn round the top of its pivot: from/to are shares of green (perfect edge to zone
+	-- edge) or gold (edge to edge). layoutZone sizes them.
+	zonePivot = pivot("Zone", 7)
+	local function bars(green: boolean, edge: boolean, count: number, height: number, zIndex: number)
+		local sides = if green then { -1, 1 } else { 1 }
+		for _, side in sides do
+			for i = 1, count do
+				local f = UiKit.make("Frame", {
+					Name = (if green then "Green" else "Gold") .. (if edge then "Edge" else ""),
+					Size = UDim2.fromOffset(0, height),
+					BackgroundColor3 = UiKit.WHITE,
+					ZIndex = zIndex,
+					Parent = zonePivot,
+				})
+				table.insert(zoneBars, {
+					frame = f,
+					from = side * (i - 1) / count,
+					to = side * i / count,
+					green = green,
+					edge = edge,
+				})
+			end
 		end
 	end
-	place()
-	if Workspace.CurrentCamera then
-		Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	bars(true, true, GREEN_BARS, 30, 1)
+	bars(true, false, GREEN_BARS, 22, 2)
+	bars(false, true, GOLD_BARS, 40, 3)
+	bars(false, false, GOLD_BARS, 32, 4)
+
+	-- The hand: a needle in the top half of its pivot, with the tip centred on the track.
+	handPivot = pivot("Hand", 8)
+	local tipY = RING / 2 - TRACK_RADIUS
+	for i, part in
+		{
+			{ width = 12, inset = 0, color = UiKit.INK },
+			{ width = 6, inset = 3, color = UiKit.WHITE },
+		}
+	do
+		local needle = UiKit.make("Frame", {
+			Name = if i == 1 then "NeedleEdge" else "Needle",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, tipY),
+			Size = UDim2.new(0, part.width, 0.5, -tipY - part.inset),
+			BackgroundColor3 = part.color,
+			ZIndex = i,
+			Parent = handPivot,
+		})
+		UiKit.corner(needle)
 	end
-	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = 0.8
-	aspect.DominantAxis = Enum.DominantAxis.Height
-	aspect.Parent = holder
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(340, 425)
-	sizeLimit.MinSize = Vector2.new(220, 275)
-	sizeLimit.Parent = holder
+	local tip = UiKit.make("Frame", {
+		Name = "Tip",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, tipY),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundColor3 = UiKit.WHITE,
+		ZIndex = 3,
+		Parent = handPivot,
+	})
+	UiKit.corner(tip)
+	UiKit.stroke(tip, 3, UiKit.INK)
 
-	streakLabel = label(holder, "Streak", UDim2.fromScale(1, 0.07), UDim2.fromScale(0.5, 0.035), 22)
-	bounceLabel = label(holder, "Bounce", UDim2.fromScale(1, 0.06), UDim2.fromScale(0.5, 0.1), 18)
-	bounceLabel.TextColor3 = Color3.fromRGB(200, 230, 255)
+	-- The hub: the streak multiplier, or the Auto sign.
+	local hub = disc("Hub", HUB - 10, UiKit.WHITE, 9)
+	hubStroke = UiKit.stroke(hub, 5, UiKit.LINE)
+	hubNumbers = UiKit.make("Frame", { Name = "Numbers", Size = UDim2.fromScale(1, 1), Parent = hub })
+	UiKit.list(hubNumbers, false, 0)
+	multLabel = UiKit.text({
+		Name = "Multiplier",
+		FontFace = UiKit.TITLE,
+		TextSize = 36,
+		Text = "x1",
+		LayoutOrder = 1,
+		Parent = hubNumbers,
+	})
+	streakLabel = UiKit.text({ Name = "Streak", TextColor3 = UiKit.SOFT, LayoutOrder = 2, Parent = hubNumbers })
+	hubAuto = UiKit.make("Frame", { Name = "Auto", Size = UDim2.fromScale(1, 1), Visible = false, Parent = hub })
+	UiKit.list(hubAuto, false, 0)
+	UiKit.icon("auto", 48, UiKit.GREEN_DARK, UiKit.WHITE, { LayoutOrder = 1, Parent = hubAuto })
+	UiKit.text({
+		Name = "Pay",
+		FontFace = UiKit.TITLE,
+		TextColor3 = UiKit.GREEN_DARK,
+		Text = string.format("Auto x%s", tostring(TrainingConfig.Game.AutoGainScale)),
+		LayoutOrder = 2,
+		Parent = hubAuto,
+	})
 
-	-- The ring: a square at the top of the holder.
-	ringFrame = Instance.new("Frame")
-	ringFrame.Name = "Ring"
-	ringFrame.BackgroundTransparency = 1
-	ringFrame.AnchorPoint = Vector2.new(0.5, 0)
-	ringFrame.Position = UDim2.fromScale(0.5, 0.14)
-	ringFrame.Size = UDim2.fromScale(0.86, 0.86 * 0.8)
-	ringFrame.Parent = holder
-	local ringAspect = Instance.new("UIAspectRatioConstraint")
-	ringAspect.AspectRatio = 1
-	ringAspect.Parent = ringFrame
-	ringScale = Instance.new("UIScale")
-	ringScale.Parent = ringFrame
+	effects = pivot("Effects", 10)
 
-	-- A soft disc behind the ring so it reads on any sky.
-	local disc = Instance.new("Frame")
-	disc.Name = "Disc"
-	disc.AnchorPoint = Vector2.new(0.5, 0.5)
-	disc.Position = UDim2.fromScale(0.5, 0.5)
-	disc.Size = UDim2.fromScale(1.08, 1.08)
-	disc.BackgroundColor3 = Color3.fromRGB(20, 28, 50)
-	disc.BackgroundTransparency = 0.45
-	disc.Parent = ringFrame
-	corner(disc, 0.5)
+	resultPill = UiKit.make("Frame", {
+		Name = "Result",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 62),
+		Size = UDim2.fromOffset(108, 40),
+		Rotation = -5,
+		BackgroundColor3 = UiKit.GREEN,
+		ZIndex = 11,
+		Visible = false,
+		Parent = ringFrame,
+	})
+	UiKit.corner(resultPill)
+	UiKit.stroke(resultPill, 3, UiKit.WHITE)
+	resultScale = UiKit.make("UIScale", { Parent = resultPill })
+	resultLabel = UiKit.text({
+		Name = "Word",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = UiKit.TITLE,
+		TextSize = 26,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = resultPill,
+	})
 
-	-- The ring is SEGMENTS short bars round a circle; the zone recolours some of them.
-	local segLength = math.pi / SEGMENTS * 1.06 -- as a share of the diameter, with a hair of overlap
-	for i = 1, SEGMENTS do
-		local a = math.rad((i - 0.5) / SEGMENTS * 360)
-		local seg = Instance.new("Frame")
-		seg.Name = "Seg"
-		seg.BorderSizePixel = 0
-		seg.AnchorPoint = Vector2.new(0.5, 0.5)
-		seg.Position = UDim2.fromScale(0.5 + 0.45 * math.sin(a), 0.5 - 0.45 * math.cos(a))
-		seg.Size = UDim2.new(segLength * 0.9, 0, 0, RING_THICKNESS)
-		seg.Rotation = math.deg(a)
-		seg.BackgroundColor3 = COLORS.ring
-		seg.Parent = ringFrame
-		segments[i] = seg
+	gainPill = UiKit.make("Frame", {
+		Name = "Gain",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 217),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 28),
+		BackgroundColor3 = UiKit.INK,
+		ZIndex = 11,
+		Visible = false,
+		Parent = ringFrame,
+	})
+	UiKit.corner(gainPill)
+	UiKit.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = gainPill })
+	UiKit.list(gainPill, true, 5)
+	gainScale = UiKit.make("UIScale", { Parent = gainPill })
+	UiKit.icon("spring", 16, hex("BFE3FF"), nil, { LayoutOrder = 1, Parent = gainPill })
+	gainLabel = UiKit.text({
+		Name = "Amount",
+		FontFace = UiKit.TITLE,
+		TextSize = 18,
+		TextColor3 = UiKit.WHITE,
+		LayoutOrder = 2,
+		Parent = gainPill,
+	})
+end
+
+local function buildKeys(holder: Frame)
+	local function place(key: UiKit.Key, x: number)
+		key.button.AnchorPoint = Vector2.new(0, 1)
+		key.button.Position = UDim2.new(0, x, 1, -3)
 	end
+	upgradeKey = UiKit.key({
+		Name = "Upgrade",
+		Width = 186,
+		Height = 60,
+		Palette = "yellow",
+		Icon = "up",
+		IconSize = 26,
+		Radius = 18,
+		Parent = holder,
+	})
+	place(upgradeKey, 3)
+	local lines = UiKit.make("Frame", {
+		Name = "Lines",
+		Size = UDim2.fromOffset(134, 44),
+		LayoutOrder = 3,
+		Parent = upgradeKey.content,
+	})
+	upgradeName = UiKit.text({
+		Name = "Board",
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.new(1, 0, 0, 19),
+		FontFace = UiKit.TITLE,
+		TextSize = 16,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = lines,
+	})
+	upgradeCoin = UiKit.icon("coin", 17, nil, nil, { Position = UDim2.fromOffset(0, 24), Parent = lines })
+	upgradeCost = UiKit.text({ Name = "Cost", Size = UDim2.new(1, -21, 0, 17), Parent = lines })
 
-	-- The hand: a full-size square rotated about the ring's centre, with the needle in its top half.
-	handPivot = Instance.new("Frame")
-	handPivot.Name = "Hand"
-	handPivot.BackgroundTransparency = 1
-	handPivot.AnchorPoint = Vector2.new(0.5, 0.5)
-	handPivot.Position = UDim2.fromScale(0.5, 0.5)
-	handPivot.Size = UDim2.fromScale(1, 1)
-	handPivot.ZIndex = 3
-	handPivot.Parent = ringFrame
-	local needle = Instance.new("Frame")
-	needle.Name = "Needle"
-	needle.BorderSizePixel = 0
-	needle.AnchorPoint = Vector2.new(0.5, 1)
-	needle.Position = UDim2.fromScale(0.5, 0.5)
-	needle.Size = UDim2.new(0, 6, 0.46, 0)
-	needle.BackgroundColor3 = COLORS.hand
-	needle.ZIndex = 3
-	needle.Parent = handPivot
-	corner(needle, 0.5)
-	local tip = Instance.new("Frame")
-	tip.Name = "Tip"
-	tip.BorderSizePixel = 0
-	tip.AnchorPoint = Vector2.new(0.5, 0.5)
-	tip.Position = UDim2.fromScale(0.5, 0.05)
-	tip.Size = UDim2.fromOffset(RING_THICKNESS + 8, RING_THICKNESS + 8)
-	tip.BackgroundColor3 = COLORS.hand
-	tip.ZIndex = 4
-	tip.Parent = handPivot
-	corner(tip, 0.5)
-	local tipStroke = Instance.new("UIStroke")
-	tipStroke.Thickness = 3
-	tipStroke.Color = Color3.fromRGB(30, 40, 70)
-	tipStroke.Parent = tip
-	local hub = Instance.new("Frame")
-	hub.Name = "Hub"
-	hub.AnchorPoint = Vector2.new(0.5, 0.5)
-	hub.Position = UDim2.fromScale(0.5, 0.5)
-	hub.Size = UDim2.fromScale(0.1, 0.1)
-	hub.BackgroundColor3 = COLORS.hand
-	hub.ZIndex = 4
-	hub.Parent = ringFrame
-	corner(hub, 0.5)
+	autoKey = UiKit.key({
+		Name = "Auto",
+		Width = 75,
+		Height = 60,
+		Palette = "blue",
+		Icon = "auto",
+		IconSize = 26,
+		Label = "Auto",
+		LabelSize = 15,
+		Stacked = true,
+		Radius = 18,
+		Parent = holder,
+	})
+	place(autoKey, 198)
+	local stopKey = UiKit.key({
+		Name = "Stop",
+		Width = 75,
+		Height = 60,
+		Palette = "red",
+		Icon = "stop",
+		Label = "Stop",
+		LabelSize = 15,
+		Stacked = true,
+		Radius = 18,
+		Parent = holder,
+	})
+	place(stopKey, 282)
 
-	resultLabel = label(ringFrame, "Result", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.5, 0.34), 34)
-	resultLabel.ZIndex = 5
-	gainLabel = label(ringFrame, "Gain", UDim2.fromScale(0.8, 0.12), UDim2.fromScale(0.5, 0.68), 26)
-	gainLabel.ZIndex = 5
-	gainLabel.TextColor3 = Color3.fromRGB(200, 230, 255)
-
-	hintLabel = label(holder, "Hint", UDim2.fromScale(1, 0.05), UDim2.fromScale(0.5, 0.855), 15)
-	hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
-
-	-- Buttons along the bottom: Upgrade (wide), Auto and Stop.
-	upgradeButton = button(holder, "Upgrade", "", COLORS.button, COLORS.buttonText)
-	upgradeButton.AnchorPoint = Vector2.new(0, 1)
-	upgradeButton.Position = UDim2.fromScale(0, 1)
-	upgradeButton.Size = UDim2.new(0.56, -6, 0, 52)
-	autoButton = button(holder, "Auto", "Auto", COLORS.auto, Color3.new(1, 1, 1))
-	autoButton.AnchorPoint = Vector2.new(0.5, 1)
-	autoButton.Position = UDim2.fromScale(0.68, 1)
-	autoButton.Size = UDim2.new(0.2, -6, 0, 52)
-	local stop = button(holder, "Stop", "Stop", COLORS.stop, Color3.new(1, 1, 1))
-	stop.AnchorPoint = Vector2.new(1, 1)
-	stop.Position = UDim2.fromScale(1, 1)
-	stop.Size = UDim2.new(0.22, -6, 0, 52)
-
-	autoButton.Activated:Connect(function()
+	autoKey.button.Activated:Connect(function()
 		remote:FireServer("auto", not auto)
 	end)
-
-	upgradeButton.Activated:Connect(function()
+	upgradeKey.button.Activated:Connect(function()
 		if board.nextName then
 			remote:FireServer("upgrade")
 		end
 	end)
-	stop.Activated:Connect(function()
+	stopKey.button.Activated:Connect(function()
 		remote:FireServer("stop")
 	end)
 end
 
+local function buildGui()
+	gui = UiKit.screen("TrainingGame", { IgnoreGuiInset = true, DisplayOrder = 5, Enabled = false })
+
+	local holder = UiKit.make("Frame", {
+		Name = "Holder",
+		Size = UDim2.fromOffset(HOLDER.X, HOLDER.Y),
+		Parent = gui,
+	})
+	local fit = UiKit.make("UIScale", { Parent = holder })
+	-- On a wide screen the dial sits right of centre so your character stays in view; on a narrow
+	-- (portrait) one it sits at the bottom.
+	UiKit.onViewport(function(view: Vector2)
+		if view.X >= view.Y * 1.2 then
+			holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			holder.Position = UDim2.fromScale(0.73, 0.53)
+			fit.Scale = math.clamp(math.min(view.Y * 0.9 / HOLDER.Y, view.X * 0.5 / HOLDER.X), 0.5, 1.3)
+		else
+			holder.AnchorPoint = Vector2.new(0.5, 1)
+			holder.Position = UDim2.new(0.5, 0, 1, -16)
+			fit.Scale = math.clamp(math.min(view.Y * 0.62 / HOLDER.Y, view.X * 0.92 / HOLDER.X), 0.5, 1.3)
+		end
+	end)
+
+	buildHeader(holder)
+	buildDial(holder)
+	hintPill = UiKit.make("Frame", {
+		Name = "Hint",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 384),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 26),
+		BackgroundColor3 = UiKit.INK,
+		BackgroundTransparency = 0.18,
+		Parent = holder,
+	})
+	UiKit.corner(hintPill)
+	UiKit.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = hintPill })
+	hintLabel = UiKit.text({
+		Name = "Text",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromScale(0, 1),
+		TextSize = 14,
+		TextColor3 = UiKit.WHITE,
+		RichText = true,
+		Parent = hintPill,
+	})
+	buildKeys(holder)
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
 local function refreshUpgrade()
-	if not upgradeButton then
+	if not upgradeKey then
 		return
 	end
 	local coins = player:GetAttribute("Coins") or 0
+	local textColor = UiKit.PALETTES.locked.text
 	if board.nextName then
-		upgradeButton.Text = string.format(
-			"Upgrade: %s x%s  (%s Coins)",
-			board.nextName,
-			Income.format(board.nextMultiplier),
-			Income.format(board.nextCost)
-		)
 		local afford = coins >= board.nextCost
-		upgradeButton.BackgroundColor3 = if afford then COLORS.button else COLORS.grey
-		upgradeButton.TextColor3 = if afford then COLORS.buttonText else Color3.fromRGB(225, 228, 235)
+		upgradeName.Text = string.format("%s x%s", board.nextName, Income.format(board.nextMultiplier))
+		-- Short of the price: how much you have, and the key fills up like a bar.
+		upgradeCost.Text = if afford
+			then Income.format(board.nextCost)
+			else string.format("%s / %s", Income.format(coins), Income.format(board.nextCost))
+		upgradeCost.Position = UDim2.fromOffset(21, 24)
+		upgradeKey.setPalette(if afford then "yellow" else "locked")
+		-- Whole percents, so a payout a second doesn't repaint the key for nothing.
+		upgradeKey.setProgress(if afford then nil else math.floor(coins / board.nextCost * 100) / 100)
+		if afford then
+			textColor = UiKit.PALETTES.yellow.text
+		end
 	else
-		upgradeButton.Text = string.format("%s: best board!", board.name)
-		upgradeButton.BackgroundColor3 = COLORS.grey
-		upgradeButton.TextColor3 = Color3.fromRGB(225, 228, 235)
+		upgradeName.Text = board.name
+		upgradeCost.Text = "Best board!"
+		upgradeCost.Position = UDim2.fromOffset(0, 24)
+		upgradeKey.setPalette("locked")
+		upgradeKey.setProgress(nil)
 	end
+	upgradeCoin.Visible = board.nextName ~= nil
+	upgradeName.TextColor3 = textColor
+	upgradeCost.TextColor3 = textColor
 end
 
 -- Whole numbers with commas up to a million ("12,480"), then the short form ("1.2M").
@@ -351,42 +600,66 @@ local function refreshLabels(bounce: number?)
 		return
 	end
 	local mult = TrainingConfig.streakMultiplier(s.streak)
-	if s.streak > 0 then
-		streakLabel.Text = string.format("Streak %d   x%.1f", s.streak, mult)
-	else
-		streakLabel.Text = string.format("%s  x%s", board.name, Income.format(board.multiplier))
-	end
+	local top = TrainingConfig.Game.MaxStreakMultiplier
+	local maxed = mult >= top
+	multLabel.Text = "x" .. (string.format("%.1f", mult):gsub("%.0$", ""))
+	streakLabel.Text = if maxed
+		then string.format("MAX · %d", s.streak)
+		elseif s.streak > 0 then string.format("%d streak", s.streak)
+		else "no streak"
+	streakFill.BackgroundColor3 = if maxed then UiKit.GOLD else UiKit.GREEN
+	streakFill.Visible = s.streak > 0
+	TweenService:Create(streakFill, POP, { Size = UDim2.fromScale(math.clamp((mult - 1) / (top - 1), 0.05, 1), 1) })
+		:Play()
+	hintPill.Visible = auto or s.streak < HINT_STREAK
+	boardLabel.Text = string.format("%s x%s", board.name, Income.format(board.multiplier))
 	if bounce then
-		bounceLabel.Text = "Bounce " .. formatBounce(bounce)
+		bounceLabel.Text = formatBounce(bounce)
 	end
 end
 
--- Recolours the ring for the zone (only when it moved or changed width).
+-- Sizes the zone's bars for a half-width (degrees). The bars overlap a hair so no seams show.
+local function layoutZone(half: number)
+	local perfect = TrainingConfig.Game.PerfectHalf
+	for _, bar in zoneBars do
+		local from, to
+		if bar.green then
+			local side = if bar.to < 0 then -1 else 1
+			from = side * perfect + bar.from * (half - perfect)
+			to = side * perfect + bar.to * (half - perfect)
+		else
+			from = -perfect + bar.from * 2 * perfect
+			to = -perfect + bar.to * 2 * perfect
+		end
+		local height = bar.frame.Size.Y.Offset
+		local width = math.rad(math.abs(to - from)) * (TRACK_RADIUS + height / 2)
+		bar.frame.Size = UDim2.fromOffset(width + 1, height)
+		placeOnTrack(bar.frame, (from + to) / 2)
+	end
+end
+
+-- Turns the zone to where the game has it, and redraws it when its width or its lock changed.
 local function drawZone(force: boolean?)
 	local s = state
 	if not s then
 		return
 	end
-	-- On Auto the ring shows no zone (half -1 colours nothing).
-	local half = if auto then -1 else TrainingConfig.zoneHalf(s.streak)
+	-- On Auto the dial shows no zone.
+	zonePivot.Visible = not auto
+	zonePivot.Rotation = s.zone
+	local half = TrainingConfig.zoneHalf(s.streak)
 	local locked = os.clock() < lockUntil
-	if not force and math.abs(s.zone - drawnZone) < 0.5 and half == drawnHalf and locked == drawnLocked then
-		return
+	if half ~= drawnHalf then
+		drawnHalf = half
+		layoutZone(half)
 	end
-	drawnZone, drawnHalf, drawnLocked = s.zone, half, locked
-	local perfect = TrainingConfig.Game.PerfectHalf
-	for i, seg in segments do
-		local a = (i - 0.5) / SEGMENTS * 360
-		local off = math.abs(TrainingConfig.angleDiff(a, s.zone))
-		if off <= perfect and not auto then
-			seg.BackgroundColor3 = if locked then COLORS.locked else COLORS.perfect
-			seg.Size = UDim2.new(seg.Size.X.Scale, 0, 0, RING_THICKNESS + 10)
-		elseif off <= half then
-			seg.BackgroundColor3 = if locked then COLORS.locked else COLORS.zone
-			seg.Size = UDim2.new(seg.Size.X.Scale, 0, 0, RING_THICKNESS + 4)
-		else
-			seg.BackgroundColor3 = COLORS.ring
-			seg.Size = UDim2.new(seg.Size.X.Scale, 0, 0, RING_THICKNESS)
+	if force or locked ~= drawnLocked then
+		drawnLocked = locked
+		local look = if locked then ZONE_LOCKED else ZONE_LOOK
+		for _, bar in zoneBars do
+			bar.frame.BackgroundColor3 = if bar.green
+				then (if bar.edge then look.greenEdge else look.green)
+				else (if bar.edge then look.goldEdge else look.gold)
 		end
 	end
 end
@@ -416,29 +689,98 @@ local function playSound(result: string)
 	end
 end
 
+-- A few sparks from the middle of the track at `angle`, and a gold ring for a Perfect.
+local function burst(angle: number, perfect: boolean)
+	if UiKit.reducedMotion() then
+		return
+	end
+	local a = math.rad(angle)
+	local center = Vector2.new(RING / 2 + TRACK_RADIUS * math.sin(a), RING / 2 - TRACK_RADIUS * math.cos(a))
+	local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local count = if perfect then 8 else 5
+	for i = 1, count do
+		local way = a + i / count * 2 * math.pi
+		local goal = center + Vector2.new(math.sin(way), -math.cos(way)) * (if perfect then 44 else 30)
+		local spark = UiKit.make("Frame", {
+			Name = "Spark",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(center.X, center.Y),
+			Size = UDim2.fromOffset(10, 10),
+			BackgroundColor3 = if perfect then UiKit.GOLD else ZONE_LOOK.green,
+			Parent = effects,
+		})
+		UiKit.corner(spark)
+		TweenService:Create(spark, info, {
+			Position = UDim2.fromOffset(goal.X, goal.Y),
+			Size = UDim2.fromOffset(2, 2),
+			BackgroundTransparency = 0.4,
+		}):Play()
+		Debris:AddItem(spark, 0.45)
+	end
+	if perfect then
+		local ring = UiKit.make("Frame", {
+			Name = "Ring",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(PLATE, PLATE),
+			Parent = effects,
+		})
+		UiKit.corner(ring)
+		local line = UiKit.stroke(ring, 6, UiKit.GOLD)
+		TweenService:Create(ring, info, { Size = UDim2.fromOffset(PLATE + 44, PLATE + 44) }):Play()
+		TweenService:Create(line, info, { Transparency = 1 }):Play()
+		Debris:AddItem(ring, 0.45)
+	end
+end
+
+-- Shakes the whole dial sideways (hand and zone together). Only for a miss, while taps are ignored.
+local shake: Tween? = nil
+local function shakeDial()
+	if UiKit.reducedMotion() then
+		return
+	end
+	if shake then
+		shake:Cancel()
+	end
+	ringFrame.Position = UDim2.new(0.5, -6, 0, DIAL_Y)
+	local t = TweenService:Create(
+		ringFrame,
+		TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(0.5, 0, 0, DIAL_Y) }
+	)
+	shake = t
+	t:Play()
+end
+
 local resultToken = 0
 local function showResult(result: string)
 	playSound(result)
 	resultToken += 1
 	local token = resultToken
-	if result == "perfect" then
-		resultLabel.Text = "PERFECT!"
-		resultLabel.TextColor3 = COLORS.perfect
-	elseif result == "good" then
-		resultLabel.Text = "GOOD"
-		resultLabel.TextColor3 = COLORS.good
-	else
-		resultLabel.Text = "MISS"
-		resultLabel.TextColor3 = COLORS.miss
-	end
-	resultLabel.TextTransparency = 0
-	resultLabel.TextStrokeTransparency = 0.4
+	local look = RESULTS[result]
+	resultLabel.Text = look.word
+	resultLabel.TextColor3 = look.text
+	resultPill.BackgroundColor3 = look.fill
+	resultPill.Size = UDim2.fromOffset(look.width, 40)
+	resultPill.Visible = true
+	resultScale.Scale = 0.6
+	TweenService:Create(resultScale, POP, { Scale = 1 }):Play()
+	hubStroke.Color = look.hub
 	ringScale.Scale = if result == "miss" then 0.96 else 1.06
 	TweenService:Create(ringScale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	task.delay(0.55, function()
+	if result == "miss" then
+		shakeDial()
+	end
+	task.delay(RESULT_SECONDS, function()
+		if token ~= resultToken then
+			return
+		end
+		hubStroke.Color = UiKit.LINE
+		local out = TweenService:Create(resultScale, SHRINK, { Scale = 0 })
+		out:Play()
+		out.Completed:Wait()
 		if token == resultToken then
-			TweenService:Create(resultLabel, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 })
-				:Play()
+			resultPill.Visible = false
 		end
 	end)
 end
@@ -447,15 +789,19 @@ local gainToken = 0
 local function showGain(amount: number)
 	gainToken += 1
 	local token = gainToken
-	gainLabel.Text = "+" .. Income.format(amount) .. " Bounce"
-	gainLabel.TextTransparency = 0
-	gainLabel.TextStrokeTransparency = 0.4
-	gainLabel.Position = UDim2.fromScale(0.5, 0.68)
-	TweenService:Create(gainLabel, TweenInfo.new(0.6), { Position = UDim2.fromScale(0.5, 0.6) }):Play()
-	task.delay(0.6, function()
+	gainLabel.Text = "+" .. Income.format(amount)
+	gainPill.Visible = true
+	gainScale.Scale = 0.7
+	TweenService:Create(gainScale, POP, { Scale = 1 }):Play()
+	task.delay(0.8, function()
+		if token ~= gainToken then
+			return
+		end
+		local out = TweenService:Create(gainScale, SHRINK, { Scale = 0 })
+		out:Play()
+		out.Completed:Wait()
 		if token == gainToken then
-			TweenService:Create(gainLabel, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 })
-				:Play()
+			gainPill.Visible = false
 		end
 	end)
 end
@@ -503,6 +849,7 @@ local function tap()
 	end
 	seq += 1
 	remote:FireServer("tap", s.angle, seq)
+	burst(s.angle, result == "perfect")
 	TrainingConfig.apply(s, result)
 	hop = 1
 	if boardModel then
@@ -669,20 +1016,17 @@ local function sync(snap: { [string]: any })
 end
 
 local function playHint(): string
-	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		then "Tap when the hand is in the green zone. Gold is Perfect!"
-		else "Press Space when the hand is in the green zone. Gold is Perfect!"
+	local verb = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Tap" else "Press Space"
+	return verb .. ' in the <font color="#7FF0AB">green</font>. <font color="#FFD866">Gold is Perfect!</font>'
 end
 
 local function refreshAuto()
-	autoButton.Text = if auto then "Auto: On" else "Auto"
-	autoButton.BackgroundColor3 = if auto then COLORS.autoOn else COLORS.auto
-	hintLabel.Text = if auto
-		then string.format(
-			"Auto bounce: x%s Bounce. Tap Auto to play yourself for more!",
-			tostring(TrainingConfig.Game.AutoGainScale)
-		)
-		else playHint()
+	autoKey.setLabel(if auto then "Auto on" else "Auto")
+	autoKey.setPalette(if auto then "green" else "blue")
+	hubNumbers.Visible = not auto
+	hubAuto.Visible = auto
+	hintLabel.Text = if auto then "Play yourself for streaks and double Bounce" else playHint()
+	refreshLabels()
 	drawZone(true)
 end
 
@@ -699,10 +1043,9 @@ local function startLocal(snap: { [string]: any })
 	sync(snap)
 	refreshLabels(snap.bounce)
 	refreshUpgrade()
-	resultLabel.TextTransparency = 1
-	resultLabel.TextStrokeTransparency = 1
-	gainLabel.TextTransparency = 1
-	gainLabel.TextStrokeTransparency = 1
+	resultPill.Visible = false
+	gainPill.Visible = false
+	hubStroke.Color = UiKit.LINE
 	refreshAuto()
 	gui.Enabled = true
 

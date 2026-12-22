@@ -33,6 +33,7 @@ local Species = require(ReplicatedStorage.Shared.Species)
 local CritterView = require(script.Parent.CritterView)
 local Toast = require(script.Parent.Toast)
 local UiIcons = require(script.Parent.UiIcons)
+local UiKit = require(script.Parent.UiKit)
 
 local CritterMenu = {}
 
@@ -628,32 +629,8 @@ function CritterMenu.start()
 	local changed = remotes:WaitForChild("CritterPenChanged") :: RemoteEvent
 	local playerGui = player:WaitForChild("PlayerGui")
 
-	-- The HUD button that opens the menu (left edge, above the thumbstick, away from jump).
-	local hud = make("ScreenGui", { Name = "CritterHud", ResetOnSpawn = false })
-	local open = make("TextButton", {
-		Name = "Critters",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.42, 0),
-		Size = UDim2.fromOffset(120, 52),
-		BackgroundColor3 = WHITE,
-		AutoButtonColor = true,
-		Text = "",
-		Parent = hud,
-	})
-	corner(open)
-	stroke(open, 3, LINE)
-	local openRow = make("Frame", { Size = UDim2.fromScale(1, 1), Parent = open })
-	list(openRow, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	icon("fence", GREEN, 22, { LayoutOrder = 1, Parent = openRow })
-	text({
-		Text = "Critters",
-		FontFace = FREDOKA,
-		TextSize = 20,
-		AutomaticSize = Enum.AutomaticSize.XY,
-		LayoutOrder = 2,
-		Parent = openRow,
-	})
-	hud.Parent = playerGui
+	-- The menu tile that opens this, first in the dock.
+	local open = UiKit.dockKey("Critters", "paw", "green", 1).button
 
 	local gui = make("ScreenGui", {
 		Name = "CritterMenu",

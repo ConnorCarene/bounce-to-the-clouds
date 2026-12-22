@@ -1,9 +1,9 @@
 --[[
 	TeleportButtons: the row of buttons at the top of the screen.
 
-	- "🏠 Plot" takes you home to your nest plot (PlotTeleportService). Bright when the server's
+	- "Plot" takes you home to your nest plot (PlotTeleportService). Bright when the server's
 	  PlotReady attribute says you're on safe ground or riding a Home Cloud.
-	- "🚩 Spawn" takes you back to the start of the floor you're on (SpawnTeleportService). Bright
+	- "Spawn" takes you back to the start of the floor you're on (SpawnTeleportService). Bright
 	  when SpawnReady says so: anywhere on a floor, but not mid-flight or while carrying a critter.
 	- "Drop" only shows while you carry a critter, and lets go of it (CarryService's DropCritter
 	  remote). It asks twice, so a stray tap can't cost a catch: the first tap turns it into
@@ -11,51 +11,25 @@
 
 	Pressing a teleport button only asks: the server checks again.
 
-	Mobile first: 52 px tall targets (over the 44 px minimum) in one row centered just under
-	Roblox's top bar, away from the jump button and the camera thumb area. The row is under 360 px
-	wide with Drop showing, so it fits a 375 px phone. Placeholder look until the HUD pass (week 7),
-	when the Bounce progress bar shares the top-center.
+	Mobile first: 50 px tall keys (UiKit.key) in one row under Roblox's top bar, away from the jump
+	button and the camera thumb area. The row is centred, but never slides under the Coins counter on
+	a narrow phone. It hides while you train, where it would sit over the minigame.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Toast = require(script.Parent.Toast)
+local UiKit = require(script.Parent.UiKit)
 
 local TeleportButtons = {}
 
-local READY_COLOR = Color3.fromRGB(255, 200, 70)
-local READY_TEXT = Color3.fromRGB(70, 45, 10)
-local LOCKED_COLOR = Color3.fromRGB(120, 125, 135)
-local LOCKED_TEXT = Color3.fromRGB(215, 218, 225)
-local DROP_COLOR = Color3.fromRGB(235, 95, 85)
-local DROP_TEXT = Color3.new(1, 1, 1)
 local PRESS_DEBOUNCE = 0.6
 local DROP_CONFIRM_SECONDS = 2
-local HEIGHT = 52
-
-local function makeButton(parent: Instance, name: string, text: string, width: number, order: number)
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Size = UDim2.fromOffset(width, HEIGHT)
-	button.LayoutOrder = order
-	button.AutoButtonColor = false
-	button.Font = Enum.Font.GothamBlack
-	button.Text = text
-	button.TextSize = 22
-	button.BorderSizePixel = 0
-	button.Parent = parent
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 3
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = button
-	return button, stroke
-end
+local HEIGHT = 50
+local GAP = 12
+-- Where the Coins and Feathers counters end (CoinHud), plus a gap, before HUD scaling.
+local COUNTERS_RIGHT = 13 + 238 + 14
 
 -- A teleport button that follows the server's `readyAttribute` and fires `remoteName` when pressed.
 -- `refusal()` gives the toast for a press while greyed out.
@@ -64,7 +38,8 @@ local function teleportButton(
 	player: Player,
 	spec: {
 		name: string,
-		text: string,
+		icon: string,
+		iconColor2: Color3?,
 		width: number,
 		order: number,
 		readyAttribute: string,
@@ -73,15 +48,23 @@ local function teleportButton(
 	}
 )
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(spec.remoteName) :: RemoteEvent
-	local button, stroke = makeButton(parent, spec.name, spec.text, spec.width, spec.order)
+	local key = UiKit.key({
+		Name = spec.name,
+		Width = spec.width,
+		Height = HEIGHT,
+		Palette = "locked",
+		Icon = spec.icon,
+		IconColor2 = spec.iconColor2,
+		Label = spec.name,
+		LayoutOrder = spec.order,
+		Parent = parent,
+	})
+	local button = key.button
 
 	local function refresh()
 		local ready = player:GetAttribute(spec.readyAttribute) == true
 		button:SetAttribute("Ready", ready)
-		button.BackgroundColor3 = if ready then READY_COLOR else LOCKED_COLOR
-		button.BackgroundTransparency = if ready then 0 else 0.35
-		button.TextColor3 = if ready then READY_TEXT else LOCKED_TEXT
-		stroke.Transparency = if ready then 0 else 0.6
+		key.setPalette(if ready then "yellow" else "locked")
 	end
 	player:GetAttributeChangedSignal(spec.readyAttribute):Connect(refresh)
 	refresh()
@@ -103,15 +86,22 @@ end
 
 local function dropButton(parent: Instance, player: Player)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DropCritter") :: RemoteEvent
-	local button, stroke = makeButton(parent, "Drop", "Drop", 96, 3)
-	button.BackgroundColor3 = DROP_COLOR
-	button.TextColor3 = DROP_TEXT
-	stroke.Transparency = 0
+	local key = UiKit.key({
+		Name = "Drop",
+		Width = 114,
+		Height = HEIGHT,
+		Palette = "red",
+		Icon = "drop",
+		Label = "Drop",
+		LayoutOrder = 3,
+		Parent = parent,
+	})
+	local button = key.button
 
 	local armedAt: number? = nil
 	local function disarm()
 		armedAt = nil
-		button.Text = "Drop"
+		key.setLabel("Drop")
 		button:SetAttribute("Armed", false)
 	end
 	local function refresh()
@@ -132,7 +122,7 @@ local function dropButton(parent: Instance, player: Player)
 		end
 		local myArm = os.clock()
 		armedAt = myArm
-		button.Text = "Drop?"
+		key.setLabel("Drop?")
 		button:SetAttribute("Armed", true)
 		task.delay(DROP_CONFIRM_SECONDS, function()
 			if armedAt == myArm then
@@ -146,10 +136,8 @@ end
 function TeleportButtons.start()
 	local player = Players.LocalPlayer
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "TeleportHud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false -- sit below Roblox's top bar, not under it
+	-- IgnoreGuiInset stays off: the row sits below Roblox's top bar, not under it.
+	local gui = UiKit.screen("TeleportHud")
 
 	local row = Instance.new("Frame")
 	row.Name = "Row"
@@ -163,13 +151,15 @@ function TeleportButtons.start()
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, GAP)
 	layout.Parent = row
+	local scale = Instance.new("UIScale")
+	scale.Parent = row
 
 	teleportButton(row, player, {
 		name = "Plot",
-		text = "🏠 Plot",
-		width = 116,
+		icon = "house",
+		width = 108,
 		order = 1,
 		readyAttribute = "PlotReady",
 		remoteName = "PlotTeleport",
@@ -179,8 +169,9 @@ function TeleportButtons.start()
 	})
 	teleportButton(row, player, {
 		name = "Spawn",
-		text = "🚩 Spawn",
-		width = 128,
+		icon = "flag",
+		iconColor2 = UiKit.RED,
+		width = 122,
 		order = 2,
 		readyAttribute = "SpawnReady",
 		remoteName = "SpawnTeleport",
@@ -195,6 +186,25 @@ function TeleportButtons.start()
 		end,
 	})
 	dropButton(row, player)
+
+	-- Centred, unless that would put it over the counters.
+	local view = Vector2.new(1280, 720)
+	local function place()
+		scale.Scale = UiKit.hudScale(view)
+		local left = COUNTERS_RIGHT * scale.Scale + row.AbsoluteSize.X / 2
+		row.Position = UDim2.fromOffset(math.max(view.X / 2, left), 8)
+	end
+	UiKit.onViewport(function(size: Vector2)
+		view = size
+		place()
+	end)
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+
+	local function refreshVisible()
+		row.Visible = player:GetAttribute("Training") ~= true
+	end
+	player:GetAttributeChangedSignal("Training"):Connect(refreshVisible)
+	refreshVisible()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

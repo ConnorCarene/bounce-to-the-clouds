@@ -67,3 +67,11 @@ Tested 2026-12-15 in Studio: perfect autoplay held a 29-hit streak to ×3.0 and 
 - The next zone never lands closer than `MinReactTime` (0.4 s, counting the drift) of travel.
 - Studio prints a `[Train]` line for every real tap, every tap ignored during the miss lockout, and every click swallowed by a UI element.
 - Auto button: the server bounces for you every `AutoInterval` (1 s), each worth `AutoGainScale` (0.5) of a plain hit (no streak, no Perfect). Taps are ignored while it's on; turning it off starts a fresh game.
+
+## Look (2026-12-22)
+
+- Design canvas: "Bounce To The Clouds: buttons and bounce minigame" (https://claude.ai/artifact/TpssLNDz7k9HKU9L6zwBBY). Parts come from `src/client/Ui/UiKit.luau` (see `docs/ui-kit.md`).
+- The dial, header and keys are laid out in 360x482 design pixels; one UIScale fits them to the screen.
+- **Timing is untouched.** `Hand.Rotation` is the game's angle and `Zone.Rotation` is the game's zone, set every frame with no easing. The zone's bars are sized from `zoneHalf` and `PerfectHalf` exactly (the old ring rounded its edges to 3-degree steps).
+- A miss shakes the whole dial (hand and zone together) during the 0.5 s when taps are ignored. Shakes and sparks are off when the device asks for reduced motion.
+- The Plot / Spawn / Drop row and the quest card hide while you train (the `Training` attribute).
