@@ -251,42 +251,70 @@ local function buildBoard(base: CFrame, tierIndex: number): Model
 		end
 	end
 
-	-- A little sign on a post at the board's front corner (towards the plaza), with the tier's name.
-	local signPost = part({
+	-- A sign on a post at the board's front corner (towards the plaza), painted in the board's own
+	-- colours (TrainingConfig Boards[i].Sign), with the tier's name and multiplier on both faces.
+	local sc = board.Sign or {}
+	local plateColor = sc.Plate or look.Accent
+	local trimColor = sc.Trim or look.Frame
+	part({
 		Name = "SignPost",
-		Size = Vector3.new(0.35, 3.2, 0.35),
-		CFrame = base * CFrame.new(-w / 2 - 0.3, 1.6, -d / 2 - 0.3),
-		Color = look.Frame,
-		Material = look.FrameMaterial,
+		Shape = "Cylinder",
+		Size = Vector3.new(3.4, 0.4, 0.4),
+		CFrame = base * CFrame.new(-w / 2 - 0.3, 1.7, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = sc.Post or look.Frame,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
-	local sign = part({
-		Name = "Sign",
-		Size = Vector3.new(3.4, 1.2, 0.2),
-		CFrame = signPost.CFrame * CFrame.new(0, 1.9, 0),
-		Color = look.Accent,
+	local plateCf = base * CFrame.new(-w / 2 - 0.3, 3.9, -d / 2 - 0.3)
+	part({
+		Name = "SignTrim",
+		Size = Vector3.new(4.1, 1.9, 0.22),
+		CFrame = plateCf,
+		Color = trimColor,
 		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = model,
 	})
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromScale(4, 1.1)
-	gui.StudsOffset = Vector3.new(0, 1.1, 0)
-	gui.MaxDistance = 60
-	gui.Adornee = sign
-	gui.Parent = sign
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Text = string.format("%s  x%s", board.Name, Income.format(board.Multiplier))
-	label.Parent = gui
-
+	local sign = part({
+		Name = "Sign",
+		Size = Vector3.new(3.8, 1.6, 0.3),
+		CFrame = plateCf,
+		Color = plateColor,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = model,
+	})
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Label" .. face.Name
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 60
+		gui.LightInfluence = 0
+		gui.MaxDistance = 80
+		gui.Adornee = sign
+		gui.Parent = sign
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Name = "Name"
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Position = UDim2.fromScale(0.05, 0.06)
+		nameLabel.Size = UDim2.fromScale(0.9, 0.52)
+		nameLabel.Font = Enum.Font.FredokaOne
+		nameLabel.TextScaled = true
+		nameLabel.TextColor3 = sc.Text or Color3.new(1, 1, 1)
+		nameLabel.Text = board.Name
+		nameLabel.Parent = gui
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = trimColor
+		stroke.Thickness = 4
+		stroke.Parent = nameLabel
+		local multLabel = nameLabel:Clone()
+		multLabel.Name = "Multiplier"
+		multLabel.Position = UDim2.fromScale(0.2, 0.6)
+		multLabel.Size = UDim2.fromScale(0.6, 0.34)
+		multLabel.Text = "x" .. Income.format(board.Multiplier) .. " Bounce"
+		multLabel.Parent = gui
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "TrainPrompt"
 	prompt.ActionText = "Train"
@@ -321,7 +349,8 @@ end
 local startTraining: (Player, BasePart) -> ()
 
 -- Makes sure `plot` shows `tierIndex`'s board (rebuilds only when the tier changed).
-local function ensureBoard(plot: BasePart, tierIndex: number)
+-- `upgraded` marks a board just bought, so clients grow it in (SpringboardMotion).
+local function ensureBoard(plot: BasePart, tierIndex: number, upgraded: boolean?)
 	local old = boardOf(plot)
 	if old and old:GetAttribute("BoardTier") == tierIndex then
 		return
@@ -330,6 +359,9 @@ local function ensureBoard(plot: BasePart, tierIndex: number)
 		old:Destroy()
 	end
 	local model = buildBoard(boardBase(plot), tierIndex)
+	if upgraded then
+		model:SetAttribute("UpgradedAt", Workspace:GetServerTimeNow())
+	end
 	local prompt = (model:FindFirstChild("Deck") :: BasePart):FindFirstChild("TrainPrompt") :: ProximityPrompt
 	prompt.Triggered:Connect(function(player)
 		startTraining(player, plot)
@@ -351,13 +383,13 @@ local function boardInfo(player: Player)
 	}
 end
 
-local function render(player: Player)
+local function render(player: Player, upgraded: boolean?)
 	local plot = PlotService.getPlot(player)
 	local tier = tierOf(player)
 	player:SetAttribute("BoardTier", tier)
 	if plot then
 		boardPlots[player] = plot
-		ensureBoard(plot, tier)
+		ensureBoard(plot, tier, upgraded)
 	end
 end
 
@@ -536,7 +568,7 @@ local function upgrade(player: Player)
 		return
 	end
 	data.boardTier = tier + 1
-	render(player)
+	render(player, true)
 	-- The board was rebuilt under them: stand them back on the new deck.
 	local session = sessions[player]
 	local character = player.Character
@@ -619,7 +651,7 @@ local function watchDevTier()
 			if data then
 				local _, n = TrainingConfig.board(tier)
 				data.boardTier = n
-				render(player)
+				render(player, true)
 				remote:FireClient(player, "board", boardInfo(player))
 				print(string.format("[Training] %s board tier %d (dev)", player.Name, n))
 			end

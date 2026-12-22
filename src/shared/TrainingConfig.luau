@@ -78,7 +78,8 @@ TrainingConfig.Game = {
 	docs/springboard-models.md), and DeckHeight is the height of its deck top in studs. If that model
 	is missing, Look.Kind picks a stand-in built from parts: "Plank" (a deck on four posts), "Coil"
 	(a deck on springs) or "Trampoline" (a mat in a ring frame); stand-ins use Placement.DeckHeight.
-	Look's colours also paint the board's sign. Multipliers are the design plan's; costs are re-scaled to the x50-a-floor economy
+	Sign paints the board's sign in the model's own colours (plate, its trim and the text
+	outline, post). Multipliers are the design plan's; costs are re-scaled to the x50-a-floor economy
 	(Config.Economy.FloorBase) so each tier takes a few minutes of the income of the floor you buy
 	it on. First guesses: tune in playtests.
 ]]
@@ -86,6 +87,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Wooden Board",
 		Model = "WoodenBoard",
+		Sign = { Plate = Color3.fromHex("E8B98A"), Trim = Color3.fromHex("A8774C"), Post = Color3.fromHex("D49A66") },
 		DeckHeight = 1.6,
 		Cost = 0,
 		Multiplier = 1,
@@ -101,6 +103,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Coil Spring",
 		Model = "CoilSpring",
+		Sign = { Plate = Color3.fromHex("9FE3C9"), Trim = Color3.fromHex("4F8F80"), Post = Color3.fromHex("C9D1DC") },
 		DeckHeight = 2.8,
 		Cost = 250,
 		Multiplier = 3,
@@ -116,6 +119,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Trampoline",
 		Model = "Trampoline",
+		Sign = { Plate = Color3.fromHex("7EC8F0"), Trim = Color3.fromHex("B5544A"), Post = Color3.fromHex("F27B6B") },
 		DeckHeight = 2.3,
 		Cost = 50_000,
 		Multiplier = 10,
@@ -131,6 +135,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Spring Stack",
 		Model = "SpringStack",
+		Sign = { Plate = Color3.fromHex("F27B6B"), Trim = Color3.fromHex("A9524A"), Post = Color3.fromHex("FFF7EA") },
 		DeckHeight = 3.3,
 		Cost = 3e6,
 		Multiplier = 35,
@@ -146,6 +151,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Jet Spring",
 		Model = "JetSpring",
+		Sign = { Plate = Color3.fromHex("5F7390"), Trim = Color3.fromHex("3F4F6B"), Post = Color3.fromHex("F27B6B") },
 		DeckHeight = 3.4,
 		Cost = 150e6,
 		Multiplier = 120,
@@ -161,6 +167,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Comet Coil",
 		Model = "CometCoil",
+		Sign = { Plate = Color3.fromHex("F8B58F"), Trim = Color3.fromHex("4C93B3"), Post = Color3.fromHex("BFE6F5") },
 		DeckHeight = 3.62,
 		Cost = 7.5e9,
 		Multiplier = 400,
@@ -176,6 +183,7 @@ TrainingConfig.Boards = {
 	{
 		Name = "Star Spring",
 		Model = "StarSpring",
+		Sign = { Plate = Color3.fromHex("C9B8EC"), Trim = Color3.fromHex("8E7BBF"), Post = Color3.fromHex("F4F1EA") },
 		DeckHeight = 4.0,
 		Cost = 400e9,
 		Multiplier = 1500,

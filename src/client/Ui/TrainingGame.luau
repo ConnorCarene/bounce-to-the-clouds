@@ -89,6 +89,9 @@ local bobClock = 0
 -- starts to squash.
 local boardModel: Model? = nil
 local SQUASH_LIFT = 0.7
+-- When the game state was last moved on (os.clock). A tap moves it on to the moment of the tap
+-- before judging, so a tap counts where the hand really is, not where the last frame drew it.
+local lastAdvance = 0
 local steppedConnection: RBXScriptConnection? = nil
 -- Studio only: Workspace attribute TrainAutoplay = "perfect" | "good" | "miss" taps for you.
 local autoplay = RunService:IsStudio()
@@ -462,7 +465,16 @@ local function tap()
 	if not active or not s then
 		return
 	end
-	if os.clock() < lockUntil then
+	local now = os.clock()
+	if now < lockUntil then
+		return
+	end
+	-- Catch the hand up to this instant (input arrives between frames; at full speed a frame is
+	-- several degrees of travel, as wide as the Perfect zone's half).
+	local dt = now - lastAdvance
+	lastAdvance = now
+	if dt > 0 and TrainingConfig.advance(s, dt) then
+		miss("pass")
 		return
 	end
 	local result = TrainingConfig.judge(s, s.angle)
@@ -543,7 +555,9 @@ local function step(dt: number)
 	if not active or not s then
 		return
 	end
-	local swept = TrainingConfig.advance(s, dt)
+	local now = os.clock()
+	local swept = TrainingConfig.advance(s, math.max(now - lastAdvance, 0))
+	lastAdvance = now
 	if autoplay then
 		-- Studio test: tap by itself ("perfect": at the zone's centre, "good": near its edge,
 		-- "miss": just outside it, "none": never).
@@ -645,6 +659,7 @@ local function startLocal(snap: { [string]: any })
 	hop = 0
 	bobClock = 0
 	sync(snap)
+	lastAdvance = os.clock()
 	refreshLabels(snap.bounce)
 	refreshUpgrade()
 	resultLabel.TextTransparency = 1
@@ -706,6 +721,10 @@ local function onResult(snap: { [string]: any })
 	local s = state :: TrainingConfig.State
 	local off = math.abs(TrainingConfig.angleDiff(s.zone, snap.zone))
 	if snap.result == "resync" or snap.streak ~= s.streak or snap.dir ~= s.dir or off > 6 then
+		if RunService:IsStudio() then
+			-- Studio tests count how often the server disagreed.
+			player:SetAttribute("TrainDisagree", (player:GetAttribute("TrainDisagree") or 0) + 1)
+		end
 		if snap.result == "miss" and s.streak > 0 then
 			-- The server didn't count it: show that.
 			showResult("miss")
@@ -774,7 +793,13 @@ function TrainingGame.start()
 		elseif kind == "stop" then
 			stopLocal()
 		elseif kind == "board" then
+			local bought = board ~= nil and payload.tier > board.tier
 			board = payload
+			if bought and active then
+				-- A celebration hop while the new board grows in.
+				playSound("perfect")
+				hop = 1
+			end
 			refreshUpgrade()
 			refreshLabels()
 			if active then
