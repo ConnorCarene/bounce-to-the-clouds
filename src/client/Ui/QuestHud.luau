@@ -64,6 +64,18 @@ local FADE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 
 local player = Players.LocalPlayer
 
+-- The newest state, and who wants to hear about it (QuestHud.onState).
+local latest: any = nil
+local listeners: { (any) -> () } = {}
+
+-- Calls fn(state) now (if the save has loaded) and whenever the server sends a new state.
+function QuestHud.onState(fn: (any) -> ())
+	table.insert(listeners, fn)
+	if latest then
+		task.spawn(fn, latest)
+	end
+end
+
 ---------------------------------------------------------------------------------------------
 -- Small builders
 ---------------------------------------------------------------------------------------------
@@ -906,6 +918,10 @@ function QuestHud.start()
 		state = newState
 		if newState.daily and newState.daily.now then
 			clockOffset = newState.daily.now - os.time()
+		end
+		latest = newState
+		for _, fn in listeners do
+			task.spawn(fn, newState)
 		end
 	end
 

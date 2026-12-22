@@ -23,7 +23,7 @@ local SWITCH_W, SWITCH_H, KNOB = 84, 44, 36
 local OFF_COLOR = Color3.fromHex("C9BA98")
 local SLIDE = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- The icon beside each setting (a paw for any new one).
-local ICONS = { TrainingSounds = "sound" }
+local ICONS = { TrainingSounds = "sound", GuideArrows = "arrowDown" }
 
 local player = Players.LocalPlayer
 

@@ -360,6 +360,7 @@ function QuestService.state(player: Player, message: string?)
 	end
 	local target = targetOf(data, step)
 	local main = {
+		id = step.id,
 		finished = q.mainDone,
 		chapter = c,
 		chapterName = chapter.name,

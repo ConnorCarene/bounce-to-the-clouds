@@ -10,6 +10,8 @@
 local SettingsConfig = {}
 
 SettingsConfig.List = {
+	-- Read by src/client/Guide/GuideArrows: the arrows and pop-ups for new players.
+	{ Key = "GuideArrows", Label = "Guide arrows", Default = true },
 	{ Key = "TrainingSounds", Label = "Training sounds", Default = true },
 	-- Read by src/client/Critters/CritterVisibility: pen critters and carried critters.
 	{ Key = "HideOthersCritters", Label = "Hide others' critters", Default = false },
