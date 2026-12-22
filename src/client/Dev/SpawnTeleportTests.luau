@@ -136,7 +136,7 @@ tests[3] = {
 	name = "l2Course",
 	run = function(result)
 		result.bounce = setBounce(Config.World.Layers[2].bounce)
-		local pad = L2.climb[3]
+		local pad = L2.zones[1].pads[3]
 		standOnTop(pad.x, pad.top, pad.z)
 		result.ready = ready(true)
 		local landed = pressAndLand(result, L2.landing)
@@ -150,7 +150,7 @@ tests[4] = {
 	run = function(result)
 		result.bounce = setBounce(Config.World.Layers[2].bounce)
 		local before = H.counts()
-		result.grabbed = H.grab(1, 2)
+		result.grabbed = H.grab(2) ~= nil
 		if not result.grabbed then
 			return false
 		end
@@ -167,7 +167,7 @@ tests[5] = {
 	run = function(result)
 		result.bounce = setBounce(Config.World.Layers[2].bounce)
 		local before = H.counts()
-		result.grabbed = H.grab(1, 2)
+		result.grabbed = H.grab(2) ~= nil
 		if not result.grabbed then
 			return false
 		end
@@ -194,7 +194,7 @@ tests[6] = {
 		-- On layer 2 without the Bounce for it, SkySpringService's height ceiling sends you to the
 		-- plaza. A press from there must take you to layer 1's start, never layer 2's.
 		result.bounce = setBounce(0)
-		local pad = L2.climb[2]
+		local pad = L2.zones[1].pads[2]
 		standOnTop(pad.x, pad.top, pad.z)
 		local _, root = H.character()
 		result.sentDown = waitUntil(function()

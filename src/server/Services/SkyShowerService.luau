@@ -52,25 +52,9 @@ local function pickWeighted(weights: { [string]: number }): string?
 	return names[#names]
 end
 
--- The zones of `layer` players can climb to, as zone name -> title.
-function SkyShowerService.openZones(layer: number): { [string]: string }
-	local open = {}
-	local layout = (Layouts :: any)["Layer" .. layer]
-	for _, zone in if layout then layout.zones else {} do
-		local built = zone.name == "Loop"
-		for _, pad in zone.pads do
-			built = built or pad.from ~= nil
-		end
-		if built then
-			open[zone.name] = zone.title
-		end
-	end
-	return open
-end
-
 -- A free hiding spot for a star on `layer`, and its zone's title.
 local function pickSpot(layer: number): (BasePart?, string?)
-	local open = SkyShowerService.openZones(layer)
+	local open = Layouts.openZones(layer)
 	local free: { [string]: { BasePart } } = {}
 	for _, spot in CollectionService:GetTagged("HideSpot") do
 		local zone = spot:GetAttribute("Zone")

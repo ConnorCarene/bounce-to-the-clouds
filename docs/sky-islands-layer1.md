@@ -82,7 +82,7 @@ Each plateau has a **Cloud Mailbox** next to its checkpoint terrace (tag `Deposi
 
 - The Spur and Summit stages still don't exist, so Windmill and Hilltop are only reachable by teleport in Studio (or the slide/way-down going the other way). The gates and ledges are where the stages will go.
 - The Hill Slide leaves your checkpoint on the Summit ledge; you land on the plaza edge, so it doesn't matter yet.
-- The Studio test bots (`ZoneTests`, `LayerTests`, `GrayboxWalk`) still walk the old layout.
+- Strays, Sky Shower stars and the Spur/Summit daily quests skip Windmill and Hilltop until their stages exist (`Layouts.openZones`, `minLayer` in `QuestConfig`).
 - Graybox art: the mailboxes, mound, hop pads, slide and swing are simple parts; the cloud lake reads as a flat white field from high up, and the cloud floor still ends in straight edges.
 
 ---
@@ -151,7 +151,6 @@ The island centers are worked out in `Layouts.Layer1` (`islandCenters`): Daisy's
 
 ## Known gaps
 
-- The Studio test bots (`ZoneTests`, `LayerTests`, `GrayboxWalk`) still walk the old layout and need updating before they're useful again.
 - The Spur and Summit stages aren't built (Connor's), so Windmill and Hilltop can only be reached in Studio for now (teleport). Their timing targets (Spur ~1.5×, Summit ~2× the Loop) wait on the stages.
 - The Loop's start pad is about 190 studs from the plaza now (a 12-second walk).
 - First-pass art: the landing terraces are plain stone slabs, waterfalls are flat sheets, the stones are colored by role, and the cloud sea ends in a straight edge.

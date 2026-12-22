@@ -10,14 +10,17 @@
 	to the LocalPlayer attribute CarryTestResults (JSON); CarryTestStatus is "running" or "done".
 	Start it with the LocalPlayer attribute CarryTestRun (see RunJumpTrials).
 
-	1 deliver:      grab, walk the safe path home, walk onto your own plot -> Delivered + 1, no drop
-	2 catchcloud:   grab, jump off the ledge -> dropped, reason "catchcloud", critter back at the ledge
-	3 climb:        carry along the whole climb with normal jumps -> no drop
-	4 standstill:   stand on the ledge for 3 s while carrying -> no drop
-	5 offroute:     teleport to a spot outside every zone -> dropped after ~0.4 s, reason "offroute"
-	6 otherplot:    walk onto another player's plot while carrying -> nothing happens
-	7 groundWalk:   from the plaza to your nest on the ground through layer 1's catch-cloud area,
-	                jumping on the ground there twice -> delivered, no drop
+	1 deposit:      grab on Daisy, walk into the Loop's Cloud Mailbox -> Delivered + 1, no drop
+	2 catchcloud:   carry onto the Loop's first rest pad and walk off it -> dropped, reason
+	                "catchcloud", critter back at its spawn
+	3 standstill:   stand on the meadow for 3 s while carrying -> no drop
+	4 offroute:     teleport to a spot outside every zone -> dropped after ~0.4 s, reason "offroute"
+	5 otherplot:    walk onto another player's plot while carrying -> nothing happens
+	6 nest:         walk onto your own plot while carrying -> Delivered + 1, no drop
+	7 groundWalk:   walk and jump on the ground under the Loop's stones, inside their catch cloud's
+	                area -> no drop (only a fall into it counts)
+
+	Carrying over the whole Loop is CourseTests' L1_LoopCarry.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -27,6 +30,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local CarryTests = {}
@@ -34,7 +38,6 @@ local CarryTests = {}
 local player = Players.LocalPlayer
 local State = Enum.HumanoidStateType
 local waitUntil = GrayboxWalk.waitUntil
-local topOf = GrayboxWalk.topOf
 local TEST_TIMEOUT = 30
 local OFFROUTE_SPOT = Vector3.new(60, 60, 60) -- high above the hub, outside every zone
 
@@ -45,27 +48,6 @@ end
 
 local function standHeight(humanoid, root)
 	return humanoid.HipHeight + root.Size.Y / 2
-end
-
-local function layout(layerIndex)
-	return if layerIndex == 2 then Layouts.Layer2 else Layouts.Layer1
-end
-
-local function layer(layerIndex)
-	return Workspace:WaitForChild("Graybox", 10):WaitForChild(layout(layerIndex).folder, 10)
-end
-
-local function pads()
-	local climb = layer():WaitForChild("Climb", 10)
-	local list = {}
-	for _, name in GrayboxWalk.CLIMB do
-		table.insert(list, climb:WaitForChild(name, 10))
-	end
-	return list
-end
-
-local function marker(index, layerIndex)
-	return layer(layerIndex):WaitForChild("CritterSpawns", 10):WaitForChild("CritterSpawn" .. index, 10)
 end
 
 local function teleport(position, look)
@@ -136,21 +118,53 @@ local function pressPrompt(spawnMarker)
 	return false
 end
 
--- Stand next to a spawn marker on a layer's critter ledge and press its prompt. Returns true once
--- carrying. (Layer 2 needs Bounce at its threshold first, or the height ceiling sends you back.)
-local function grab(index, layerIndex)
-	local spec = layout(layerIndex)
-	local ledge = spec.climb[#spec.climb]
-	local humanoid, root = character()
-	-- Teleport beside where the marker should be first: on layer 2 it isn't streamed in until then.
-	local offset = spec.spawnOffsets[index] or Vector3.zero
-	local spot = Vector3.new(ledge.x + offset.X, ledge.top + standHeight(humanoid, root) + 0.05, ledge.z + offset.Z)
-	teleport(spot + Vector3.new(0, 0, 1.5))
-	local spawnMarker = marker(index, layerIndex)
-	waitUntil(function()
-		return spawnMarker:GetAttribute("Available") ~= false
-	end, 4)
-	return pressPrompt(spawnMarker)
+-- The marker of a critter that's out within `range` studs of `point`, once it has streamed in.
+local function markerNear(layerIndex, point, range)
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local layer = graybox and graybox:FindFirstChild(Layouts["Layer" .. layerIndex].folder)
+	local spawns = layer and layer:FindFirstChild("CritterSpawns")
+	for _, spawnMarker in if spawns then spawns:GetChildren() else {} do
+		if
+			spawnMarker:IsA("BasePart")
+			and spawnMarker:GetAttribute("Available")
+			and (spawnMarker.Position - point).Magnitude < range
+		then
+			return spawnMarker
+		end
+	end
+	return nil
+end
+
+-- Catch a critter on a layer's Loop island (default layer 1). They hop between the island's hiding
+-- spots, so this looks round the spots until one is out. Returns its marker once carrying, or nil.
+-- (Layer 2 needs Bounce at its threshold first, or the height ceiling sends you back.)
+local function grab(layerIndex)
+	layerIndex = layerIndex or 1
+	local layout = Layouts["Layer" .. layerIndex]
+	local name = layout.zones[1].island
+	local island = Islands.placed("Layer" .. layerIndex, name)
+	for _, spot in island.hideSpots do
+		local ground = Vector3.new(spot[1], spot.y or island.top, spot[2])
+		player:RequestStreamAroundAsync(ground, 3)
+		local spawnMarker
+		waitUntil(function()
+			spawnMarker = markerNear(layerIndex, ground, 9)
+			return spawnMarker ~= nil
+		end, 0.5)
+		if spawnMarker then
+			local humanoid, root = character()
+			local at = Vector3.new(
+				spawnMarker.Position.X,
+				ground.Y + standHeight(humanoid, root) + 0.1,
+				spawnMarker.Position.Z
+			)
+			teleport(at + Vector3.new(0, 0, 3))
+			if pressPrompt(spawnMarker) then
+				return spawnMarker
+			end
+		end
+	end
+	return nil
 end
 
 local function counts()
@@ -159,20 +173,6 @@ local function counts()
 		drops = player:GetAttribute("DropCount") or 0,
 		reason = player:GetAttribute("LastDropReason"),
 	}
-end
-
--- Ground waypoints from the plaza to the plot. Walking on the ground under layer 1 is safe while
--- carrying (the catch clouds only catch falls), so northern plots are reached almost straight:
--- up x = -8, just west of the climb's pillars, then across to the plot north of the course.
-local function waypointsToPlot(plot)
-	local target = Vector3.new(plot.Position.X, 0, plot.Position.Z)
-	local points = {}
-	if target.Z < -25 then
-		table.insert(points, Vector3.new(-8, 0, -30))
-		table.insert(points, Vector3.new(-8, 0, -125))
-	end
-	table.insert(points, target)
-	return points
 end
 
 -- Walks flat ground through `points`. walkTo gives each leg 8 s (~128 studs at walk speed), so
@@ -198,36 +198,40 @@ local function plotByIndex(index)
 	return Workspace.Graybox.Hub.NestPlots:FindFirstChild(string.format("Nest%02d", index))
 end
 
+-- Stand on the ground `back` studs from the middle of a plot, on the plaza's side.
+local function standBesidePlot(plot, back)
+	local humanoid, root = character()
+	local out = (plot.Position * Vector3.new(1, 0, 1)).Unit
+	local spot = plot.Position * Vector3.new(1, 0, 1) - out * back
+	teleport(spot + Vector3.new(0, standHeight(humanoid, root) + 0.2, 0), out)
+end
+
 local tests = {}
 
 tests[1] = {
-	name = "deliver",
-	-- The switchback safe path (~13 s) plus the walk round the catch cloud to a northern nest.
-	timeout = 60,
+	name = "deposit",
 	run = function(result)
 		local before = counts()
-		result.grabbed = grab(1)
+		result.grabbed = grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
+		local box = Layouts.Layer1.depositBoxes[1]
 		local humanoid, root = character()
-		local h = standHeight(humanoid, root)
-		local home = GrayboxWalk.walkPath(humanoid, root, Layouts.Layer1.safePath.points, h)
-			and GrayboxWalk.walkPath(humanoid, root, Layouts.Layer1.safeLane, h, function()
-				return 0
-			end)
-		result.walkedHome = home
-		result.stillCarryingAtPlaza = carrying() ~= nil
-		local plot = plotByIndex(player:GetAttribute("PlotIndex"))
-		result.plotIndex = player:GetAttribute("PlotIndex")
-		result.walkedToPlot = walkGround(waypointsToPlot(plot))
+		local middle = Vector3.new(box.x, box.top, box.z)
+		local toward = ((box.facing - middle) * Vector3.new(1, 0, 1)).Unit
+		player:RequestStreamAroundAsync(middle, 5)
+		teleport(middle + toward * 14 + Vector3.new(0, standHeight(humanoid, root) + 0.2, 0), -toward)
+		result.stillCarryingBeside = carrying() ~= nil
+		humanoid:MoveTo(middle)
 		waitUntil(function()
 			return carrying() == nil
-		end, 2)
+		end, 5)
 		local after = counts()
 		result.deliveredDelta = after.delivered - before.delivered
 		result.dropDelta = after.drops - before.drops
-		return home and result.stillCarryingAtPlaza and result.deliveredDelta == 1 and result.dropDelta == 0
+		result.via = player:GetAttribute("LastDeliveredVia")
+		return result.stillCarryingBeside and result.deliveredDelta == 1 and result.dropDelta == 0
 	end,
 }
 
@@ -235,83 +239,50 @@ tests[2] = {
 	name = "catchcloud",
 	run = function(result)
 		local before = counts()
-		result.grabbed = grab(2)
-		if not result.grabbed then
+		local spawnMarker = grab()
+		result.grabbed = spawnMarker ~= nil
+		if not spawnMarker then
 			return false
 		end
-		local humanoid, root = character()
-		local ledge = pads()[7]
-		-- Run north off the ledge's far edge and jump out over the catch cloud, east of the safe path
-		-- (which leaves the ledge's north edge at x 17-23).
-		local x = ledge.Position.X + ledge.Size.X / 2 - 1.5
-		teleport(Vector3.new(x, topOf(ledge) + standHeight(humanoid, root) + 0.05, root.Position.Z))
-		local target = Vector3.new(x, topOf(ledge), ledge.Position.Z - ledge.Size.Z / 2 - 6)
-		local jumped = false
-		waitUntil(function()
-			humanoid:MoveTo(target)
-			if not jumped and root.Position.Z < ledge.Position.Z - ledge.Size.Z / 2 + 1 then
-				humanoid:ChangeState(State.Jumping)
-				jumped = true
+		local markerName = spawnMarker.Name
+		local rest
+		for _, pad in Layouts.Layer1.climb do
+			if pad.color == "rest" then
+				rest = pad
+				break
 			end
+		end
+		local humanoid, root = character()
+		player:RequestStreamAroundAsync(Vector3.new(rest.x, rest.top, rest.z), 5)
+		teleport(Vector3.new(rest.x, rest.top + standHeight(humanoid, root) + 0.1, rest.z))
+		result.stillCarryingOnPad = carrying() ~= nil
+		-- Off the side with no stones, toward the cliff.
+		waitUntil(function()
+			humanoid:MoveTo(Vector3.new(rest.x, rest.top, rest.z - 12))
 			return carrying() == nil
 		end, 6)
 		local after = counts()
-		local spawnMarker = marker(2)
 		result.dropDelta = after.drops - before.drops
 		result.reason = after.reason
-		result.markerAvailable = spawnMarker:GetAttribute("Available")
-		-- The critter is back at its ledge, hiding in its cloud (HuntService).
-		local hunt = Workspace:FindFirstChild("CritterHunt")
-		result.markerVisible = waitUntil(function()
-			return hunt ~= nil
-				and hunt:FindFirstChild(
-						string.format("L%d_%s_Critter", spawnMarker:GetAttribute("Layer") or 1, spawnMarker.Name)
-					)
-					~= nil
+		-- The critter is back where it was, hiding again (HuntService).
+		result.critterBack = waitUntil(function()
+			local hunt = Workspace:FindFirstChild("CritterHunt")
+			return hunt ~= nil and hunt:FindFirstChild("L1_" .. markerName .. "_Critter") ~= nil
 		end, 2)
-		teleport(Vector3.new(0, 4, 0))
-		return result.dropDelta == 1
+		-- Back on the rest pad (CheckpointService) before the next test moves you.
+		task.wait(1)
+		return result.stillCarryingOnPad
+			and result.dropDelta == 1
 			and result.reason == "catchcloud"
-			and result.markerAvailable == true
-			and result.markerVisible
+			and result.critterBack
 	end,
 }
 
 tests[3] = {
-	name = "climb",
-	run = function(result)
-		local before = counts()
-		result.grabbed = grab(3)
-		if not result.grabbed then
-			return false
-		end
-		local humanoid, root = character()
-		local list = pads()
-		local start = list[1]
-		teleport(Vector3.new(start.Position.X, topOf(start) + standHeight(humanoid, root) + 0.05, start.Position.Z + 3))
-		result.jumps = {}
-		local allOk = true
-		for index = 1, #list - 1 do
-			local jump = GrayboxWalk.jump(humanoid, root, list[index], list[index + 1])
-			table.insert(result.jumps, jump.ok)
-			if not jump.ok then
-				allOk = false
-				break
-			end
-		end
-		local after = counts()
-		result.climbOk = allOk
-		result.dropDelta = after.drops - before.drops
-		result.stillCarrying = carrying() ~= nil
-		return allOk and result.dropDelta == 0 and result.stillCarrying
-	end,
-}
-
-tests[4] = {
 	name = "standstill",
 	run = function(result)
 		local before = counts()
-		result.grabbed = carrying() ~= nil or grab(1)
+		result.grabbed = grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
@@ -323,11 +294,11 @@ tests[4] = {
 	end,
 }
 
-tests[5] = {
+tests[4] = {
 	name = "offroute",
 	run = function(result)
 		local before = counts()
-		result.grabbed = carrying() ~= nil or grab(1)
+		result.grabbed = grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
@@ -348,11 +319,11 @@ tests[5] = {
 	end,
 }
 
-tests[6] = {
+tests[5] = {
 	name = "otherplot",
 	run = function(result)
 		local before = counts()
-		result.grabbed = grab(2)
+		result.grabbed = grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
@@ -361,68 +332,64 @@ tests[6] = {
 		local other = plotByIndex(otherIndex)
 		result.otherPlot = otherIndex
 		result.otherOwner = other:GetAttribute("OwnerUserId")
-		-- Start on the hub ground (inside the SafeZone), then walk onto the other plot.
-		teleport(Vector3.new(0, 4, 0))
-		walkGround({ Vector3.new(other.Position.X, 0, other.Position.Z) })
+		standBesidePlot(other, 24)
+		result.walked = walkGround({ Vector3.new(other.Position.X, 0, other.Position.Z) })
 		task.wait(1.5)
 		local after = counts()
 		result.deliveredDelta = after.delivered - before.delivered
 		result.dropDelta = after.drops - before.drops
 		result.stillCarrying = carrying() ~= nil
-		return result.deliveredDelta == 0 and result.dropDelta == 0 and result.stillCarrying
+		return result.walked and result.deliveredDelta == 0 and result.dropDelta == 0 and result.stillCarrying
+	end,
+}
+
+tests[6] = {
+	name = "nest",
+	run = function(result)
+		local before = counts()
+		result.grabbed = grab() ~= nil
+		if not result.grabbed then
+			return false
+		end
+		local plot = plotByIndex(player:GetAttribute("PlotIndex"))
+		standBesidePlot(plot, 24)
+		result.stillCarryingBeside = carrying() ~= nil
+		character():MoveTo(plot.Position)
+		waitUntil(function()
+			return carrying() == nil
+		end, 5)
+		local after = counts()
+		result.deliveredDelta = after.delivered - before.delivered
+		result.dropDelta = after.drops - before.drops
+		return result.stillCarryingBeside and result.deliveredDelta == 1 and result.dropDelta == 0
 	end,
 }
 
 tests[7] = {
 	name = "groundWalk",
-	-- From the plaza to your nest on the ground while carrying, through layer 1's catch-cloud area,
-	-- jumping twice on the ground under the course: no drop.
-	timeout = 45,
 	run = function(result)
 		local before = counts()
-		result.grabbed = grab(1)
+		result.grabbed = grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
+		-- Under the high end of the first row, where there's headroom.
 		local humanoid, root = character()
-		teleport(Vector3.new(0, 4, 14))
-		local plot = plotByIndex(player:GetAttribute("PlotIndex"))
-		result.plotIndex = player:GetAttribute("PlotIndex")
-		local inCatchSamples, jumps = 0, 0
-		local catchClouds = Layouts.Layer1.catchClouds
-		local watcher = RunService.PreSimulation:Connect(function()
-			local p = root.Position
-			for _, cloud in catchClouds do
-				if p.X >= cloud.min.X and p.X <= cloud.max.X and p.Z >= cloud.min.Z and p.Z <= cloud.max.Z then
-					inCatchSamples += 1
-					-- Two jumps on the ground under the course.
-					if (jumps == 0 and p.Z < -60) or (jumps == 1 and p.Z < -100) then
-						if GrayboxWalk.isGrounded(humanoid) then
-							humanoid:ChangeState(State.Jumping)
-							jumps += 1
-						end
-					end
-					break
-				end
+		teleport(Vector3.new(24, standHeight(humanoid, root) + 0.2, -173))
+		result.jumps = 0
+		for _, z in { -186, -174 } do
+			result.walked = walkGround({ Vector3.new(24, 0, z) })
+			if not result.walked then
+				return false
 			end
-		end)
-		local start = os.clock()
-		result.walked = walkGround(waypointsToPlot(plot))
-		waitUntil(function()
-			return carrying() == nil
-		end, 2)
-		result.seconds = math.floor((os.clock() - start) * 100) / 100
-		watcher:Disconnect()
-		result.framesOverCatchCloud = inCatchSamples
-		result.groundJumps = jumps
+			humanoid:ChangeState(State.Jumping)
+			result.jumps += 1
+			task.wait(1)
+		end
 		local after = counts()
-		result.deliveredDelta = after.delivered - before.delivered
 		result.dropDelta = after.drops - before.drops
-		return result.walked
-			and inCatchSamples > 0
-			and jumps == 2
-			and result.deliveredDelta == 1
-			and result.dropDelta == 0
+		result.stillCarrying = carrying() ~= nil
+		return result.dropDelta == 0 and result.stillCarrying
 	end,
 }
 
@@ -435,14 +402,7 @@ CarryTests.helpers = {
 	ensureEmpty = ensureEmpty,
 	grab = grab,
 	counts = counts,
-	marker = marker,
-	pads = pads,
-	walkGround = walkGround,
 	plotByIndex = plotByIndex,
-	waypointsToPlot = waypointsToPlot,
-	pressPrompt = pressPrompt,
-	layer = layer,
-	layout = layout,
 }
 
 function CarryTests.runAll()

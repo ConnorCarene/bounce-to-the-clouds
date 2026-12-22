@@ -45,7 +45,7 @@ Rooftops are plain blocks (storey 9, half-storey steps 4.5, footprints 12/16/20 
 - The Summit lanes are only ~13 studs in from the shoulders' lip.
 - The peak still reads a bit like a stacked cylinder despite the buttresses.
 - Graybox only: no filler houses between rooftops, no real kite-town buildings yet.
-- Older dev tests (LayerTests, SkySpringTests, CarryTests, SpawnTeleportTests) still name the old layer 2 parts.
+- ~~Older dev tests still name the old layer 2 parts~~: fixed 2026-12-22, see [floors-1-2-polish.md](floors-1-2-polish.md).
 
 ## Houses pass (2026-12-15, place v165)
 

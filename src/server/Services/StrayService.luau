@@ -12,8 +12,8 @@
 	A dropped stray goes back to its nook (the normal drop rule), for the rest of its time.
 
 	Timing (Config.Hunt.Strays): each layer rolls every RollSeconds; Chance of those rolls put one
-	out, on a random free nook in a zone with no stray. At most one stray per zone. One that nobody
-	has caught leaves after StaySeconds (a carried one stays until it's delivered or dropped).
+	out, on a random free nook in a zone with no stray that players can climb to (Layouts.openZones).
+	At most one stray per zone. One that nobody has caught leaves after StaySeconds (a carried one stays until it's delivered or dropped).
 
 	Signals: a soft light column over the nook; a toast to the players on that layer ("A stray
 	critter is hiding on Windmill Spur!"); the layer's zone board shows which zones have one.
@@ -30,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local HuntService = require(script.Parent.HuntService)
 
 local StrayService = {}
@@ -91,13 +92,13 @@ local function refreshBoard(layer: number)
 	end
 	table.sort(titles)
 	local text = if #titles == 0 then "No strays out" else "★ Stray out: " .. table.concat(titles, ", ")
-	for _, board in Workspace:GetDescendants() do
-		if board.Name == "ZoneBoard" and board:GetAttribute("Layer") == layer then
-			local line = board:FindFirstChild("Strays", true)
-			if line and line:IsA("TextLabel") then
-				line.Text = text
-			end
-		end
+	local layout = (Layouts :: any)["Layer" .. layer]
+	local graybox = Workspace:FindFirstChild("Graybox")
+	local folder = graybox and layout and graybox:FindFirstChild(layout.folder)
+	local board = folder and folder:FindFirstChild("ZoneBoard")
+	local line = board and board:FindFirstChild("Strays", true)
+	if line and line:IsA("TextLabel") then
+		line.Text = text
 	end
 	Workspace:SetAttribute("StraysLayer" .. layer, table.concat(titles, ","))
 end
@@ -192,10 +193,16 @@ function StrayService.roll(layer: number, zone: string?): BasePart?
 	if not zone and rng:NextNumber() >= Config.Hunt.Strays.Chance then
 		return nil
 	end
+	local open = Layouts.openZones(layer)
 	local candidates = {}
 	for _, nook in nooksOn(layer) do
 		local nookZone = nook:GetAttribute("Zone")
-		if not active[nook] and (zone == nil or nookZone == zone) and not zoneHasStray(layer, nookZone) then
+		if
+			open[nookZone]
+			and not active[nook]
+			and (zone == nil or nookZone == zone)
+			and not zoneHasStray(layer, nookZone)
+		then
 			table.insert(candidates, nook)
 		end
 	end
@@ -241,8 +248,9 @@ function StrayService.start()
 				Workspace:SetAttribute("StrayForce", nil)
 				local layer = 1
 				for _, nook in CollectionService:GetTagged("StrayNook") do
-					if nook:GetAttribute("Zone") == zone then
-						layer = nook:GetAttribute("Layer")
+					local nookLayer = nook:GetAttribute("Layer")
+					if nook:GetAttribute("Zone") == zone and Layouts.openZones(nookLayer)[zone] then
+						layer = nookLayer
 						break
 					end
 				end

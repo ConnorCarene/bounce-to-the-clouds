@@ -2,13 +2,11 @@
 -- JumpTrials runs once the JumpLab course exists if Config.Dev.JumpLab is on (off by default), or
 -- whenever the LocalPlayer attribute "JumpLabRun" is set to true during a playtest.
 -- JumpAssistTests runs whenever the LocalPlayer attribute "JumpAssistTestRun" is set to true.
--- GrayboxWalk runs whenever the LocalPlayer attribute "GrayboxWalkRun" is set to true.
 -- CarryTests runs whenever the LocalPlayer attribute "CarryTestRun" is set to true.
 -- SkySpringTests runs whenever "SkySpringTestRun" is set to true ("SkySpringTestOnly" = "a,b" runs
 -- only those tests).
--- LayerTests runs whenever "LayerTestRun" is set to true ("LayerTestOnly" = "a,b" runs only those).
+-- CourseTests runs whenever "CourseTestRun" is set to true ("CourseTestOnly" = "a,b" runs only those).
 -- PlotTeleportTests runs whenever "PlotTestRun" is set to true ("PlotTestOnly" = "a,b" runs only those).
--- ZoneTests runs whenever "ZoneTestRun" is set to true ("ZoneTestOnly" = "a,b" runs only those).
 -- SpawnTeleportTests runs whenever "SpawnTestRun" is set to true ("SpawnTestOnly" = "a,b" runs only those).
 -- SprintTests runs whenever "SprintTestRun" is set to true ("SprintTestOnly" = "a,b" runs only those).
 -- RaftersTests runs whenever "RaftersTestRun" is set to true ("RaftersTestOnly" = "a,b" runs only those).
@@ -25,16 +23,14 @@ if not RunService:IsStudio() then
 end
 
 local CarryTests = require(script.Parent.CarryTests)
-local GrayboxWalk = require(script.Parent.GrayboxWalk)
+local CourseTests = require(script.Parent.CourseTests)
 local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
-local LayerTests = require(script.Parent.LayerTests)
 local PlotTeleportTests = require(script.Parent.PlotTeleportTests)
 local RaftersTests = require(script.Parent.RaftersTests)
 local SkySpringTests = require(script.Parent.SkySpringTests)
 local SpawnTeleportTests = require(script.Parent.SpawnTeleportTests)
 local SprintTests = require(script.Parent.SprintTests)
-local ZoneTests = require(script.Parent.ZoneTests)
 local player = Players.LocalPlayer
 
 local function run()
@@ -62,17 +58,12 @@ while true do
 		local only = player:GetAttribute("JumpAssistBatches") -- e.g. "coyoteReach,double"
 		JumpAssistTests.runAll(if only then string.split(only, ",") else nil)
 	end
-	if player:GetAttribute("GrayboxWalkRun") then
-		player:SetAttribute("GrayboxWalkRun", false)
-		GrayboxWalk.run(3)
-	end
 	-- The carry tests grab critters and move on at once, so they skip the catch reveal's pause.
 	if
 		player:GetAttribute("CarryTestRun")
 		or player:GetAttribute("SkySpringTestRun")
-		or player:GetAttribute("LayerTestRun")
+		or player:GetAttribute("CourseTestRun")
 		or player:GetAttribute("PlotTestRun")
-		or player:GetAttribute("ZoneTestRun")
 		or player:GetAttribute("SpawnTestRun")
 	then
 		player:SetAttribute("DevSkipReveal", true)
@@ -86,20 +77,15 @@ while true do
 		local only = player:GetAttribute("SkySpringTestOnly")
 		SkySpringTests.runAll(if only then string.split(only, ",") else nil)
 	end
-	if player:GetAttribute("LayerTestRun") then
-		player:SetAttribute("LayerTestRun", false)
-		local only = player:GetAttribute("LayerTestOnly")
-		LayerTests.runAll(if only then string.split(only, ",") else nil)
+	if player:GetAttribute("CourseTestRun") then
+		player:SetAttribute("CourseTestRun", false)
+		local only = player:GetAttribute("CourseTestOnly")
+		CourseTests.runAll(if only then string.split(only, ",") else nil)
 	end
 	if player:GetAttribute("PlotTestRun") then
 		player:SetAttribute("PlotTestRun", false)
 		local only = player:GetAttribute("PlotTestOnly")
 		PlotTeleportTests.runAll(if only then string.split(only, ",") else nil)
-	end
-	if player:GetAttribute("ZoneTestRun") then
-		player:SetAttribute("ZoneTestRun", false)
-		local only = player:GetAttribute("ZoneTestOnly")
-		ZoneTests.runAll(if only then string.split(only, ",") else nil)
 	end
 	if player:GetAttribute("SpawnTestRun") then
 		player:SetAttribute("SpawnTestRun", false)

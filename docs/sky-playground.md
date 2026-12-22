@@ -12,7 +12,7 @@
 
 ## Where, and why not everywhere
 
-Bounce clouds and feathers are only on Daisy and Kite Cliffs. Windmill and Hilltop can't be climbed to until their stages are built. Stars also skip those two, and start landing there by themselves once their pads have a `from` in `Layouts` (`SkyShowerService.openZones`). Hops stay on their own tier, so none skips part of a climb.
+Bounce clouds and feathers are only on Daisy and Kite Cliffs. Windmill and Hilltop can't be climbed to until their stages are built. Stars also skip those two, and start landing there by themselves once their pads have a `from` in `Layouts` (`Layouts.openZones`). Hops stay on their own tier, so none skips part of a climb.
 
 ## Code
 

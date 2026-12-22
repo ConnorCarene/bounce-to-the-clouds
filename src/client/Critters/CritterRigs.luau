@@ -25,7 +25,8 @@
 	                   lift = studs the foot lifts at scale 1.
 	                   tilt = degrees the toe tips up as it swings (slide; default 25).
 	            "tail" sways about the hinge. yaw / roll / pitch = idle sway in degrees about
-	                   each axis, hz = sway rate, trail = degrees it swings back while moving.
+	                   each axis, hz = sway rate, trail = degrees it swings back while moving
+	                   (negative for a tail that hangs down: +pitch would swing it forward).
 	            "wing" flaps about the hinge. amp = flap angle in degrees, hz = idle flap rate
 	                   (doubles while moving).
 	    hinge   pivot point, in model space at scale 1 (see B below)
@@ -195,7 +196,7 @@ CritterRigs.SPECIES = {
 				roll = 16,
 				pitch = 5,
 				hz = 1.1,
-				trail = 22,
+				trail = -22, -- it hangs down, so back is negative
 				attach = "body",
 			},
 		},

@@ -97,7 +97,7 @@ Each upper ledge has a one-way walkway that ends in a drop onto the Loop's ledge
 | Summit | 25/30/25/14/6 | ×3 | 2 | 3 |
 
 - **How a spawn rolls:** `HuntService` reads a spawn's `Zone` attribute (or `RollZone` for a stray), then calls `CritterRoll.rollZone`.
-- **Unzoned spawns:** layer 2's spawns still use the old rule (`SkillLedge` luck) until layer 2 gets its zones.
+- **Unzoned spawns:** every marker has a zone now. One without rolls the Loop's odds.
 - **Check:** 200,000 rolls per zone in Studio matched the table:
   - Loop: 50.0/30.1/14.0/4.9/0.99, mutation 6.65%.
   - Spur: 35.3/31.9/19.9/10.0/2.93, mutation 13.22%.

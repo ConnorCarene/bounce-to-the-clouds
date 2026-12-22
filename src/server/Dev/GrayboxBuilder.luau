@@ -23,8 +23,7 @@
 	  RouteZone    - the climbs, the safe paths, the fast drops and the air gaps between pads
 	  CatchCloud   - where falls off a layer end up (drops a carried critter)
 	  SafeZone     - the hub ground, and layer 2's landing ledge, bridge and Home deck
-	  CritterSpawn - critter spawn markers (attributes Layer, Species; Zone on zoned layers;
-	                 SkillLedge on layer 2's skill ledge)
+	  CritterSpawn - critter spawn markers (attributes Layer, Species; Zone)
 	  Checkpoint   - spawn ledges and rest pads (attributes Layer, Zone): a fall returns you to the
 	                 last one you stood on (CheckpointService)
 	  HideSpot     - invisible markers where an island's critters can hide (attributes Layer, Zone,

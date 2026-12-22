@@ -91,7 +91,7 @@ end
 
 local function grabLayer2(result)
 	result.bounce = setBounce(Config.World.Layers[2].bounce)
-	result.grabbed = H.grab(1, 2)
+	result.grabbed = H.grab(2) ~= nil
 	return result.grabbed
 end
 
@@ -127,7 +127,7 @@ tests[3] = {
 	name = "l2Course",
 	run = function(result)
 		result.bounce = setBounce(Config.World.Layers[2].bounce)
-		local pad = L2.climb[2]
+		local pad = L2.zones[1].pads[2]
 		standOnTop(pad.x, pad.top, pad.z)
 		return refused(result)
 	end,

@@ -175,9 +175,6 @@ Config.Hunt = {
 		{ name = "Stormy", chance = 0.02 },
 		{ name = "Sunny", chance = 0.04 },
 	},
-	-- Spawns with the SkillLedge attribute multiply the mutation odds by this. Layer 2's skill
-	-- ledge still uses it until layer 2 gets its zones; zoned spawns use Zones below instead.
-	SkillLedgeLuck = 3,
 	-- Odds by zone (design-plan.md §4 "Odds by zone", v0.5.1). A spawn marker's Zone attribute
 	-- (Loop, Spur or Summit, set by the map builder) picks the row; a marker with no Zone uses the
 	-- Loop's. SizeWeights are Tiny .. Titanic. MutationLuck multiplies MutationOdds. Decoys is the
@@ -227,13 +224,15 @@ Config.Hunt = {
 	CloudJitter = 0.08,
 	-- Catches of this size or above (or any mutation, or a surprise) get the big callout.
 	RareSizeFrom = 4,
-	-- Decoy clouds scattered around each spawn, and how far they spread, studs.
-	DecoysPerSpawn = 3,
+	-- How far the decoys round a spawn spread, studs. (How many: Zones above.)
 	DecoyRadius = 7,
+	-- With no room that close (a large critter takes most of it), a decoy goes up to this far out,
+	-- clear of solid scenery.
+	DecoyFarRadius = 13,
 	-- The real critter stays this close to its spawn point, studs (inside the grab range).
 	CritterRadius = 4.5,
 	-- Gap kept between any two clouds' edges, studs. Spawns sharing a ledge share its room, so a
-	-- crowded ledge gets fewer decoys.
+	-- crowded ledge can get fewer decoys.
 	MinSpacing = 1,
 	-- Chance a cloud is a floating wisp rather than a lump on the ground.
 	WispChance = 0.35,

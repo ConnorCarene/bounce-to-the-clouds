@@ -2362,4 +2362,21 @@ end
 -- Layer 3: Rainbow Rafters (its own module; docs/layer3-rainbow-rafters.md).
 Layouts.Layer3 = require(ReplicatedStorage.Shared.RaftersLayout)
 
+-- The zones of `layer` players can climb to, as zone name -> title. A Spur or Summit whose stage isn't
+-- built yet (none of its pads has a `from`) isn't one: strays and Sky Shower stars stay out of it.
+function Layouts.openZones(layer: number): { [string]: string }
+	local open = {}
+	local layout = (Layouts :: any)["Layer" .. layer]
+	for _, zone in if layout then layout.zones else {} do
+		local built = zone.name == "Loop"
+		for _, pad in zone.pads do
+			built = built or pad.from ~= nil
+		end
+		if built then
+			open[zone.name] = zone.title
+		end
+	end
+	return open
+end
+
 return Layouts

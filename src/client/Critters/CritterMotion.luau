@@ -524,7 +524,7 @@ local function limbPose(c, limb, w: number, s: number, now: number): CFrame
 		local calm = (1 - 0.7 * c.sleepBlend) * (1 + w)
 		local yaw = math.sin(t) * math.rad(limb.yaw or 0) * calm - c.tailTurn * 0.08
 		local roll = math.sin(t * 0.8 + 1) * math.rad(limb.roll or 0) * calm
-		-- trailing: +X rotation swings a hanging tail back (+Z)
+		-- trailing: +X rotation leans a standing tail back (+Z) and swings a hanging one forward (-Z)
 		local pitch = math.sin(t * 1.3) * math.rad(limb.pitch or 0) * calm + math.rad(limb.trail or 0) * w
 		return about(hinge, CFrame.Angles(pitch, math.clamp(yaw, -0.6, 0.6), roll))
 	end

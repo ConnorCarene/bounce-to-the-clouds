@@ -1,6 +1,6 @@
 --[[
 	SkySpringTests: Studio-only checks for the Sky Spring launch, the Home Cloud ride, the height
-	ceiling and the layer-1 fast drop.
+	ceiling and carrying.
 
 	Start it with the LocalPlayer attribute SkySpringTestRun (see RunJumpTrials). Bounce is set
 	through the Studio-only DevSetBounce remote. Results come from the attributes the server sets
@@ -17,8 +17,6 @@
 	 6 ceiling       Bounce 999, teleport onto layer 2 without a launch -> rejected (height ceiling)
 	 7 homeRide      carrying a critter on layer 2, step on the Home Cloud -> plaza, no drop, <= 5 s
 	 8 carryNoLaunch carrying, step on the pad -> no launch, still carrying
-	 9-11 fastdrop   the fast drop with plain jumps (JumpAssist off) while carrying: no drop
-	12 fastdropMiss  jump off the side of the fast drop -> dropped, reason catchcloud
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -31,13 +29,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CarryTests = require(script.Parent.CarryTests)
 local GrayboxWalk = require(script.Parent.GrayboxWalk)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
-local JumpAssist = require(script.Parent.Parent.Movement.JumpAssist)
 local SkyFlight = require(script.Parent.Parent.Movement.SkyFlight)
 
 local SkySpringTests = {}
 
 local player = Players.LocalPlayer
-local State = Enum.HumanoidStateType
 local H = CarryTests.helpers
 local waitUntil = GrayboxWalk.waitUntil
 local topOf = GrayboxWalk.topOf
@@ -266,13 +262,15 @@ tests[7] = {
 	run = function(result)
 		result.bounceSet = setBounce(THRESHOLD)
 		local before = H.counts()
-		result.grabbed = H.grab(1)
+		result.grabbed = H.grab() ~= nil
 		if not result.grabbed then
 			return false
 		end
 		-- Carry it up to layer 2 (a dev teleport; launching while carrying isn't allowed).
 		local humanoid = H.character()
-		H.teleport(reference.target or Vector3.new(-18, LEDGE_TOP + 3.4, -22))
+		-- To the Home deck's west end, clear of the Home Cloud in its middle.
+		local deck = Layouts.Layer2.deck
+		H.teleport(Vector3.new(deck.x - deck.sx / 2 + 2, deck.top + 3.4, deck.z))
 		local cloud = Workspace.Graybox:WaitForChild("Layer2_KiteCliffs", 10):WaitForChild("HomeCloud", 10)
 		local rides = attr("RideCount")
 		local rideStarted, rideEnded = nil, nil
@@ -283,7 +281,7 @@ tests[7] = {
 				rideEnded = os.clock()
 			end
 		end)
-		-- Walk across the plateau onto the cloud.
+		-- Walk across the deck onto the cloud.
 		result.walked = waitUntil(function()
 			humanoid:MoveTo(Vector3.new(cloud.Position.X, topOf(cloud), cloud.Position.Z))
 			return player:GetAttribute("InFlight") == "ride"
@@ -309,7 +307,7 @@ tests[8] = {
 	run = function(result)
 		result.carryingAtStart = H.carrying() ~= nil
 		if not result.carryingAtStart then
-			result.grabbed = H.grab(2)
+			result.grabbed = H.grab() ~= nil
 			H.teleport(Vector3.new(0, 4, 0))
 		end
 		local launches = attr("LaunchCount")
@@ -321,105 +319,6 @@ tests[8] = {
 		result.stillCarrying = H.carrying() ~= nil
 		result.onPad = root.Position.Y < 10
 		return not result.launched and result.stillCarrying and result.onPad
-	end,
-}
-
-local function fastPads()
-	local layer = Workspace.Graybox:WaitForChild("Layer1_MeadowHills", 10)
-	local folder = layer:WaitForChild("FastDrop", 10)
-	local list = { H.pads()[7] }
-	for _, spec in Layouts.Layer1.fastDrop do
-		table.insert(list, folder:WaitForChild(spec.name, 10))
-	end
-	return list
-end
-
--- Grab, then walk to the ledge's south edge in line with the fast drop, ready for its first jump.
-local function readyAtFastDrop(markerIndex, result)
-	result.grabbed = H.grab(markerIndex)
-	if not result.grabbed then
-		return false
-	end
-	local humanoid, root = H.character()
-	local ledge = H.pads()[7]
-	local first = Layouts.Layer1.fastDrop[1]
-	local spot = Vector3.new(first.x, topOf(ledge), ledge.Position.Z + ledge.Size.Z / 2 - 2)
-	return GrayboxWalk.walkTo(humanoid, root, spot, function()
-		return topOf(ledge)
-	end, H.standHeight(humanoid, root))
-end
-
-local function fastDropRun(name, markerIndex)
-	return {
-		name = name,
-		run = function(result)
-			local before = H.counts()
-			JumpAssist.setEnabled(false)
-			local ok = readyAtFastDrop(markerIndex, result)
-			result.jumps = {}
-			if ok then
-				local humanoid, root = H.character()
-				local list = fastPads()
-				for index = 1, #list - 1 do
-					local jump = GrayboxWalk.jump(humanoid, root, list[index], list[index + 1])
-					table.insert(result.jumps, jump.ok)
-					if not jump.ok then
-						ok = false
-						break
-					end
-				end
-				result.carryingAtExit = H.carrying() ~= nil
-				if ok then
-					result.walkedOut = H.walkGround(Layouts.Layer1.fastLane)
-					ok = result.walkedOut
-				end
-			end
-			JumpAssist.setEnabled(true)
-			task.wait(0.5)
-			local after = H.counts()
-			result.stillCarrying = H.carrying() ~= nil
-			result.dropDelta = after.drops - before.drops
-			return ok and result.stillCarrying and result.dropDelta == 0
-		end,
-	}
-end
-
-tests[9] = fastDropRun("fastdrop1", 1)
-tests[10] = fastDropRun("fastdrop2", 2)
-tests[11] = fastDropRun("fastdrop3", 3)
-
-tests[12] = {
-	name = "fastdropMiss",
-	run = function(result)
-		local before = H.counts()
-		local ok = readyAtFastDrop(1, result)
-		if not ok then
-			return false
-		end
-		local humanoid, root = H.character()
-		local list = fastPads()
-		for index = 1, 2 do
-			ok = ok and GrayboxWalk.jump(humanoid, root, list[index], list[index + 1]).ok
-		end
-		result.reachedFast02 = ok
-		-- Run straight on east off Fast02 instead of turning south.
-		local fast02 = list[3]
-		local edge = fast02.Position.X + fast02.Size.X / 2
-		local jumped = false
-		result.dropped = waitUntil(function()
-			humanoid:MoveTo(Vector3.new(80, topOf(fast02), fast02.Position.Z))
-			if not jumped and root.Position.X > edge - 0.5 then
-				humanoid:ChangeState(State.Jumping)
-				jumped = true
-			end
-			return H.carrying() == nil
-		end, 6)
-		local after = H.counts()
-		result.reason = after.reason
-		result.dropDelta = after.drops - before.drops
-		result.markerBack = H.marker(1):GetAttribute("Available") == true
-		H.teleport(Vector3.new(0, 4, 0))
-		return result.dropped and result.reason == "catchcloud" and result.dropDelta == 1 and result.markerBack
 	end,
 }
 
@@ -463,7 +362,6 @@ function SkySpringTests.runAll(only)
 				task.cancel(thread)
 				result.error = "timeout"
 				SkyFlight.testArrivalHook = nil
-				JumpAssist.setEnabled(true)
 			end
 			frameConnection:Disconnect()
 			result.passed = passed and finished

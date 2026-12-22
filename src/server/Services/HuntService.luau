@@ -4,8 +4,8 @@
 
 	- Dress: while a CritterSpawn marker is available, its critter waits near it disguised as a
 	  cloud: a lump on the ground or a floating wisp. An island spawn (attribute HideGroup) first
-	  hops to a random free hiding spot on its island whenever it rolls a new critter. Config.Hunt.DecoysPerSpawn decoy clouds are
-	  scattered around it. The marker itself is invisible and moves onto the critter's cloud, so its
+	  hops to a random free hiding spot on its island whenever it rolls a new critter. Decoy clouds are
+	  scattered around it, as many as its zone gets (Config.Hunt.Zones). The marker itself is invisible and moves onto the critter's cloud, so its
 	  "Poke" prompt is the critter's. Every decoy has the same prompt.
 	  An island's spot can suit other things to hide in (its Kinds attribute, src/shared/HidingSpots).
 	  Then the critter and its decoys may all be that kind instead, each with its own peek for a tell.
@@ -233,6 +233,10 @@ end
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 groundParams.RespectCanCollide = true
+-- Solid scenery (trunks, walls, rocks) near a spot, for hiding places that go past a spot's open floor.
+local solidParams = OverlapParams.new()
+solidParams.FilterType = Enum.RaycastFilterType.Exclude
+solidParams.RespectCanCollide = true
 
 local function refreshGroundFilter()
 	local ignore: { Instance } = { folder }
@@ -242,28 +246,32 @@ local function refreshGroundFilter()
 		end
 	end
 	groundParams.FilterDescendantsInstances = ignore
+	table.insert(ignore, workspace.Terrain)
+	solidParams.FilterDescendantsInstances = ignore
 end
 
--- The floor height at `point`, if there's floor there within a stud and a half of `nearY`.
-local function groundAt(point: Vector3, nearY: number): number?
+-- The floor height at `point`, if there's floor there within a stud and a half of `nearY`, and whether
+-- it's water.
+local function groundAt(point: Vector3, nearY: number): (number?, boolean)
 	local hit = workspace:Raycast(Vector3.new(point.X, nearY + 3, point.Z), Vector3.new(0, -6, 0), groundParams)
 	if hit and math.abs(hit.Position.Y - nearY) <= 1.5 then
-		return hit.Position.Y
+		return hit.Position.Y, hit.Material == Enum.Material.Water
 	end
-	return nil
+	return nil, false
 end
 
 -- A random spot on the floor within `radius` of `center` for a cloud of `scale`: the floor must
 -- reach out under the cloud's whole footprint, and it must stay clear of every other cloud
--- (spawns that share a ledge share its room).
-local function pickSpot(center: Vector3, groundY: number, radius: number, scale: number): Vector3?
+-- (spawns that share a ledge share its room). With `openGround`, also out of the
+-- water and clear of trees, rocks and walls.
+local function pickSpot(center: Vector3, groundY: number, radius: number, scale: number, openGround: boolean?): Vector3?
 	local footprint = FOOTPRINT * scale
 	for _ = 1, 30 do
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local dist = math.sqrt(rng:NextNumber()) * radius
 		local p = center + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
-		local y = groundAt(p, groundY)
-		local onFloor = y ~= nil
+		local y, water = groundAt(p, groundY)
+		local onFloor = y ~= nil and not (openGround and water)
 		for i = 0, 3 do
 			if not onFloor then
 				break
@@ -285,6 +293,12 @@ local function pickSpot(center: Vector3, groundY: number, radius: number, scale:
 						break
 					end
 				end
+			end
+			if clear and openGround then
+				-- The ball sits just over the ground, so the floor itself (a rooftop, a slab) doesn't count.
+				local reach = math.max(footprint, 1.5)
+				local middle = spot + Vector3.new(0, reach + 0.3, 0)
+				clear = #workspace:GetPartBoundsInRadius(middle, reach, solidParams) == 0
 			end
 			if clear then
 				return spot
@@ -354,7 +368,7 @@ local function rollFor(spawn: BasePart): Roll
 	local roll = rolls[spawn]
 	if not roll then
 		-- Zoned spawns roll their zone's odds (RollZone: a stray rolls one zone up); LuckBoost
-		-- multiplies the mutation luck on top. Unzoned spawns keep the old rule (SkillLedge luck).
+		-- multiplies the mutation luck on top. Every built marker has a zone; one without rolls the Loop's.
 		local zone = spawn:GetAttribute("RollZone") or spawn:GetAttribute("Zone")
 		-- Any of the layer's species, by rarity; the marker's Species is only a fallback.
 		local force = forcedRoll() or presets[spawn]
@@ -362,12 +376,7 @@ local function rollFor(spawn: BasePart): Roll
 			or CritterRoll.pickSpecies(rng, spawn:GetAttribute("Layer") or 1, zone)
 			or spawn:GetAttribute("Species")
 			or "Puff"
-		if zone then
-			roll = CritterRoll.rollZone(rng, species, zone, force, spawn:GetAttribute("LuckBoost"))
-		else
-			local luck = if spawn:GetAttribute("SkillLedge") then Config.Hunt.SkillLedgeLuck else 1
-			roll = CritterRoll.roll(rng, species, luck, force)
-		end
+		roll = CritterRoll.rollZone(rng, species, zone or "Loop", force, spawn:GetAttribute("LuckBoost"))
 		rolls[spawn] = roll
 	end
 	return roll
@@ -428,9 +437,17 @@ local function pokeDecoy(player: Player, spawn: BasePart, d: Dressing, decoy: Mo
 end
 
 addDecoy = function(spawn: BasePart, d: Dressing)
+	refreshGroundFilter()
 	local home, groundY = homeOf(spawn)
 	local scale = cloudScale(randomBucket())
-	local spot = pickSpot(home, groundY, Config.Hunt.DecoyRadius, scale)
+	-- Close in if there's room, then further out (a large critter fills the middle by itself), and as
+	-- a last resort a small one, so a critter isn't left standing on its own.
+	local far = Config.Hunt.DecoyFarRadius
+	local spot = pickSpot(home, groundY, Config.Hunt.DecoyRadius, scale) or pickSpot(home, groundY, far, scale, true)
+	if not spot then
+		scale = cloudScale("small")
+		spot = pickSpot(home, groundY, far, scale, true)
+	end
 	if not spot then
 		return
 	end
@@ -559,11 +576,7 @@ function HuntService.decoysFor(spawn: BasePart): number
 	if spawn:GetAttribute("Stray") then
 		return 0
 	end
-	local zone = spawn:GetAttribute("Zone")
-	if zone then
-		return CritterRoll.zoneOdds(zone).Decoys
-	end
-	return Config.Hunt.DecoysPerSpawn
+	return CritterRoll.zoneOdds(spawn:GetAttribute("Zone") or "Loop").Decoys
 end
 
 -- Removes the spawn's clouds. With `poof`, they puff away where everyone can see.
