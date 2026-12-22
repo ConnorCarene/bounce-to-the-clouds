@@ -47,8 +47,7 @@ spoke was added (`HubDecor.addLoopSpoke()`), and one flower patch that stood on 
   both Sky Spring pads (both launched).
 - Carrying a critter from the spawn to Bramblewick's counter, jumping there and walking round the
   stall keeps it.
-- Known gap, not from this change: walking from `Climb00_Start` back towards the plaza with a critter
-  drops it (`offroute`), on the paved path as well. West of x = -52 there is no SafeZone between the
-  pad and z = -170.
+- Walking from `Climb00_Start` back towards the plaza with a critter used to drop it (`offroute`): no SafeZone
+  covered the ground west of x = -52. `SafeZone_LoopApproach` now reaches x = -90 (docs/floors-1-2-polish.md).
 
 ![view from the spawn](screenshots/npc-spots/spawn-north.jpg)

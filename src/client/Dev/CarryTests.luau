@@ -19,6 +19,10 @@
 	6 nest:         walk onto your own plot while carrying -> Delivered + 1, no drop
 	7 groundWalk:   walk and jump on the ground under the Loop's stones, inside their catch cloud's
 	                area -> no drop (only a fall into it counts)
+	8 loopStart:    walk from the Loop's start pad back down the paved path, and up to it again
+	                -> no drop
+	9 westFall:     walk off the west end of the Loop's second row, past the catch cloud's edge
+	                -> dropped
 
 	Carrying over the whole Loop is CourseTests' L1_LoopCarry.
 ]]
@@ -393,6 +397,65 @@ tests[7] = {
 		result.dropDelta = after.drops - before.drops
 		result.stillCarrying = carrying() ~= nil
 		return result.dropDelta == 0 and result.stillCarrying
+	end,
+}
+
+tests[8] = {
+	name = "loopStart",
+	run = function(result)
+		local before = counts()
+		result.grabbed = grab() ~= nil
+		if not result.grabbed then
+			return false
+		end
+		local start = Layouts.Layer1.climb[1]
+		local humanoid, root = character()
+		teleport(Vector3.new(start.x, start.top + standHeight(humanoid, root) + 0.2, start.z), Vector3.zAxis)
+		task.wait(1)
+		result.stillCarryingOnPad = carrying() ~= nil
+		-- Down the path to the hub SafeZone, and back to just short of the pad.
+		result.walked = walkGround({ Vector3.new(-63, 0, -164), Vector3.new(-56, 0, -145), Vector3.new(-62, 0, -181) })
+		task.wait(1)
+		local after = counts()
+		result.dropDelta = after.drops - before.drops
+		result.reason = after.reason
+		return result.stillCarryingOnPad and result.walked and result.dropDelta == 0 and carrying() ~= nil
+	end,
+}
+
+tests[9] = {
+	name = "westFall",
+	run = function(result)
+		local before = counts()
+		result.grabbed = grab() ~= nil
+		if not result.grabbed then
+			return false
+		end
+		-- The west end of the second row.
+		local stone
+		for _, pad in Layouts.Layer1.climb do
+			if string.find(pad.name, "^Climb16") then
+				stone = pad
+			end
+		end
+		local humanoid, root = character()
+		player:RequestStreamAroundAsync(Vector3.new(stone.x, stone.top, stone.z), 5)
+		teleport(Vector3.new(stone.x, stone.top + standHeight(humanoid, root) + 0.1, stone.z), -Vector3.xAxis)
+		result.stillCarryingOnStone = carrying() ~= nil
+		local lowest = root.Position
+		waitUntil(function()
+			humanoid:MoveTo(Vector3.new(stone.x - 40, stone.top, stone.z))
+			if root.Position.Y < lowest.Y then
+				lowest = root.Position
+			end
+			return carrying() == nil
+		end, 5)
+		result.droppedAtX, result.droppedAtY = lowest.X, lowest.Y
+		task.wait(1)
+		local after = counts()
+		result.dropDelta = after.drops - before.drops
+		result.reason = after.reason
+		return result.stillCarryingOnStone and result.dropDelta == 1
 	end,
 }
 

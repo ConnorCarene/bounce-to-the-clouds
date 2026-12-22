@@ -464,6 +464,31 @@ local function buildSkySprings(hub)
 	end
 end
 
+-- The hub SafeZone's box ends this far from the plaza's middle on every side.
+local HUB_SAFE_HALF = NEST_RING_RADIUS + 20
+-- The Loop approach's west edge: past the start pad (its west side is x = -66) and Bramblewick's stall.
+local LOOP_APPROACH_WEST = -90
+
+-- The ground round the Loop's start pad and under its first stones, past the hub SafeZone's edge, so
+-- walking up to the start and back keeps a carried critter (Connor, 2026-12-22). A fall off the stones
+-- still drops it: over their catch cloud that's checked first, and west of it the fall itself is
+-- off-route, because a SafeZone with MaxFloorY doesn't count until you're on the ground.
+local function buildLoopApproach(safeZones)
+	for _, cloud in Layouts.Layer1.catchClouds do
+		if cloud.name == "CatchCloud_LoopStones" then
+			local approach = boxVolume(
+				"SafeZone_LoopApproach",
+				Vector3.new(LOOP_APPROACH_WEST, HUB_BASE - 6, cloud.min.Z),
+				Vector3.new(cloud.max.X, HUB_BASE + 14, -HUB_SAFE_HALF),
+				"SafeZone",
+				safeZones,
+				1
+			)
+			approach:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
+		end
+	end
+end
+
 local function buildHub(parent)
 	local hub = folder("Hub", parent)
 
@@ -504,7 +529,7 @@ local function buildHub(parent)
 	-- players standing on (or jumping from) the ground: MaxFloorY leaves out layer 1's pads and paths
 	-- above it, which have their own route zones.
 	local safeZones = folder("SafeZones", hub)
-	local half = NEST_RING_RADIUS + 20
+	local half = HUB_SAFE_HALF
 	local hubZone = boxVolume(
 		"SafeZone_Hub",
 		Vector3.new(-half, HUB_BASE - 6, -half),
@@ -514,22 +539,7 @@ local function buildHub(parent)
 		1
 	)
 	hubZone:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
-	-- The paved ground under the Loop's first stones, past that box's edge, so walking up to the start
-	-- keeps a carried critter (Connor, 2026-12-22). A fall off the stones still drops it: their catch
-	-- cloud is checked first.
-	for _, cloud in Layouts.Layer1.catchClouds do
-		if cloud.name == "CatchCloud_LoopStones" then
-			local approach = boxVolume(
-				"SafeZone_LoopApproach",
-				Vector3.new(cloud.min.X, HUB_BASE - 6, cloud.min.Z),
-				Vector3.new(cloud.max.X, HUB_BASE + 14, -half),
-				"SafeZone",
-				safeZones,
-				1
-			)
-			approach:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
-		end
-	end
+	buildLoopApproach(safeZones)
 
 	-- Ring of 12 nest plots. Plot 1 is due north; they go clockwise seen from above.
 	local nests = folder("NestPlots", hub)
@@ -1232,6 +1242,18 @@ function GrayboxBuilder.build()
 	buildSkyLayer(Layouts.Layer3, root)
 	root.Parent = Workspace
 	return root
+end
+
+-- Replaces the built hub's Loop approach SafeZone, and nothing else.
+function GrayboxBuilder.buildLoopApproach()
+	local root = Workspace:FindFirstChild("Graybox")
+	local safeZones = root and root.Hub.SafeZones
+	assert(safeZones, "Workspace.Graybox is missing: run GrayboxBuilder.build()")
+	local old = safeZones:FindFirstChild("SafeZone_LoopApproach")
+	if old then
+		old:Destroy()
+	end
+	buildLoopApproach(safeZones)
 end
 
 -- Adds any Sky Spring pad the built hub is missing (after a new layer goes in).
