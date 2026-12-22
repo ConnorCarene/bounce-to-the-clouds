@@ -60,6 +60,12 @@ TrainingConfig.Game = {
 	DriftSpeed = 25,
 	DriftFromStreak = 5,
 
+	-- Taps are judged this many seconds back along the hand's path. A real tap lands a little after
+	-- the moment the player saw (input and screen delay): Connor's playtest taps were a median
+	-- 34 ms late, which near full speed pushed on-time taps past the zone's far edge. The
+	-- sweep-past miss waits this long past the far edge too, so a slightly late tap still counts.
+	InputLag = 0.035,
+
 	-- Miss penalty: the streak, speed and zone width reset, and taps are ignored for this long.
 	MissLockout = 0.5,
 	-- Sweeping past the whole zone without tapping counts as a miss.
@@ -340,12 +346,17 @@ function TrainingConfig.advance(state: State, dt: number): boolean
 		-- The zone comes towards the hand, so the far edge comes closer too.
 		state.passAt -= drift
 	end
-	return g.PassCountsAsMiss and state.travel > state.passAt
+	return g.PassCountsAsMiss and state.travel > state.passAt + state.speed * g.InputLag
+end
+
+-- Where a tap with the hand at `angle` is judged: InputLag seconds back along its path.
+function TrainingConfig.judgedAngle(state: State, angle: number): number
+	return (angle - state.dir * state.speed * TrainingConfig.Game.InputLag) % 360
 end
 
 -- How a tap with the hand at `angle` scores: "perfect", "good" or "miss".
 function TrainingConfig.judge(state: State, angle: number): string
-	local off = math.abs(TrainingConfig.angleDiff(angle, state.zone))
+	local off = math.abs(TrainingConfig.angleDiff(TrainingConfig.judgedAngle(state, angle), state.zone))
 	if off <= TrainingConfig.Game.PerfectHalf then
 		return "perfect"
 	elseif off <= TrainingConfig.zoneHalf(state.streak) then

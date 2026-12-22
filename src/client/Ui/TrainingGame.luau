@@ -474,10 +474,10 @@ local function tap()
 		-- Playtest log: where each real tap landed (off = degrees from the zone's centre).
 		print(
 			string.format(
-				"[Train] tap streak=%d speed=%.0f off=%.1f half=%.1f -> %s",
+				"[Train] tap streak=%d speed=%.0f judged off=%.1f half=%.1f -> %s",
 				s.streak,
 				s.speed,
-				TrainingConfig.angleDiff(s.angle, s.zone) * s.dir,
+				TrainingConfig.angleDiff(TrainingConfig.judgedAngle(s, s.angle), s.zone) * s.dir,
 				TrainingConfig.zoneHalf(s.streak),
 				result
 			)
@@ -565,14 +565,15 @@ local function step(dt: number)
 		-- Studio test: tap by itself ("perfect": at the zone's centre, "good": near its edge,
 		-- "miss": just outside it, "none": never).
 		local mode = Workspace:GetAttribute("TrainAutoplay")
-		local off = math.abs(TrainingConfig.angleDiff(s.angle, s.zone))
+		local judged = TrainingConfig.judgedAngle(s, s.angle)
+		local off = math.abs(TrainingConfig.angleDiff(judged, s.zone))
 		local half = TrainingConfig.zoneHalf(s.streak)
 		local target = if mode == "perfect"
 			then TrainingConfig.Game.PerfectHalf - 1
 			elseif mode == "good" then half - 4
 			elseif mode == "miss" then half + 8
 			else nil
-		local ahead = TrainingConfig.angleDiff(s.zone, s.angle) * s.dir
+		local ahead = TrainingConfig.angleDiff(s.zone, judged) * s.dir
 		local inWindow = target ~= nil and (if mode == "perfect" then off <= target else ahead > 0 and ahead <= target)
 		if inWindow and os.clock() >= lockUntil then
 			tap()

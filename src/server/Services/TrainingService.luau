@@ -503,7 +503,7 @@ local function onTap(player: Player, kind: string, angle: number, seq: number)
 	-- of ping, so only call a sweep-past a miss when it's past by more than the tolerance.
 	catchUp(session, now)
 	local slack = state.speed * g.Tolerance
-	local sweptPast = g.PassCountsAsMiss and state.travel > state.passAt + slack
+	local sweptPast = g.PassCountsAsMiss and state.travel > state.passAt + state.speed * g.InputLag + slack
 	local off = math.abs(TrainingConfig.angleDiff(angle, state.angle))
 
 	if off > slack + 2 then
