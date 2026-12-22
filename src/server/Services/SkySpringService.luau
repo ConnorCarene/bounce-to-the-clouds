@@ -56,6 +56,7 @@ type Flight = {
 	maxY: number,
 	cloud: BasePart?, -- for "short": the fall-short cloud it lands on
 	reportedAt: number?, -- when the client said the flight ended
+	column: Vector3?, -- for "launch": the column of open sky it leans into (x and z)
 	approach: Vector3?, -- for "return": the point beside the landing ledge it rises past
 }
 
@@ -232,6 +233,7 @@ local function startFlight(player: Player, flight: Flight)
 		target = flight.target,
 		duration = flight.duration,
 		approach = flight.approach,
+		column = flight.column,
 	})
 end
 
@@ -459,6 +461,7 @@ local function launch(player: Player, pad: BasePart)
 		startedAt = os.clock(),
 		maxY = peak + 5,
 		cloud = if outcome == "short" then cloud else nil,
+		column = Config.SkySpring.Columns[layerIndex] or Config.SkySpring.Column,
 	})
 	print(
 		string.format(

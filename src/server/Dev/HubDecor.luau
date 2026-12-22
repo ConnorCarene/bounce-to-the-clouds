@@ -15,7 +15,7 @@
 	below the plaza's and the plots' tops (0.4). Flowers, bushes and leaves don't collide; trunks,
 	lamps, planters and benches do. Every prop keeps clear of the pens (built at run time, so
 	their footprints are worked out here from Config.Pen), the plots, the walk-home lanes, the
-	Loop's start and the NPCs' spots (NpcSpots) and anything already standing on the ground (showcases).
+	Loop's start, the NPCs' spots (NpcSpots), the launchpads and critter display (SpawnLayout) and anything already standing on the ground (showcases).
 
 	HubDecor.addLoopSpoke() adds just the Loop spoke, with its lamps and planters, to a map whose
 	Decor was built before there was one, and leaves every other prop alone.
@@ -29,6 +29,7 @@ local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local CanalHouses = require(script.Parent.CanalHouses)
 local NatureKit = require(script.Parent.NatureKit)
 local NpcSpots = require(script.Parent.NpcSpots)
+local SpawnLayout = require(script.Parent.SpawnLayout)
 
 local HubDecor = {}
 
@@ -501,14 +502,11 @@ local function buildProps(parent: Instance, ignore: { Instance })
 		spokePlanters(angle, try, props)
 	end
 
-	-- Benches on the plaza ring, facing the middle.
-	for _, angle in { 115, 150, 210, 245 } do
-		local p = polar(angle, PLAZA_RING - 5)
-		if free(p, 3.5, -50, ignore) then
-			bench(p, Vector3.zero, props)
-			table.insert(spots, { at = p, r = 3.5 })
-			placed += 1
-		end
+	-- Benches by the critter display.
+	for _, spec in SpawnLayout.BENCHES do
+		bench(spec.at, spec.facing, props)
+		table.insert(spots, { at = spec.at, r = 3.5 })
+		placed += 1
 	end
 
 	-- Flower beds with a tree, one in each quarter between the plaza and the ring road.
@@ -605,6 +603,9 @@ local function reset()
 	for _, spot in NpcSpots.SPOTS do
 		table.insert(spots, { at = spot.at, r = spot.clear })
 	end
+	for _, spot in SpawnLayout.keepClear() do
+		table.insert(spots, spot)
+	end
 end
 
 -- Builds Decor under `root` (Workspace.HubGround, not yet parented). Returns the number of props.
@@ -620,6 +621,24 @@ function HubDecor.build(root: Instance): number
 		end
 	end
 	return buildProps(decor, ignore)
+end
+
+-- Puts the benches of the Decor already in the place where SpawnLayout has them, and touches nothing
+-- else. Returns how many there are.
+function HubDecor.rebuildBenches(): number
+	local root = Workspace:FindFirstChild("HubGround")
+	local decor = root and root:FindFirstChild("Decor")
+	assert(decor, "Workspace.HubGround.Decor is missing: run HubGround.build()")
+	local props = (decor :: any).Props
+	for _, prop in props:GetChildren() do
+		if prop.Name == "Bench" then
+			prop:Destroy()
+		end
+	end
+	for _, spec in SpawnLayout.BENCHES do
+		bench(spec.at, spec.facing, props)
+	end
+	return #SpawnLayout.BENCHES
 end
 
 -- Adds the Loop spoke with its lamps and planters to the Decor already in the place, and nothing

@@ -12,7 +12,7 @@ The mock-up plateau is gone. Layer 2 is now a full graybox: see [layer2-kite-cli
 
 | Piece | Where | Notes |
 |---|---|---|
-| Layer-2 Sky Spring pad | plaza, (−18, 0, 0), 10×10, purple | Tag `SkySpring`, `TargetLayer = 2`, `BounceThreshold = 1000`, label "Kite Cliffs · 1,000". The first slot of the planned ring of pads |
+| Layer-2 Sky Spring pad | plaza, (−18, 0, 0), 10×10, purple | Tag `SkySpring`, `TargetLayer = 2`, `BounceThreshold = 1000`, label "Kite Cliffs · 1,000". Moved on 2026-12-22 with the rest of the ring: [spawn-layout.md](spawn-layout.md) |
 | Landing ledge | top y = 1024 (`Layers[2].baseY`), center (−18, −22), 16×12 | Tag `LandingLedge`. A full launch ends exactly in its middle. The climb starts from it |
 | Home Cloud | on the Home deck, (14, −22), 8×8, white neon | Tag `HomeCloud`. Both ways down end on the deck. Step on it to ride down |
 | Fall-short cloud | top y = 704 (1024 − ShortfallMax − 20), center (−18, −26), 40×40 | Tag `HomeCloud` with `Shortfall = true`. Under the ledge, out of the launch's rising column |
@@ -71,7 +71,7 @@ Before that, run 2 also added the extra pre-streaming. It didn't fix this failur
 ## Open points
 
 - **Carrying onto the pad:** blocked for now (above). Decide.
-- **The ring of pads:** only the layer-2 pad exists. The others go in a ring on the plaza as layers are built.
+- **The ring of pads:** done, eight spots: [spawn-layout.md](spawn-layout.md).
 - The fall-short cloud is one fixed height (704) for every short launch. A launch at Bounce 999 peaks ~300 studs above it and then sinks onto it. It reads fine in a test, but needs a look in a real playtest.
 - The ride, return and launch curves are placeholders for feel: no camera work, trail, sound or animation yet.
 - The height ceiling (80 above the highest unlocked layer) is generous until the Springboard exists. Tune it then.

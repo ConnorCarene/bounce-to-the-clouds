@@ -17,6 +17,8 @@
 	 6 ceiling       Bounce 999, teleport onto layer 2 without a launch -> rejected (height ceiling)
 	 7 homeRide      carrying a critter on layer 2, step on the Home Cloud -> plaza, no drop, <= 5 s
 	 8 carryNoLaunch carrying, step on the pad -> no launch, still carrying
+	 9 short3        Bounce one under layer 3's threshold, its pad: falls short, rides home
+	10 land3         layer 3's threshold, its pad: lands on layer 3's ledge
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -50,8 +52,10 @@ local function setBounce(value)
 	end, 3)
 end
 
-local function pad()
-	return Workspace:WaitForChild("Graybox", 10):WaitForChild("Hub", 10):WaitForChild("SkySpring_Layer2", 10)
+local function pad(layer: number?)
+	return Workspace:WaitForChild("Graybox", 10)
+		:WaitForChild("Hub", 10)
+		:WaitForChild("SkySpring_Layer" .. (layer or 2), 10)
 end
 
 local function attr(name)
@@ -76,7 +80,7 @@ end
 
 -- Steps onto the pad and waits for the launch to finish. Returns a table with the outcome, the
 -- flight the server sent, the highest root height seen and where the character was at the end.
-local function launchOnce(timeout)
+local function launchOnce(timeout, layer: number?)
 	local humanoid, root = H.character()
 	local before = attr("LaunchCount")
 	local flight, rideStart = nil, nil
@@ -101,7 +105,7 @@ local function launchOnce(timeout)
 	local tracker = RunService.PreSimulation:Connect(function()
 		maxY = math.max(maxY, root.Position.Y)
 	end)
-	local p = pad()
+	local p = pad(layer)
 	H.teleport(Vector3.new(p.Position.X, topOf(p) + H.standHeight(humanoid, root) + 0.05, p.Position.Z))
 	local done = waitUntil(function()
 		return attr("LaunchCount") > before
@@ -319,6 +323,38 @@ tests[8] = {
 		result.stillCarrying = H.carrying() ~= nil
 		result.onPad = root.Position.Y < 10
 		return not result.launched and result.stillCarrying and result.onPad
+	end,
+}
+
+local LAYER3 = Config.World.Layers[3]
+
+tests[9] = {
+	name = "short3",
+	run = function(result)
+		result.bounceSet = setBounce(LAYER3.bounce - 1)
+		local rides = attr("RideCount")
+		local launch = launchOnce(nil, 3)
+		result.outcome = launch.outcome
+		result.shortBy = LAYER3.baseY - (launch.maxY - launch.stand)
+		result.rodeHome = waitRideHome(rides)
+		return launch.done and result.outcome == "short" and result.shortBy > 0 and result.rodeHome
+	end,
+}
+
+tests[10] = {
+	name = "land3",
+	run = function(result)
+		result.bounceSet = setBounce(LAYER3.bounce)
+		local launch = launchOnce(nil, 3)
+		result.outcome = launch.outcome
+		local target = launch.flight and launch.flight.target
+		result.offTarget = target and (launch.final - target).Magnitude
+		result.targetY = target and target.Y
+		return launch.done
+			and result.outcome == "landed"
+			and result.offTarget ~= nil
+			and result.offTarget < 1.5
+			and target.Y > LAYER3.baseY - 5
 	end,
 }
 

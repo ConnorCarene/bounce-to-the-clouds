@@ -74,6 +74,16 @@ Config.SkySpring = {
 	FlightSeconds = 2.6,
 	-- A short launch also drops ~300 studs onto the fall-short cloud, so it gets longer.
 	ShortFlightSeconds = 3.4,
+	-- A launch first leans over into its layer's column of open sky, then goes straight up it, so a pad
+	-- can stand anywhere on the plaza. LeanHeight is how far up it has got there, studs: below the
+	-- lowest thing over the plaza (layer 2's fall-short cloud, 702 up). Every new layer must keep the
+	-- columns of the layers above it open; Column is for layers without one of their own.
+	LeanHeight = 600,
+	Columns = {
+		[2] = Vector3.new(-18, 0, 0),
+		[3] = Vector3.new(-30, 0, 0),
+	},
+	Column = Vector3.new(-32, 0, 24),
 	-- A full launch peaks this far above the landing ledge, then settles onto it, studs.
 	PeakAboveLedge = 12,
 	-- Below the threshold the launch peaks short of the ledge. How far short (studs, measured at the

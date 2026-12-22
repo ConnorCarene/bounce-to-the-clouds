@@ -32,28 +32,29 @@ export type Spot = {
 
 -- The player spawns at the origin facing -Z.
 NpcSpots.SPOTS = {
-	-- Launch official: on the paved ring north of the Sky Spring pads, counter towards them (+Z). The
-	-- row west along z = 0 stays free for the next floors' pads.
+	-- Launch official: on the paved ring across the west spoke from the first launchpad, the one a new
+	-- player wants next, facing the spawn.
 	{
 		npc = "Launchmaster_Pip",
 		stall = "Stall_Pip",
-		at = Vector3.new(-31, 0, -20),
-		facing = Vector3.new(-31, 0, 0),
-		clear = 8,
-	},
-	-- Daily gift and mail: ahead and to the right of the spawn, facing it.
-	{
-		npc = "Wendell",
-		stall = "Stall_Wendell",
-		at = Vector3.new(17.6, 0, -33.1),
+		at = Vector3.new(-34.5, 0, 14.7),
 		facing = Vector3.zero,
 		clear = 8,
 	},
-	-- Cloud Market: beside the south spoke on the way to the nest plots, past the critter showcase.
+	-- Daily gift and mail: on the ring to the right of a joining player, between the launchpads and the
+	-- east spoke, facing the spawn.
+	{
+		npc = "Wendell",
+		stall = "Stall_Wendell",
+		at = Vector3.new(34.8, 0, -14),
+		facing = Vector3.zero,
+		clear = 8,
+	},
+	-- Cloud Market: on the ring beside the south spoke, which leads to the nest plots.
 	{
 		npc = "Tally",
 		stall = "Stall_Tally",
-		at = Vector3.new(16, 0, 60),
+		at = Vector3.new(-20.4, 0, 31.4),
 		facing = Vector3.zero,
 		clear = 8,
 	},
@@ -66,7 +67,7 @@ NpcSpots.SPOTS = {
 		facing = Vector3.new(-58, 0, -150),
 		clear = 8,
 	},
-	-- Coach: beside the plaza's Springboard, facing the spawn. No stall.
+	-- Coach: on the plaza, facing the spawn. No stall.
 	{
 		npc = "Coach_Boing",
 		at = Vector3.new(18, 0, 8),

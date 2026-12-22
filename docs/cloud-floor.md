@@ -59,7 +59,7 @@ Connor asked for a nicer floor round the spawn that fits the vibe, plus a few si
   south and west, a spoke at 338 degrees towards the Loop (added 2026-12-22, once the stalls had
   left that side), a path on to the Loop's start pad between Nest12 and Nest01's pen, and paving
   over the safe path's and fast drop's walk-home lanes (a layout that has them).
-- Props: canal-kit street lamps (30) and planters (8), 4 wooden benches on the plaza ring, 4
+- Props: canal-kit street lamps (30) and planters (8), 4 wooden benches (by the critter display since 2026-12-22, [spawn-layout.md](spawn-layout.md)), 4
   round flower beds with a little tree, trees and bush clumps by the cloud edge, flower patches.
   Flowers, bushes and leaves don't collide. Props keep clear of pens (footprints worked out from
   Config.Pen, biggest tier), plots, paths, lanes, the Loop start, the home drops and anything

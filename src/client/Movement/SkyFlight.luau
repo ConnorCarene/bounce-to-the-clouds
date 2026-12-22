@@ -12,7 +12,9 @@
 	(SkySpringService), so a modified client gains nothing.
 
 	The launch curve: the root rises to `peak` by 70% of the flight (fast first, slowing near the
-	top), then eases down to the target and slows to a soft touchdown. Sideways movement happens between 50% and 95%, when the
+	top), then eases down to the target and slows to a soft touchdown. Low down it leans sideways into the
+	layer's column of open sky (Config.SkySpring.Columns), so its pad can stand anywhere on the plaza.
+	It moves over to the target between 50% and 95%, when the
 	character is already up near the peak, so it rises beside the landing ledge and comes down onto
 	it from above instead of hitting it from below. A Home Cloud ride moves out sideways first (clear
 	of the layer's catch clouds) and then descends. A "return" ride (from a layer's return cloud)
@@ -25,6 +27,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local SkyFlight = {}
 
@@ -78,8 +82,13 @@ function SkyFlight.positionAt(data, t: number): Vector3
 		-- Eased at both ends: it tips over the peak gently and slows to a soft touchdown.
 		y = data.peak + (target.Y - data.peak) * smoothstep((t - 0.7) / 0.3)
 	end
+	-- Low down it leans over into the layer's column of open sky, so the floors above the pad are
+	-- never in the way.
+	local column = data.column or start
+	local lean = smoothstep((y - start.Y) / Config.SkySpring.LeanHeight)
+	local rising = Vector3.new(start.X, 0, start.Z):Lerp(Vector3.new(column.X, 0, column.Z), lean)
 	local h = smoothstep((t - 0.5) / 0.45)
-	local flat = Vector3.new(start.X, 0, start.Z):Lerp(Vector3.new(target.X, 0, target.Z), h)
+	local flat = rising:Lerp(Vector3.new(target.X, 0, target.Z), h)
 	return Vector3.new(flat.X, y, flat.Z)
 end
 

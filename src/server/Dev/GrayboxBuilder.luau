@@ -56,6 +56,7 @@ local MeadowClimbs = require(ReplicatedStorage.Shared.MeadowClimbs)
 local ClimbPieces = require(script.Parent.ClimbPieces)
 local Layer1Pois = require(script.Parent.Layer1Pois)
 local RafterPieces = require(script.Parent.RafterPieces)
+local SpawnLayout = require(script.Parent.SpawnLayout)
 
 local GrayboxBuilder = {}
 
@@ -75,8 +76,8 @@ local COLORS = {
 	plaza = Color3.fromRGB(240, 232, 214),
 	nest = Color3.fromRGB(196, 160, 112),
 	nestBox = Color3.fromRGB(120, 84, 52),
-	springboard = Color3.fromRGB(245, 150, 60),
 	skySpring = Color3.fromRGB(150, 110, 220),
+	skySpringSoon = Color3.fromRGB(205, 198, 222),
 	column = Color3.fromRGB(170, 200, 255),
 	start = Color3.fromRGB(150, 205, 120),
 	climb = Color3.fromRGB(110, 185, 90),
@@ -424,13 +425,6 @@ local function spawnMarker(name, position, layout, parent, zone)
 	return marker
 end
 
--- The Sky Spring pads (SkySpringService launches from them), one per sky layer, on the plaza's west
--- side. Each stands under open sky: straight up from it is clear of every layer below its own.
-local SKY_SPRINGS = {
-	{ layer = 2, x = -18, z = 0 },
-	{ layer = 3, x = -30, z = 0 },
-}
-
 local function withCommas(n: number): string
 	local text = tostring(n)
 	while true do
@@ -442,25 +436,50 @@ local function withCommas(n: number): string
 	end
 end
 
--- Adds the pads that `hub` doesn't have yet.
+-- The Sky Spring pads (SkySpringService launches from them), one spot per sky layer round the plaza
+-- (SpawnLayout.PADS). A layer that isn't in Config yet gets a flat slab with no tag instead, so its
+-- spot shows but does nothing. Replaces the pads `hub` already has.
 local function buildSkySprings(hub)
-	for _, spec in SKY_SPRINGS do
+	for _, child in hub:GetChildren() do
+		if string.match(child.Name, "^SkySpring_Layer") or string.match(child.Name, "^SkySpringSpot_Layer") then
+			child:Destroy()
+		end
+	end
+	local size = SpawnLayout.PAD_SIZE
+	for index, spec in SpawnLayout.PADS do
+		local at = SpawnLayout.padCFrame(spec.angle)
 		local info = Config.World.Layers[spec.layer]
-		local name = "SkySpring_Layer" .. spec.layer
-		if hub:FindFirstChild(name) then
+		if not info then
+			local spot = makePart({
+				Name = "SkySpringSpot_Layer" .. spec.layer,
+				Size = Vector3.new(size, 0.4, size),
+				CFrame = at + Vector3.new(0, HUB_BASE + 0.2, 0),
+				Color = COLORS.skySpringSoon,
+				Parent = hub,
+			})
+			local soon = label(spot, string.format("Floor %d · Soon", spec.layer), Color3.fromRGB(235, 232, 245))
+			soon.Size = UDim2.fromOffset(120, 24)
+			soon.StudsOffset = Vector3.new(0, 2.5, 0)
+			soon.MaxDistance = 120
 			continue
 		end
 		local pad = makePart({
-			Name = name,
-			Size = Vector3.new(10, 1, 10),
-			Position = Vector3.new(spec.x, HUB_BASE + 0.5, spec.z),
+			Name = "SkySpring_Layer" .. spec.layer,
+			Size = Vector3.new(size, 1, size),
+			CFrame = at + Vector3.new(0, HUB_BASE + 0.5, 0),
 			Color = COLORS.skySpring,
 			Parent = hub,
 		})
 		pad:SetAttribute("TargetLayer", spec.layer)
 		pad:SetAttribute("BounceThreshold", info.bounce)
 		CollectionService:AddTag(pad, "SkySpring")
-		label(pad, string.format("%s · %s", info.name, withCommas(info.bounce)), Color3.fromRGB(220, 200, 255))
+		-- Neighbours' labels sit at different heights, so they don't run into each other.
+		label(
+			pad,
+			string.format("%s · %s", info.name, withCommas(info.bounce)),
+			Color3.fromRGB(220, 200, 255),
+			Vector3.new(0, if index % 2 == 1 then 4 else 6.5, 0)
+		)
 	end
 end
 
@@ -496,20 +515,13 @@ end
 local function buildHub(parent)
 	local hub = folder("Hub", parent)
 
-	-- Springboard plaza: a round pad around the shared spawn.
+	-- The plaza: a round pad around the shared spawn.
 	makePart({
 		Name = "Plaza",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.4, 60, 60),
 		CFrame = CFrame.new(0, HUB_BASE + 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = COLORS.plaza,
-		Parent = hub,
-	})
-	makePart({
-		Name = "Springboard",
-		Size = Vector3.new(10, 1, 10),
-		Position = Vector3.new(18, HUB_BASE + 0.5, 0),
-		Color = COLORS.springboard,
 		Parent = hub,
 	})
 	buildSkySprings(hub)
@@ -1260,7 +1272,8 @@ function GrayboxBuilder.buildLoopApproach()
 	buildLoopApproach(safeZones)
 end
 
--- Adds any Sky Spring pad the built hub is missing (after a new layer goes in).
+-- Rebuilds the Sky Spring pads and the slabs on the spots of floors to come (after a new layer goes
+-- in, or a change to SpawnLayout.PADS).
 function GrayboxBuilder.buildSkySprings()
 	local root = Workspace:FindFirstChild("Graybox")
 	assert(root and root:FindFirstChild("Hub"), "Workspace.Graybox is not built")

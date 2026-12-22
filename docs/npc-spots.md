@@ -9,17 +9,18 @@ The player spawns at (0, 0, 0) facing -Z (north). Directions are degrees clockwi
 
 | NPC | Job | Stall centre (x, y, z) | Faces | Where |
 |---|---|---|---|---|
-| Launchmaster Pip | Launch official, Climb Log quests | (-31, 0.12, -20) | south (180) | Paved ring north of the Sky Spring pads, 11 studs clear of them. The row west along z = 0 is free for the next floors' pads. |
-| Wendell | Daily gift and mail | (17.6, 0.12, -33.1) | the spawn (208) | Paved ring, ahead and to the right of a joining player (bearing 28, 37.5 out). |
-| Tally | Cloud Market (not built yet) | (16, 0, 60) | the plaza (345) | Grass beside the south spoke, on the way to the nest plots, past the critter showcase. |
+| Launchmaster Pip | Launch official, Climb Log quests | (-34.5, 0.12, 14.7) | the spawn | Paved ring, across the west spoke from the first launchpad. |
+| Wendell | Daily gift and mail | (34.8, 0.12, -14) | the spawn | Paved ring, to the right of a joining player, between the launchpads and the east spoke. |
+| Tally | Cloud Market (not built yet) | (-20.4, 0.12, 31.4) | the spawn | Paved ring beside the south spoke, the way to the nest plots. |
 | Professor Bramblewick | Naturalist, Critter Index | (-77, 0, -165) | path to the Loop (128) | Grass west of the paved path, about 30 studs from `Climb00_Start`. |
-| Coach Boing (no stall) | Springboard training | (18, 0.4, 8) | the spawn (294) | On the plaza beside the orange Springboard. Not moved. |
+| Coach Boing (no stall) | Springboard training | (18, 0.4, 8) | the spawn (294) | On the plaza. Not moved. |
 
 Straight ahead of the spawn is open, and a paved spoke at 338 degrees with lamps and planters leads
 from the plaza ring to the ring road and the path to the Loop (`HubDecor`, `Paths.LoopSpoke`).
 
-The plaza's orange `Workspace.Graybox.Hub.Springboard` does nothing: it is a plain part with no tag,
-attribute or script. Training happens on the Springboard that `TrainingService` puts on each plot.
+Pip, Wendell and Tally moved again later the same day to make room for eight launchpads, and the orange
+Springboard block was archived: see [spawn-layout.md](spawn-layout.md). The pictures here show the
+spots before that.
 
 ## Moving someone
 
