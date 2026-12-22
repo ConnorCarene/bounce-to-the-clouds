@@ -625,6 +625,7 @@ local revealCam = {
 	saved = CFrame.identity,
 	savedType = Enum.CameraType.Custom,
 	dir = Vector3.new(0, 0, 1),
+	pitch = 12,
 }
 
 local function framing(stage: Stage): CFrame
@@ -633,7 +634,7 @@ local function framing(stage: Stage): CFrame
 	local dist = math.max(c.MinDistance, (h / c.Fill) / 2 / math.tan(math.rad(baseFov) / 2))
 	local center = stage.place:PointToWorldSpace(stage.unitCenter * math.max(stage.scale, sizeScale(1)))
 	local look = center + Vector3.new(0, h * c.LookAbove, 0)
-	local pitch = math.rad(c.Pitch)
+	local pitch = math.rad(revealCam.pitch)
 	local offset = revealCam.dir * math.cos(pitch) * dist + Vector3.new(0, math.sin(pitch) * dist, 0)
 	return CFrame.lookAt(look + offset, look)
 end
@@ -658,7 +659,7 @@ local function setHudHidden(hidden: boolean)
 	end
 end
 
-local function cameraOn(stage: Stage)
+local function cameraOn(stage: Stage, targetSize: number)
 	local camera = workspace.CurrentCamera
 	if not camera or not R.Camera.Enabled then
 		return
@@ -685,18 +686,43 @@ local function cameraOn(stage: Stage)
 	end
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
+	-- Try swings round and two heights, judged at the size it will END at (where clutter matters
+	-- most): rays from its middle and its top to where the camera would be. The first shot with
+	-- both clear wins, else the one with the most clear.
 	local side = R.Camera.SideAngle
-	revealCam.dir = (CFrame.Angles(0, math.rad(side), 0) * dir).Unit
-	for _, angle in { side, -side, side * 1.8, -side * 1.8, 0 } do
-		revealCam.dir = (CFrame.Angles(0, math.rad(angle), 0) * dir).Unit
-		local shot = framing(stage)
-		local from = stage.place:PointToWorldSpace(stage.unitCenter * sizeScale(1))
-		-- check out to the framing distance a Big critter would need, which covers most catches
-		local reach = (shot.Position - from).Unit * math.max(R.Camera.MinDistance, 9)
-		if not workspace:Raycast(from, reach, params) then
+	local finalScale = sizeScale(targetSize)
+	local keepScale = stage.scale
+	stage.scale = finalScale
+	local h = stage.unitHeight * finalScale
+	local middle = stage.place:PointToWorldSpace(stage.unitCenter * finalScale)
+	local top = middle + Vector3.new(0, h * 0.4, 0)
+	local best, bestClear = nil, -1
+	for _, pitch in { R.Camera.Pitch, R.Camera.Pitch + 18 } do
+		for _, angle in { side, -side, side * 1.8, -side * 1.8, 0 } do
+			revealCam.dir = (CFrame.Angles(0, math.rad(angle), 0) * dir).Unit
+			revealCam.pitch = pitch
+			local eye = framing(stage).Position
+			local clear = 0
+			for _, from in { middle, top } do
+				-- stop short of the camera itself so its own near clip can't count
+				local ray = (eye - from) * 0.97
+				if not workspace:Raycast(from, ray, params) then
+					clear += 1
+				end
+			end
+			if clear > bestClear then
+				best, bestClear = { revealCam.dir, pitch }, clear
+			end
+			if clear == 2 then
+				break
+			end
+		end
+		if bestClear == 2 then
 			break
 		end
 	end
+	revealCam.dir, revealCam.pitch = best[1], best[2]
+	stage.scale = keepScale
 	camera.CameraType = Enum.CameraType.Scriptable
 	RunService:BindToRenderStep("RevealCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		local cam = workspace.CurrentCamera
@@ -1207,7 +1233,9 @@ local function showcase(stage: Stage, info)
 		last = now
 		-- ease up to full turning speed, so it carries on from the finale without a jolt
 		speed = math.min(R.ShowcaseSpin, speed + R.ShowcaseSpin * dt * 2)
-		stage.yaw += speed * dt
+		-- linger on the face: slowest facing the camera (yaw 0), quickest showing its back
+		local facing = (1 - math.cos(stage.yaw)) / 2
+		stage.yaw += speed * (0.3 + 1.4 * facing) * dt
 		local bob = math.sin((now - shownAt) * 2) * 0.03 * heightAt(stage, stage.size)
 		pose(stage, scale, CFrame.new(0, bob, 0))
 		setGlow(stage, 0.75 + 0.15 * math.sin((now - shownAt) * 3), color)
@@ -1272,7 +1300,7 @@ local function playReveal(info, preview: boolean?)
 	local startedAt = os.clock()
 	local plan = RevealPlan.make(info, Random.new())
 	local stage = makeStage(info)
-	cameraOn(stage)
+	cameraOn(stage, info.size)
 	setHudHidden(true)
 
 	-- 1. Burst, then Tiny pops out.
@@ -1463,13 +1491,18 @@ function CatchReveal.start()
 		shade.Name = if i == 1 then "TopShade" else "BottomShade"
 		shade.AnchorPoint = Vector2.new(0, y)
 		shade.Position = UDim2.fromScale(0, y)
-		shade.Size = UDim2.fromScale(1, 0.38)
+		shade.Size = UDim2.fromScale(1, 0.5)
 		shade.BackgroundColor3 = Color3.fromHex("0E1022")
 		shade.BackgroundTransparency = 1
 		shade.BorderSizePixel = 0
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = if i == 1 then 90 else -90 -- opaque at the screen edge, clear toward the middle
-		fade.Transparency = NumberSequence.new(0, 1)
+		-- firm behind the titles and earnings, fading out toward the middle
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.55, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		fade.Parent = shade
 		shade.Parent = backdrop
 		shades[i] = shade
