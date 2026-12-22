@@ -125,6 +125,11 @@ local function checkPlayer(player: Player)
 	if hit then
 		lastFloorY[player] = hit.Position.Y
 	end
+	-- A Home Cloud ride (or any SkySpringService flight) crosses the layer's catch cloud on its way
+	-- down. That isn't a fall: don't drop the critter or put the rider back.
+	if player:GetAttribute("InFlight") then
+		return
+	end
 
 	local checkpoint = checkpoints[player]
 	-- Fell into a catch cloud from above (not walking on the ground under it)?
