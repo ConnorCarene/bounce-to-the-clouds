@@ -127,6 +127,8 @@ function CatchBurst.play(
 			Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
 			LightEmission = 0.6,
 			LightInfluence = 0,
+			-- draws over the meadow grass, which would bury it
+			ZOffset = 1.5,
 		})
 		emit("Glow", 1, NumberRange.new(0.22), {
 			Texture = texture("Glow"),
