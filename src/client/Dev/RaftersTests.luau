@@ -162,6 +162,10 @@ local function hop(a, b): (boolean, string)
 			humanoid:MoveTo(Vector3.new(goal.X, p.Y, goal.Z))
 		end
 		if air > 0.2 and grounded(humanoid) then
+			-- FloorMaterial reports the floor a stud or so before touchdown: let it settle, then measure.
+			task.wait(0.15)
+			p = root.Position
+			feet = p.Y - stand
 			result = over(b, p, 1) and math.abs(feet - b.top) < 1
 			note = if result then "landed" else string.format("landed off it, %.1f from its top", feet - b.top)
 			break
