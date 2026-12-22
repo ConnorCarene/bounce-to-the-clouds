@@ -76,9 +76,9 @@ local ZONE_LOCKED = {
 local NAVY = hex("2C3A62")
 local TICK = hex("53649A")
 local RESULTS = {
-	perfect = { word = "PERFECT!", width = 172, fill = UiKit.GOLD, text = hex("4F2F05"), hub = UiKit.GOLD },
-	good = { word = "GOOD", width = 108, fill = UiKit.GREEN, text = UiKit.WHITE, hub = UiKit.GREEN },
-	miss = { word = "MISS", width = 102, fill = UiKit.RED, text = UiKit.WHITE, hub = UiKit.RED },
+	perfect = { word = "PERFECT!", width = 112, fill = UiKit.GOLD, text = hex("4F2F05"), hub = UiKit.GOLD },
+	good = { word = "GOOD", width = 76, fill = UiKit.GREEN, text = UiKit.WHITE, hub = UiKit.GREEN },
+	miss = { word = "MISS", width = 72, fill = UiKit.RED, text = UiKit.WHITE, hub = UiKit.RED },
 }
 -- The how-to-play line hides once you clearly have it: a streak this long.
 local HINT_STREAK = 3
@@ -95,7 +95,7 @@ local ringFrame: Frame
 local ringScale: UIScale
 local handPivot: Frame
 local zonePivot: Frame
-type Bar = { frame: Frame, from: number, to: number, green: boolean, edge: boolean }
+type Bar = { turn: Frame, frame: Frame, from: number, to: number, green: boolean, edge: boolean }
 local zoneBars: { Bar } = {}
 local effects: Frame
 local hubStroke: UIStroke
@@ -160,7 +160,7 @@ local function disc(name: string, diameter: number, color: Color3, zIndex: numbe
 	return f
 end
 
--- Puts a bar on the track: its middle at `angle` degrees clockwise from the top of its parent.
+-- Puts a dot on the track: its middle at `angle` degrees clockwise from the top of its parent.
 local function placeOnTrack(f: Frame, angle: number)
 	local a = math.rad(angle)
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -290,20 +290,30 @@ local function buildDial(holder: Frame)
 	end
 
 	-- The zone, drawn round the top of its pivot: from/to are shares of green (perfect edge to zone
-	-- edge) or gold (edge to edge). layoutZone sizes them.
+	-- edge) or gold (edge to edge). layoutZone sizes them. Each bar sits at the top of its own
+	-- full-size square and only that square turns: Roblox rounds positions to whole pixels but not
+	-- rotations, so the zone's outline stays smooth and its ends exact.
 	zonePivot = pivot("Zone", 7)
 	local function bars(green: boolean, edge: boolean, count: number, height: number, zIndex: number)
 		local sides = if green then { -1, 1 } else { 1 }
 		for _, side in sides do
 			for i = 1, count do
-				local f = UiKit.make("Frame", {
+				local turn = UiKit.make("Frame", {
 					Name = (if green then "Green" else "Gold") .. (if edge then "Edge" else ""),
-					Size = UDim2.fromOffset(0, height),
-					BackgroundColor3 = UiKit.WHITE,
+					Size = UDim2.fromScale(1, 1),
 					ZIndex = zIndex,
 					Parent = zonePivot,
 				})
+				local f = UiKit.make("Frame", {
+					Name = "Bar",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(0.5, 0, 0, RING / 2 - TRACK_RADIUS),
+					Size = UDim2.fromOffset(0, height),
+					BackgroundColor3 = UiKit.WHITE,
+					Parent = turn,
+				})
 				table.insert(zoneBars, {
+					turn = turn,
 					frame = f,
 					from = side * (i - 1) / count,
 					to = side * i / count,
@@ -324,7 +334,7 @@ local function buildDial(holder: Frame)
 	for i, part in
 		{
 			{ width = 12, inset = 0, color = UiKit.INK },
-			{ width = 6, inset = 3, color = UiKit.WHITE },
+			{ width = 6, inset = 3, color = UiKit.RED },
 		}
 	do
 		local needle = UiKit.make("Frame", {
@@ -381,8 +391,9 @@ local function buildDial(holder: Frame)
 	resultPill = UiKit.make("Frame", {
 		Name = "Result",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.fromOffset(108, 40),
+		-- On the hub's top edge: clear of the track, so it never hides the zone or the hand's tip.
+		Position = UDim2.new(0.5, 0, 0, 84),
+		Size = UDim2.fromOffset(76, 30),
 		Rotation = -5,
 		BackgroundColor3 = UiKit.GREEN,
 		ZIndex = 11,
@@ -396,7 +407,7 @@ local function buildDial(holder: Frame)
 		Name = "Word",
 		Size = UDim2.fromScale(1, 1),
 		FontFace = UiKit.TITLE,
-		TextSize = 26,
+		TextSize = 19,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = resultPill,
 	})
@@ -634,7 +645,7 @@ local function layoutZone(half: number)
 		local height = bar.frame.Size.Y.Offset
 		local width = math.rad(math.abs(to - from)) * (TRACK_RADIUS + height / 2)
 		bar.frame.Size = UDim2.fromOffset(width + 1, height)
-		placeOnTrack(bar.frame, (from + to) / 2)
+		bar.turn.Rotation = (from + to) / 2
 	end
 end
 
@@ -761,7 +772,7 @@ local function showResult(result: string)
 	resultLabel.Text = look.word
 	resultLabel.TextColor3 = look.text
 	resultPill.BackgroundColor3 = look.fill
-	resultPill.Size = UDim2.fromOffset(look.width, 40)
+	resultPill.Size = UDim2.fromOffset(look.width, 30)
 	resultPill.Visible = true
 	resultScale.Scale = 0.6
 	TweenService:Create(resultScale, POP, { Scale = 1 }):Play()

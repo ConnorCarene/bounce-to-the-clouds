@@ -715,6 +715,9 @@ function CritterIndex.start()
 			send("get")
 		end
 	end
+	UiKit.menu(gui, function()
+		setOpen(false)
+	end)
 	open.Activated:Connect(function()
 		setOpen(not gui.Enabled)
 	end)

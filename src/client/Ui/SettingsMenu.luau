@@ -152,6 +152,9 @@ function SettingsMenu.start()
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	UiKit.menu(gui, function()
+		gui.Enabled = false
+	end)
 	open.Activated:Connect(function()
 		for _, refresh in refreshers do
 			refresh(false)

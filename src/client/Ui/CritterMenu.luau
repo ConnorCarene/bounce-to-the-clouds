@@ -2600,6 +2600,9 @@ function CritterMenu.start()
 		end
 	end
 	CritterMenu.setOpen = setOpen
+	UiKit.menu(gui, function()
+		setOpen(false)
+	end)
 
 	open.Activated:Connect(function()
 		setOpen(not (gui.Enabled and not closing))

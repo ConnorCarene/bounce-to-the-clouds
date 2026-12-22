@@ -26,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 
 local Toast = require(script.Parent.Toast)
 local UiIcons = require(script.Parent.UiIcons)
+local UiKit = require(script.Parent.UiKit)
 
 local QuestHud = {}
 
@@ -406,7 +407,7 @@ function QuestHud.start()
 			return
 		end
 		trackerHeader.Text =
-			string.format("CLIMB LOG · %s · STEP %d/%d", string.upper(main.giver), main.stepNumber, main.stepCount)
+			string.format("STEP %d/%d · %s", main.stepNumber, main.stepCount, string.upper(main.giver))
 		trackerText.Text = main.text
 		trackerCount.Text = countText(main.progress, main.target)
 		local track = progressBar(
@@ -914,6 +915,9 @@ function QuestHud.start()
 		render()
 	end
 
+	UiKit.menu(gui, function()
+		gui.Enabled = false
+	end)
 	tracker.Activated:Connect(function()
 		if gui.Enabled then
 			gui.Enabled = false

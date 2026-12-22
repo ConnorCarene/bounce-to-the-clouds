@@ -1,6 +1,6 @@
 --[[
-	Toast: a short message on a cream pill, a little above the middle of the screen ("+1 Puff",
-	"Dropped!"). Listens to ReplicatedStorage.Remotes.Toast; client code can call Toast.show too.
+	Toast: a short message on a cream pill, a little above the middle of the screen (low on a
+	phone): "+1 Puff", "Dropped!". Listens to ReplicatedStorage.Remotes.Toast; client code can call Toast.show too.
 	Shows over open menus.
 ]]
 
@@ -46,7 +46,6 @@ function Toast.start()
 	local holder = UiKit.make("Frame", {
 		Name = "Pill",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.35),
 		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundColor3 = UiKit.CREAM,
 		Visible = false,
@@ -73,6 +72,8 @@ function Toast.start()
 	-- Long messages wrap instead of running off a phone's sides.
 	local limit = UiKit.make("UISizeConstraint", { Parent = message })
 	UiKit.onViewport(function(view: Vector2)
+		-- On a phone the quest card fills the spot above the middle, so the pill goes low.
+		holder.Position = UDim2.fromScale(0.5, if UiKit.isPhone(view) then 0.72 else 0.35)
 		limit.MaxSize = Vector2.new(math.min(560, view.X * 0.8), math.huge)
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")

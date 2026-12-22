@@ -13,15 +13,20 @@
 	  plot.setPalette("locked")
 	  plot.setLabel("Plot!")
 
-	UiKit.dockKey(...) adds a menu tile to the shared dock on the left: a column on desktop, a row
-	under the Coins counter on a phone (clear of the thumbstick).
+	UiKit.dockKey(...) adds a menu tile to the shared dock on the left: a column low on the screen
+	on desktop, small tiles without words under the Coins counter on a phone. Both keep the view of
+	the plaza's launch pads open.
+
+	UiKit.menu(gui, close) makes a window one of the menus: opening one closes the others.
 
 	Every ScreenGui that shows these must use ZIndexBehavior.Sibling (UiKit.screen does).
 ]]
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local UiIcons = require(script.Parent.UiIcons)
@@ -301,7 +306,9 @@ function UiKit.key(spec: KeySpec): Key
 
 	local content = make("Frame", {
 		Name = "Content",
-		Position = UDim2.fromOffset(0, if spec.Stacked then 3 else 0),
+		-- Centred, so a UIScale put in it shrinks towards the middle.
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, if spec.Stacked then 3 else 0),
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 		Parent = face,
@@ -426,6 +433,9 @@ end
 ---------------------------------------------------------------------------------------------
 
 local DOCK_TILE = 64
+-- On a phone the tiles shrink to 48 px and show only their icon, drawn larger.
+local DOCK_PHONE_SCALE = 0.75
+local DOCK_PHONE_ICON = 1.3
 local dock: Frame? = nil
 
 local function getDock(): Frame
@@ -439,15 +449,20 @@ local function getDock(): Frame
 	local layout = UiKit.list(frame, false, 12)
 	dock = frame
 	UiKit.onViewport(function(view: Vector2)
-		scale.Scale = UiKit.hudScale(view)
 		if UiKit.isPhone(view) then
+			scale.Scale = DOCK_PHONE_SCALE
 			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.Padding = UDim.new(0, 14)
 			frame.AnchorPoint = Vector2.zero
-			frame.Position = UDim2.fromOffset(13, 84)
+			frame.Position = UDim2.fromOffset(13, 68)
 		else
+			scale.Scale = 1
 			layout.FillDirection = Enum.FillDirection.Vertical
-			frame.AnchorPoint = Vector2.new(0, 0.5)
-			frame.Position = UDim2.new(0, 16, 0.45, 0)
+			layout.Padding = UDim.new(0, 12)
+			-- A tablet has its thumbstick in the bottom corner: the dock stays above it there.
+			local tablet = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+			frame.AnchorPoint = Vector2.new(0, if tablet then 0.5 else 1)
+			frame.Position = if tablet then UDim2.new(0, 16, 0.4, 0) else UDim2.new(0, 16, 1, -24)
 		end
 	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -455,7 +470,7 @@ local function getDock(): Frame
 end
 
 function UiKit.dockKey(name: string, iconName: string, palette: string, order: number): Key
-	return UiKit.key({
+	local key = UiKit.key({
 		Name = name,
 		Width = DOCK_TILE,
 		Height = DOCK_TILE,
@@ -469,6 +484,41 @@ function UiKit.dockKey(name: string, iconName: string, palette: string, order: n
 		LayoutOrder = order,
 		Parent = getDock(),
 	})
+	local contentScale = make("UIScale", { Parent = key.content })
+	UiKit.onViewport(function(view: Vector2)
+		local phone = UiKit.isPhone(view)
+		contentScale.Scale = if phone then DOCK_PHONE_ICON else 1
+		key.content.Position = UDim2.new(0.5, 0, 0.5, if phone then 0 else 3)
+		if key.label then
+			key.label.Visible = not phone
+		end
+	end)
+	return key
+end
+
+---------------------------------------------------------------------------------------------
+-- Menus: one window at a time
+---------------------------------------------------------------------------------------------
+
+type Menu = { gui: ScreenGui, close: () -> () }
+local menus: { Menu } = {}
+
+-- Makes `gui` a menu: opening it closes any other. Roblox's player list hides while a menu is
+-- open, because it draws over our windows and takes the clicks meant for their X.
+function UiKit.menu(gui: ScreenGui, close: () -> ())
+	table.insert(menus, { gui = gui, close = close })
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		local anyOpen = gui.Enabled
+		for _, other in menus do
+			if other.gui ~= gui and other.gui.Enabled then
+				anyOpen = true
+				if gui.Enabled then
+					other.close()
+				end
+			end
+		end
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not anyOpen)
+	end)
 end
 
 return UiKit
