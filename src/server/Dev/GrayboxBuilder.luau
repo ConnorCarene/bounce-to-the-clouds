@@ -28,7 +28,8 @@
 	  Checkpoint   - spawn ledges and rest pads (attributes Layer, Zone): a fall returns you to the
 	                 last one you stood on (CheckpointService)
 	  HideSpot     - invisible markers where an island's critters can hide (attributes Layer, Zone,
-	                 HideGroup); spawn markers with the same HideGroup hop between them (HuntService)
+	                 HideGroup, Kinds: what else than a cloud suits it); spawn
+	                 markers with the same HideGroup hop between them (HuntService)
 	  CheckpointVolume - over each island lobe; its Anchor (ObjectValue) is the zone's ledge, which
 	                 becomes your checkpoint while you stand anywhere on the island
 	  StrayNook    - invisible markers on stray nooks (attributes Layer, Zone, ZoneTitle, Species):
@@ -692,6 +693,46 @@ local function buildWayDown(spec, layout, parent, routeZones)
 	return path
 end
 
+-- An island's hiding spots and spawn markers (Islands.luau hideSpots, spawns). The spawns hop between
+-- the spots with the same HideGroup.
+local function buildHuntMarkers(zone, layout, layer, island)
+	local index = layout.index
+	local group = string.format("L%d_%s", index, zone.name)
+	local floorY = island.top
+	local spots = layer:FindFirstChild("HideSpots") or folder("HideSpots", layer)
+	for i, spot in island.hideSpots or {} do
+		local marker = makePart({
+			Name = string.format("HideSpot_%s%d", zone.name, i),
+			Size = Vector3.new(2, 2, 2),
+			Position = Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+			CastShadow = false,
+			Parent = spots,
+		})
+		marker:SetAttribute("Layer", index)
+		marker:SetAttribute("Zone", zone.name)
+		marker:SetAttribute("HideGroup", group)
+		marker:SetAttribute("Note", spot.note)
+		local kinds = spot.kinds or island.kinds
+		marker:SetAttribute("Kinds", if kinds then table.concat(kinds, ",") else nil)
+		CollectionService:AddTag(marker, "HideSpot")
+	end
+	for i = 1, island.spawns or 0 do
+		local spot = island.hideSpots[i]
+		local marker = spawnMarker(
+			string.format("CritterSpawn_%s%d", zone.name, i),
+			Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
+			layout,
+			layer.CritterSpawns,
+			zone.name
+		)
+		marker:SetAttribute("HideGroup", group)
+	end
+end
+
 -- An island's gameplay pieces (Islands.placed("Layer<n>", zone.island); the terrain and props are
 -- IslandBuilder's): its hiding spots (tag HideSpot) and spawn markers, which HuntService moves
 -- between the spots, and over each lobe of its outline a route zone and a checkpoint volume. A
@@ -701,39 +742,9 @@ local function buildIslandPieces(zone, layout, layer, routeZones, ledgePart, isl
 	local index = layout.index
 	local island = Islands.placed("Layer" .. index, islandName or zone.island)
 	assert(island, "no island " .. tostring(islandName or zone.island))
-	local group = string.format("L%d_%s", index, zone.name)
 	local floorY = island.top
 	if withHunt ~= false then
-		local spots = layer:FindFirstChild("HideSpots") or folder("HideSpots", layer)
-		for i, spot in island.hideSpots or {} do
-			local marker = makePart({
-				Name = string.format("HideSpot_%s%d", zone.name, i),
-				Size = Vector3.new(2, 2, 2),
-				Position = Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
-				Transparency = 1,
-				CanCollide = false,
-				CanTouch = false,
-				CanQuery = false,
-				CastShadow = false,
-				Parent = spots,
-			})
-			marker:SetAttribute("Layer", index)
-			marker:SetAttribute("Zone", zone.name)
-			marker:SetAttribute("HideGroup", group)
-			marker:SetAttribute("Note", spot.note)
-			CollectionService:AddTag(marker, "HideSpot")
-		end
-		for i = 1, island.spawns or 0 do
-			local spot = island.hideSpots[i]
-			local marker = spawnMarker(
-				string.format("CritterSpawn_%s%d", zone.name, i),
-				Vector3.new(spot[1], (spot.y or floorY) + 1.5, spot[2]),
-				layout,
-				layer.CritterSpawns,
-				zone.name
-			)
-			marker:SetAttribute("HideGroup", group)
-		end
+		buildHuntMarkers(zone, layout, layer, island)
 	end
 	local hillTop = 0
 	for _, hill in island.hills or {} do
@@ -1160,6 +1171,32 @@ local function layerFolder(layout)
 	local layer = graybox and graybox:FindFirstChild(layout.folder)
 	assert(layer, "Workspace.Graybox is not built")
 	return layer
+end
+
+-- Replaces a layer's hiding spots and island spawn markers in the built Workspace.Graybox, leaving
+-- everything else as it is. Use it after changing hideSpots or spawns. Returns how many of each.
+function GrayboxBuilder.buildHunt(layerIndex: number)
+	local layout = Layouts["Layer" .. layerIndex]
+	local layer = layerFolder(layout)
+	local spots = layer:FindFirstChild("HideSpots")
+	if spots then
+		spots:Destroy()
+	end
+	local spawns = layer:FindFirstChild("CritterSpawns") or folder("CritterSpawns", layer)
+	for _, marker in spawns:GetChildren() do
+		if marker:GetAttribute("HideGroup") then
+			marker:Destroy()
+		end
+	end
+	for _, zone in layout.zones do
+		if zone.island then
+			local island = Islands.placed("Layer" .. layerIndex, zone.island)
+			assert(island, "no island " .. zone.island)
+			buildHuntMarkers(zone, layout, layer, island)
+		end
+	end
+	spots = layer:FindFirstChild("HideSpots")
+	return if spots then #spots:GetChildren() else 0, #spawns:GetChildren()
 end
 
 local function measure(a, b)

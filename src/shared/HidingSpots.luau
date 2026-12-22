@@ -1,0 +1,163 @@
+--[[
+	HidingSpots: the things critters hide in besides clouds, and how each one moves when its critter
+	peeks out. HuntService puts them out; CloudDisguise animates them on each player's device.
+
+	Each kind is a model in ServerStorage.HidingSpots.<kind>, 1 stud = 1 unit, pivot on the ground
+	point, facing -Z (sources: hides.py and build_hides.py in the project files). Its parts are named
+	<kind>_<group>_<colour or Outline>, and a group moves as one. Groups starting with "Tell" are the
+	critter's own bits: hidden until it peeks, and left out of decoys. A kind with no model in the
+	place is skipped, and a cloud goes there instead.
+
+	  layer   the layer it belongs on (Islands.hideSpots `kinds` says which spots)
+	  noun    "Just a <noun>..." when a decoy is poked; the prompt shows it with a capital
+	  scale   its size beside a cloud of the same bucket
+	  puff    colour of the puffs when it bursts
+	  sway    how far it rocks in the breeze, degrees
+	  groups  group -> pose, in the model's space at scale 1. A pose turns the group by `turn`
+	          degrees about `axis` through `hinge` and slides it by `slide`, all the way at full
+	          peek. `hide` is the other way round: the offset it's tucked away by when not peeking.
+	          `wind` rocks the group that many degrees about the same hinge and axis.
+	          `spin` turns it that many degrees a second, and backwards while peeking.
+	  rock    degrees the whole thing jiggles while peeking
+]]
+
+local HidingSpots = {}
+
+export type Pose = {
+	hinge: Vector3?,
+	axis: Vector3?,
+	turn: number?,
+	slide: Vector3?,
+	hide: Vector3?,
+	wind: number?,
+	spin: number?,
+}
+
+export type Kind = {
+	layer: number,
+	noun: string,
+	scale: number,
+	puff: Color3,
+	sway: number,
+	rock: number?,
+	groups: { [string]: Pose },
+}
+
+HidingSpots.KINDS = {
+	-- The two front petals drift open; two eyes look out.
+	Bloom = {
+		layer = 1,
+		noun = "flower",
+		scale = 0.9,
+		puff = Color3.fromHex("FBCBDA"),
+		sway = 2.5,
+		groups = {
+			PetalL = { hinge = Vector3.new(0, 1.15, 0), axis = Vector3.new(-0.866, 0, -0.5), turn = 50 },
+			PetalR = { hinge = Vector3.new(0, 1.15, 0), axis = Vector3.new(-0.866, 0, 0.5), turn = 50 },
+		},
+	},
+	-- The cap lifts and tips; eyes peek from under it.
+	Toadstool = {
+		layer = 1,
+		noun = "toadstool",
+		scale = 0.9,
+		puff = Color3.fromHex("B7A0E6"),
+		sway = 0.8,
+		groups = {
+			Cap = {
+				hinge = Vector3.new(0, 1.55, 0),
+				axis = Vector3.new(0, 0, 1),
+				turn = -9,
+				slide = Vector3.new(0, 0.42, 0),
+			},
+		},
+	},
+	-- Blue feet poke out underneath and it rocks a little.
+	Bale = {
+		layer = 1,
+		noun = "hay bale",
+		scale = 0.9,
+		puff = Color3.fromHex("E3C799"),
+		sway = 0,
+		rock = 2.5,
+		groups = {
+			TellFeet = { hide = Vector3.new(0, 0, 0.8) },
+		},
+	},
+	-- The tail swings round against the wind.
+	KitePost = {
+		layer = 2,
+		noun = "kite",
+		scale = 0.75,
+		puff = Color3.fromHex("F27B6B"),
+		sway = 0.6,
+		groups = {
+			Tail = { hinge = Vector3.new(-0.1, 1.6, 0), axis = Vector3.new(0, 1, 0), turn = -165, wind = 9 },
+		},
+	},
+	-- The cloth lifts at the front; two eyes peek out.
+	Basket = {
+		layer = 2,
+		noun = "basket",
+		scale = 0.9,
+		puff = Color3.fromHex("FFF7EC"),
+		sway = 0,
+		groups = {
+			Cloth = {
+				hinge = Vector3.new(0, 1.62, 1.2),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -14,
+				slide = Vector3.new(0, 0.34, 0),
+			},
+		},
+	},
+	-- The wheel spins backwards; ears and eyes pop out of the moss.
+	Pinwheel = {
+		layer = 2,
+		noun = "pinwheel",
+		scale = 0.8,
+		puff = Color3.fromHex("8CC58A"),
+		sway = 0,
+		groups = {
+			Wheel = { hinge = Vector3.new(0, 3, -0.16), axis = Vector3.new(0, 0, 1), spin = 70 },
+			TellEars = { hide = Vector3.new(0, -0.75, 0) },
+			TellFace = { hide = Vector3.new(0, -0.75, 0) },
+		},
+	},
+} :: { [string]: Kind }
+
+-- The group a part belongs to, from its name: "Bloom_PetalL_Outline" -> "PetalL".
+function HidingSpots.groupOf(partName: string): string
+	return string.split(partName, "_")[2] or "Still"
+end
+
+-- True for the critter's own bits.
+function HidingSpots.isTell(partName: string): boolean
+	return string.sub(HidingSpots.groupOf(partName), 1, 4) == "Tell"
+end
+
+-- What to call it: "cloud", "flower"...
+function HidingSpots.noun(kind: string): string
+	local info = HidingSpots.KINDS[kind]
+	return if info then info.noun else "cloud"
+end
+
+-- The prompt's label: "Cloud", "Hay bale"...
+function HidingSpots.label(kind: string): string
+	local noun = HidingSpots.noun(kind)
+	return string.upper(string.sub(noun, 1, 1)) .. string.sub(noun, 2)
+end
+
+-- How far a group has moved from rest, in the model's space at scale 1. `peek` is 0 (hiding) to 1
+-- (peeking); `wind` is -1 to 1; `spun` is how far a spinning group has turned, degrees.
+function HidingSpots.offset(pose: Pose, peek: number, wind: number, spun: number): CFrame
+	local move = (pose.slide or Vector3.zero) * peek + (pose.hide or Vector3.zero) * (1 - peek)
+	local degrees = (pose.turn or 0) * peek + (pose.wind or 0) * wind + (if pose.spin then spun else 0)
+	if degrees == 0 or not pose.axis then
+		return CFrame.new(move)
+	end
+	local hinge = pose.hinge or Vector3.zero
+	return CFrame.new(move + hinge) * CFrame.fromAxisAngle(pose.axis, math.rad(degrees)) * CFrame.new(-hinge)
+end
+
+return HidingSpots

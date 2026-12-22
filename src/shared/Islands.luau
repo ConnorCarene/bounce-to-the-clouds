@@ -40,6 +40,8 @@
 	  hideSpots   { x, z, note }: where this island's critters can hide. Each spawn marker hops to a
 	              random free spot whenever it rolls a new critter. Each is on flat meadow (off every
 	              hill) with ~10 studs of open floor around it for the decoy clouds.
+	              `kinds` lists what else than a cloud suits the spot (src/shared/HidingSpots).
+	  kinds       the same for every spot of the island that doesn't say.
 	  spawns      how many critters hide on the island at once (the zone's spawn count).
 	  cave        (Daisy) the Waterfall Cave: room, mouth and stairs rectangles, floor depth.
 	  subIslands  { x, z, r, dy }: small floating islands round the main one, r studs across the
@@ -268,8 +270,8 @@ Islands.Layer1 = {
 		hideSpots = {
 			{ -40, 200, note = "south-west edge of the village" },
 			{ -110, 115, note = "on the west road" },
-			{ -210, -40, note = "west grove's edge" },
-			{ -60, -120, note = "in the cloud meadow" },
+			{ -210, -40, note = "west grove's edge", kinds = { "Toadstool" } },
+			{ -60, -120, note = "in the cloud meadow", kinds = {} },
 			{ 0, -150, note = "north of the big hill" },
 			{ 170, -90, note = "north-east meadow" },
 			{ 130, 20, note = "east foot of the big hill" },
@@ -294,7 +296,8 @@ Islands.Layer1 = {
 			mouth = { z0 = 52, z1 = 68 },
 			stairs = { x0 = -304, x1 = -262, z0 = 32, z1 = 40 },
 		},
-		spawns = 3,
+		kinds = { "Bloom", "Toadstool" },
+		spawns = 6,
 		featureSlots = {
 			{
 				name = "HeroTreeClimb",
@@ -404,10 +407,10 @@ Islands.Layer1 = {
 		hideSpots = {
 			{ -330, 170, note = "south-west arm, near the landing" },
 			{ -185, 85, note = "west meadow by the duck pond" },
-			{ 20, 125, note = "beside the first field" },
-			{ 110, 215, note = "south of the fields" },
+			{ 20, 125, note = "beside the first field", kinds = { "Bale" } },
+			{ 110, 215, note = "south of the fields", kinds = { "Bale" } },
 			{ 60, -160, note = "north of the windmill hill" },
-			{ -170, -130, note = "west of the orchard" },
+			{ -170, -130, note = "west of the orchard", kinds = { "Toadstool" } },
 			{ 240, -20, note = "past the pond" },
 			{ 350, 190, note = "south-east arm" },
 		},
@@ -420,7 +423,8 @@ Islands.Layer1 = {
 			{ 560, 30, 25, 30 },
 			{ -120, -360, 25, -20 },
 		},
-		spawns = 3,
+		kinds = { "Bale", "Toadstool" },
+		spawns = 6,
 		featureSlots = {
 			{
 				name = "WindmillBladesRide",
@@ -531,7 +535,8 @@ Islands.Layer1 = {
 			{ 150, 330, 25, -20 },
 			{ 320, 250, 20, 60 },
 		},
-		spawns = 3,
+		kinds = { "Bloom", "Toadstool" },
+		spawns = 6,
 		featureSlots = {
 			{
 				name = "CastleLookout",
@@ -554,11 +559,18 @@ Islands.Layer1 = {
 -- The hunt islands: Town (Loop), TerraceHigh (Spur), Peak (Summit); the other tiers are part of a
 -- zone's climb (GrayboxBuilder gives them route zones and checkpoint volumes too).
 Islands.Layer2 = {
-	Town = { zone = "Loop", title = "Kite Town", depth = 140, spawns = 3, dryingLines = true },
+	Town = {
+		zone = "Loop",
+		title = "Kite Town",
+		depth = 140,
+		spawns = 6,
+		kinds = { "Basket", "Pinwheel" },
+		dryingLines = true,
+	},
 	TerraceLow = { title = "Upper Town", depth = 70, spawns = 0 },
-	TerraceHigh = { zone = "Spur", title = "Upper Terrace", depth = 80, spawns = 3 },
+	TerraceHigh = { zone = "Spur", title = "Upper Terrace", depth = 80, spawns = 6, kinds = { "KitePost", "Pinwheel" } },
 	Shoulders = { title = "Kite Field and Sail Loft", depth = 80, spawns = 0 },
-	Peak = { zone = "Summit", title = "The Peak", depth = 210, spawns = 2, cap = "rock" },
+	Peak = { zone = "Summit", title = "The Peak", depth = 210, spawns = 4, kinds = { "KitePost" }, cap = "rock" },
 }
 
 -- The islands of a layer in zone order (Loop, Spur, Summit); layer 2's are its tiers, bottom up.

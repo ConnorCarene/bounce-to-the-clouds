@@ -210,8 +210,12 @@ Config.Hunt = {
 	MinSpacing = 1,
 	-- Chance a cloud is a floating wisp rather than a lump on the ground.
 	WispChance = 0.35,
+	-- At a hiding spot that suits other things (Islands.hideSpots `kinds`, src/shared/HidingSpots),
+	-- the chance it's still a cloud, by layer. Spots with no kinds are always clouds.
+	CloudChance = { 0.4, 0.15 },
 	-- Which tells the real critter can show (one per spawn): a twitching nub on top, little feet
-	-- poking out, or z's floating up. Decoys show none.
+	-- poking out, or z's floating up. Decoys show none. These are for clouds; every other hiding
+	-- spot has a peek of its own (src/shared/HidingSpots).
 	Tells = { "Nub", "Feet", "Zzz" },
 	-- A mutated critter's cloud glints now and then, so a sharp eye can spot a rare one.
 	MutationShimmer = true,

@@ -2,7 +2,7 @@
 	CatchReveal: the cloud bursts and the critter inside is revealed (visual and sound only).
 	The beat sheet is docs/catch-reveal.md; all timings are in Config.Reveal.
 
-	Remotes.CloudPoof (position, scale): any cloud puffing away, seen by everyone.
+	Remotes.CloudPoof (position, scale, color?): any cloud puffing away, seen by everyone.
 	Remotes.CatchReveal (info): someone caught a critter (see HuntService.catch). The server has
 	already rolled it; this only performs the result.
 	  - The catcher gets the full reveal (RevealPlan works out the beats). Their controls pause.

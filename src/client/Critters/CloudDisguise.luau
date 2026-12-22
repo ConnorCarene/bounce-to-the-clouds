@@ -7,12 +7,17 @@
 	  Nub   the little nub on top twitches
 	  Feet  two blue feet poke out, shuffle, and tuck back in
 	  Zzz   z's float up in short bursts (SleepZzz)
+	The other hiding spots (Kind = a name in src/shared/HidingSpots) stand still but for the breeze.
+	The critter's own one has the tell "Peek": its parts move the way HidingSpots says (petals open,
+	a cap lifts...) and the critter's bits show.
 	A cloud with "Shimmer" (a mutated critter) glints every few seconds.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local SleepZzz = require(script.Parent.SleepZzz)
 
 local CloudDisguise = {}
@@ -30,6 +35,8 @@ local NUB_TIME = 0.45
 local FEET_HIDDEN = NumberRange.new(3, 7)
 local FEET_OUT = NumberRange.new(1.2, 2.2)
 local FEET_MOVE = 0.22 -- seconds to poke out or tuck in
+local PEEK_MOVE = 0.35
+local PEEK_SHOWS = 0.15 -- how far into a peek the critter's own bits appear
 local ZZZ_ON = 2.5
 local ZZZ_OFF = NumberRange.new(2.5, 5)
 local GLINT_EVERY = NumberRange.new(3, 6)
@@ -73,6 +80,10 @@ local function add(model: Instance)
 		cframes = {},
 		timer = 0,
 		tellAge = -1,
+		prop = HidingSpots.KINDS[model:GetAttribute("Kind")],
+		groups = {},
+		spun = rng:NextNumber(0, 360),
+		shown = false,
 		feetState = "hidden",
 		zzz = nil,
 		glint = nil,
@@ -87,11 +98,14 @@ local function add(model: Instance)
 				elseif string.find(part.Name, "Tell_Foot") then "foot"
 				else "cloud"
 			table.insert(c.roles, role)
+			if c.prop then
+				table.insert(c.groups, HidingSpots.groupOf(part.Name))
+			end
 		end
 	end
 	if c.tell == "Nub" then
 		c.timer = rng:NextNumber(NUB_EVERY.Min, NUB_EVERY.Max)
-	elseif c.tell == "Feet" then
+	elseif c.tell == "Feet" or c.tell == "Peek" then
 		c.timer = rng:NextNumber(FEET_HIDDEN.Min, FEET_HIDDEN.Max)
 	elseif c.tell == "Zzz" and model.PrimaryPart then
 		c.zzz = SleepZzz.new(model.PrimaryPart, c.scale * 0.8)
@@ -113,14 +127,18 @@ local function remove(model: Instance)
 	end
 end
 
+local function moveTime(c): number
+	return if c.tell == "Peek" then PEEK_MOVE else FEET_MOVE
+end
+
 -- 0 = tucked in, 1 = all the way out
 local function feetOut(c): number
 	if c.feetState == "out" then
 		return 1
 	elseif c.feetState == "poking" then
-		return 1 - math.max(0, c.timer) / FEET_MOVE
+		return 1 - math.max(0, c.timer) / moveTime(c)
 	elseif c.feetState == "tucking" then
-		return math.max(0, c.timer) / FEET_MOVE
+		return math.max(0, c.timer) / moveTime(c)
 	end
 	return 0
 end
@@ -137,15 +155,15 @@ local function updateTell(c, dt: number)
 			c.tellAge = 0
 			c.timer = rng:NextNumber(NUB_EVERY.Min, NUB_EVERY.Max)
 		end
-	elseif c.tell == "Feet" then
+	elseif c.tell == "Feet" or c.tell == "Peek" then
 		c.tellAge += dt
 		if c.timer <= 0 then
 			if c.feetState == "hidden" then
-				c.feetState, c.timer = "poking", FEET_MOVE
+				c.feetState, c.timer = "poking", moveTime(c)
 			elseif c.feetState == "poking" then
 				c.feetState, c.timer = "out", rng:NextNumber(FEET_OUT.Min, FEET_OUT.Max)
 			elseif c.feetState == "out" then
-				c.feetState, c.timer = "tucking", FEET_MOVE
+				c.feetState, c.timer = "tucking", moveTime(c)
 			else
 				c.feetState, c.timer = "hidden", rng:NextNumber(FEET_HIDDEN.Min, FEET_HIDDEN.Max)
 			end
@@ -159,6 +177,40 @@ local function updateTell(c, dt: number)
 	end
 end
 
+-- A hiding spot that isn't a cloud: the breeze, and the critter's peek.
+local function stepProp(c, dt: number, now: number)
+	local prop, s = c.prop, c.scale * c.prop.scale
+	local t = now + c.phase
+	local peek = 0
+	if c.tell == "Peek" then
+		local x = feetOut(c)
+		peek = x * x * (3 - 2 * x)
+	end
+	local shown = peek > PEEK_SHOWS
+	local changed = shown ~= c.shown
+	c.shown = shown
+
+	local lean = math.sin(t * 0.9) * prop.sway + math.sin(t * 14) * (prop.rock or 0) * peek
+	local base = c.pivot * CFrame.Angles(0, 0, math.rad(lean))
+	local wind = math.sin(t * 1.7) * 0.6 + math.sin(t * 2.9) * 0.4
+	local offsets = {}
+	for group, pose in prop.groups do
+		if pose.spin then
+			c.spun = (c.spun + pose.spin * (1 - 2.5 * peek) * dt) % 360
+		end
+		local o = HidingSpots.offset(pose, peek, wind, c.spun)
+		offsets[group] = o.Rotation + o.Position * s
+	end
+	for i, part in c.parts do
+		local offset = offsets[c.groups[i]]
+		c.cframes[i] = base * (if offset then offset * c.rest[i] else c.rest[i])
+		if changed and HidingSpots.isTell(part.Name) then
+			part.Transparency = if shown then 0 else 1
+		end
+	end
+	workspace:BulkMoveTo(c.parts, c.cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 local function step(c, dt: number, now: number)
 	updateTell(c, dt)
 	if c.glint then
@@ -167,6 +219,11 @@ local function step(c, dt: number, now: number)
 			c.glintTimer = rng:NextNumber(GLINT_EVERY.Min, GLINT_EVERY.Max)
 			c.glint:Emit(2)
 		end
+	end
+
+	if c.prop then
+		stepProp(c, dt, now)
+		return
 	end
 
 	local s = c.scale

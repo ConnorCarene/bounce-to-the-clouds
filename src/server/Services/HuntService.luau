@@ -1,5 +1,5 @@
 --[[
-	HuntService: critters hide as clouds, and burst to reveal what they are when caught.
+	HuntService: critters hide as clouds (or in flowers, hay bales, kites...), and burst to reveal what they are when caught.
 	CarryService owns the carry itself; this module owns what sits at a spawn and what a catch is.
 
 	- Dress: while a CritterSpawn marker is available, its critter waits near it disguised as a
@@ -7,6 +7,8 @@
 	  hops to a random free hiding spot on its island whenever it rolls a new critter. Config.Hunt.DecoysPerSpawn decoy clouds are
 	  scattered around it. The marker itself is invisible and moves onto the critter's cloud, so its
 	  "Poke" prompt is the critter's. Every decoy has the same prompt.
+	  An island's spot can suit other things to hide in (its Kinds attribute, src/shared/HidingSpots).
+	  Then the critter and its decoys may all be that kind instead, each with its own peek for a tell.
 	- Hints: the critter's cloud is sized by its bucket (small / medium / large, Config.Hunt.Buckets)
 	  and shows one tell (Config.Hunt.Tells): a twitching nub, feet poking out, or floating z's. A
 	  mutated critter's cloud glints now and then. Decoys get a random bucket size and no tell.
@@ -33,6 +35,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local Species = require(ReplicatedStorage.Shared.Species)
 
 type Roll = CritterRoll.Roll
@@ -162,6 +165,64 @@ local function buildCloud(kind: string, scale: number, ground: Vector3, tell: st
 	model:SetAttribute("Shimmer", shimmer)
 	model:AddTag("CloudDisguise")
 	return model
+end
+
+-- The model for a hiding spot that isn't a cloud, or nil if the place has none for `kind`.
+local function propTemplate(kind: string): Model?
+	local models = ServerStorage:FindFirstChild("HidingSpots")
+	local model = models and models:FindFirstChild(kind)
+	return if model and model:IsA("Model") and model.PrimaryPart then model else nil
+end
+
+-- A hiding spot from its model. `tell` is nil for a decoy, which gets none of the critter's bits.
+local function buildProp(kind: string, scale: number, ground: Vector3, tell: string?, shimmer: boolean): Model
+	local model = (propTemplate(kind) :: Model):Clone()
+	model.Name = "HidingSpot"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			if HidingSpots.isTell(d.Name) then
+				if tell then
+					d.Transparency = 1
+				else
+					d:Destroy()
+				end
+			end
+		end
+	end
+	model:ScaleTo(model:GetScale() * scale * HidingSpots.KINDS[kind].scale)
+	model:PivotTo(CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0))
+	model:SetAttribute("Kind", kind)
+	model:SetAttribute("CloudScale", scale)
+	model:SetAttribute("Tell", tell)
+	model:SetAttribute("Shimmer", shimmer)
+	model:AddTag("CloudDisguise")
+	return model
+end
+
+-- What to hide in at a spawn: "Cloud", or a kind from src/shared/HidingSpots. moveToHideSpot picks
+-- it, so a dropped critter goes back into the same thing.
+local function kindOf(spawn: BasePart): string
+	local kind = spawn:GetAttribute("HideKind")
+	return if type(kind) == "string" and HidingSpots.KINDS[kind] and propTemplate(kind) then kind else "Cloud"
+end
+
+local function pickKind(spot: BasePart): string
+	local kinds = {}
+	for _, kind in string.split(spot:GetAttribute("Kinds") or "", ",") do
+		if HidingSpots.KINDS[kind] and propTemplate(kind) then
+			table.insert(kinds, kind)
+		end
+	end
+	local clouds = Config.Hunt.CloudChance[spot:GetAttribute("Layer") or 1] or 1
+	if #kinds == 0 or rng:NextNumber() < clouds then
+		return "Cloud"
+	end
+	return kinds[rng:NextInteger(1, #kinds)]
 end
 
 local groundParams = RaycastParams.new()
@@ -324,7 +385,12 @@ end
 
 local function puffAway(model: Model)
 	if model.Parent then
-		poofRemote:FireAllClients(model:GetPivot().Position, model:GetAttribute("CloudScale") or 1)
+		local info = HidingSpots.KINDS[model:GetAttribute("Kind")]
+		poofRemote:FireAllClients(
+			model:GetPivot().Position,
+			model:GetAttribute("CloudScale") or 1,
+			if info then info.puff else nil
+		)
 		model:Destroy()
 	end
 end
@@ -347,7 +413,7 @@ local function pokeDecoy(player: Player, spawn: BasePart, d: Dressing, decoy: Mo
 		table.remove(d.decoys, index)
 	end
 	puffAway(decoy)
-	toastRemote:FireClient(player, "Just a cloud...")
+	toastRemote:FireClient(player, string.format("Just a %s...", HidingSpots.noun(kindOf(spawn))))
 	print(string.format("[Hunt] %s poked a decoy (%s)", player.Name, decoy.Name))
 	task.delay(Config.Hunt.DecoyReformSeconds, function()
 		if dressed[spawn] == d then
@@ -363,12 +429,15 @@ addDecoy = function(spawn: BasePart, d: Dressing)
 	if not spot then
 		return
 	end
-	local decoy = buildCloud(randomKind(), scale, spot, nil, false)
+	local kind = kindOf(spawn)
+	local decoy = if kind == "Cloud"
+		then buildCloud(randomKind(), scale, spot, nil, false)
+		else buildProp(kind, scale, spot, nil, false)
 	decoy.Name = HuntService.cloudName(spawn, "Decoy")
 	local main = decoy.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Poke"
-	prompt.ObjectText = "Cloud"
+	prompt.ObjectText = HidingSpots.label(kind)
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = Config.Hunt.PokeRange
 	prompt.RequiresLineOfSight = false
@@ -424,6 +493,7 @@ local function moveToHideSpot(spawn: BasePart)
 	spawn:SetAttribute("HomePosition", spot.Position)
 	spawn:SetAttribute("HomeGroundY", nil)
 	spawn:SetAttribute("HideSpot", spot.Name)
+	spawn:SetAttribute("HideKind", pickKind(spot))
 end
 
 -- Puts the spawn's critter (rolling it if it's new) and its decoys out.
@@ -441,12 +511,23 @@ function HuntService.dress(spawn: BasePart)
 	-- A stray stays near the middle of its nook (a rest pad can be as small as 6x6).
 	local radius = if spawn:GetAttribute("Stray") then 1.5 else Config.Hunt.CritterRadius
 	local spot = pickSpot(home, groundY, radius, scale) or Vector3.new(home.X, groundY, home.Z)
-	local tells = Config.Hunt.Tells
-	local tell = tells[rng:NextInteger(1, #tells)]
 	local shimmer = Config.Hunt.MutationShimmer and roll.mutation ~= nil
-	-- A stray always sits on the ground: on a course, a floating wisp could pass for a platform.
-	local kind = if spawn:GetAttribute("Stray") then "Lump" else randomKind()
-	local cloud = buildCloud(kind, scale, spot, tell, shimmer)
+	local kind = kindOf(spawn)
+	local cloud
+	if kind == "Cloud" then
+		local tells = Config.Hunt.Tells
+		local tell = tells[rng:NextInteger(1, #tells)]
+		-- A stray always sits on the ground: on a course, a floating wisp could pass for a platform.
+		local shape = if spawn:GetAttribute("Stray") then "Lump" else randomKind()
+		cloud = buildCloud(shape, scale, spot, tell, shimmer)
+	else
+		cloud = buildProp(kind, scale, spot, "Peek", shimmer)
+	end
+	-- the critter's prompt reads like its decoys'
+	local prompt = spawn:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt.ObjectText = HidingSpots.label(kind)
+	end
 	cloud.Name = HuntService.cloudName(spawn, "Critter")
 	cloud.Parent = folder
 	d.cloud = cloud
