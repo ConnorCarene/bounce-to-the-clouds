@@ -424,7 +424,7 @@ end
 -- side. Each stands under open sky: straight up from it is clear of every layer below its own.
 local SKY_SPRINGS = {
 	{ layer = 2, x = -18, z = 0 },
-	{ layer = 3, x = -18, z = 13 },
+	{ layer = 3, x = -30, z = 0 },
 }
 
 local function withCommas(n: number): string
@@ -1154,7 +1154,8 @@ local function buildSkyLayer(layout, root)
 				(cloud.min.Z + cloud.max.Z) / 2
 			),
 			Color = COLORS.cloud,
-			Transparency = 0.45,
+			-- (Layer 3 has a cloud sea there instead: RafterBuilder.)
+			Transparency = if layout.arc then 1 else 0.45,
 			CastShadow = false,
 			Parent = catchClouds,
 		})

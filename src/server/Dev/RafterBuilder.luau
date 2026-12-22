@@ -51,7 +51,7 @@ local BED = Enum.Material.Sand
 local TERRAIN_COLORS = {
 	[Enum.Material.Snow] = Color3.fromRGB(186, 178, 232), -- lilac meadow
 	[Enum.Material.Salt] = Color3.fromRGB(158, 214, 200), -- mint terrace
-	[Enum.Material.Mud] = Color3.fromRGB(160, 174, 236), -- periwinkle garden
+	[Enum.Material.Mud] = Color3.fromRGB(200, 208, 250), -- periwinkle garden
 	[Enum.Material.Limestone] = Color3.fromRGB(178, 170, 206),
 	[Enum.Material.Basalt] = Color3.fromRGB(142, 138, 184),
 	[Enum.Material.Sand] = Color3.fromRGB(176, 226, 228),
@@ -124,7 +124,6 @@ local function beam(a: Vector3, b: Vector3, thick: number, parent: Instance, col
 		Size = Vector3.new(wide or thick, thick, (b - a).Magnitude),
 		CFrame = CFrame.lookAt((a + b) / 2, b, up),
 		Color = color or WOOD,
-		Material = Enum.Material.WoodPlanks,
 		Parent = parent,
 	})
 end
@@ -225,7 +224,7 @@ local function water(layer: Instance)
 			Parent = f,
 		})
 	end
-	disc("Water", lake.r + 1.5, lake.surface, WATER, 0.42).Reflectance = 0.18
+	disc("Water", lake.r + 1.5, lake.surface, Color3.fromRGB(104, 190, 230), 0.3).Reflectance = 0.12
 	-- Slow rings where drops land.
 	for i = 1, 14 do
 		local a, r = rng:NextNumber(0, 2 * math.pi), math.sqrt(rng:NextNumber()) * (lake.r - 12)
@@ -523,7 +522,7 @@ local function greatPrism(layer: Instance)
 	beam(at + Vector3.new(-46, 34, 0), at, 0.8, f, Color3.new(1, 1, 1)).Material = Enum.Material.Neon
 	for i, color in RAINBOW do
 		local dir = Vector3.new(1, -0.1 - i * 0.045, -0.25 + i * 0.06).Unit
-		local ray = beam(at + dir * 5, at + dir * 95, 0.9, f, color)
+		local ray = beam(at + dir * 5, at + dir * 42, 0.9, f, color)
 		ray.Material = Enum.Material.Neon
 		ray.Transparency = 0.62
 		ray.CastShadow = false
@@ -611,7 +610,6 @@ local function dressCourse(layer: Instance)
 				end
 			elseif pad.look == "plank" or pad.look == "rafter" then
 				base.Color = if k % 2 == 0 then WOOD else Color3.fromRGB(226, 192, 154)
-				base.Material = Enum.Material.WoodPlanks
 			elseif pad.color == "deck" then
 				deck(pad, f)
 				base.Color = WOOD_DARK
@@ -853,6 +851,26 @@ local function scenery(layer: Instance)
 	return f
 end
 
+-- The cloud sea under the island: the soft floor that carries you back up (GrayboxBuilder's catch
+-- clouds) is hidden in it.
+local function cloudSea(layer: Instance)
+	local f = folder("CloudSea", layer)
+	local y = layout.returnCloudTop
+	for i = 1, 150 do
+		local a = i * 2.39996
+		local r = 60 + 400 * math.sqrt(i / 150)
+		local d = rng:NextNumber(60, 110)
+		ball(
+			Vector3.new(-40 + math.cos(a) * r, y - d * 0.36, -290 + math.sin(a) * r),
+			d,
+			if i % 3 == 0 then CLOUD_SHADE else CLOUD,
+			f
+		).CastShadow =
+			false
+	end
+	return f
+end
+
 -- Ribbon lines, rain clouds, and the cloud pots at the rainbow's feet.
 local function sky(layer: Instance)
 	local f = folder("Sky", layer)
@@ -969,6 +987,7 @@ function RafterBuilder.build()
 	dressCourse(layer)
 	scenery(layer)
 	sky(layer)
+	cloudSea(layer)
 	return layer
 end
 

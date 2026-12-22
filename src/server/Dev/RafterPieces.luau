@@ -18,13 +18,13 @@ local RafterPieces = {}
 
 -- Outside in. Soft, but clearly a rainbow.
 RafterPieces.RAINBOW = {
-	Color3.fromRGB(246, 128, 142),
-	Color3.fromRGB(250, 172, 116),
-	Color3.fromRGB(252, 222, 128),
-	Color3.fromRGB(142, 218, 156),
-	Color3.fromRGB(122, 200, 240),
-	Color3.fromRGB(140, 154, 238),
-	Color3.fromRGB(194, 150, 234),
+	Color3.fromRGB(244, 104, 124),
+	Color3.fromRGB(250, 156, 92),
+	Color3.fromRGB(252, 214, 104),
+	Color3.fromRGB(116, 208, 138),
+	Color3.fromRGB(96, 186, 240),
+	Color3.fromRGB(120, 136, 238),
+	Color3.fromRGB(182, 130, 232),
 }
 local CLOUD = Color3.fromRGB(250, 251, 255)
 local SEGMENTS = 60
@@ -61,7 +61,6 @@ local function rainbow(kit, layout, parent: Instance)
 				Size = Vector3.new(arc.depth, arc.band + 0.05, (c - a).Magnitude * 1.012 + 0.1),
 				CFrame = CFrame.lookAt((a + c) / 2, c, Vector3.zAxis:Cross((c - a).Unit)),
 				Color = RafterPieces.RAINBOW[b],
-				Transparency = 0.12,
 				Parent = m,
 			})
 		end
