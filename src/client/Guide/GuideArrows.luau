@@ -578,9 +578,11 @@ local function buildHud()
 	glowGui.Parent = player.PlayerGui
 end
 
+local tagOnLeft = false
+
 -- The top and bottom of the screen's free middle, for the disc's centre: under the quest card (or the
--- button row without it), over the pop-up when it's showing.
-local function pointerBand(view: Vector2, half: number): (number, number)
+-- button row without it), over the pop-up when it's showing. `reach` is how far right it and its label go.
+local function pointerBand(view: Vector2, half: number, reach: number): (number, number)
 	local inset = GuiService:GetGuiInset().Y
 	local playerGui = player.PlayerGui
 	local low = inset + 70
@@ -592,7 +594,7 @@ local function pointerBand(view: Vector2, half: number): (number, number)
 		-- The menu tiles, which can sit on a second line under the buttons.
 		local menu = playerGui:FindFirstChild("MenuDock")
 		local dock = menu and menu:FindFirstChild("Dock")
-		if dock and dock:IsA("GuiObject") and dock.Visible then
+		if dock and dock:IsA("GuiObject") and dock.Visible and reach > dock.AbsolutePosition.X - 8 then
 			low = math.max(low, dock.AbsolutePosition.Y + inset + dock.AbsoluteSize.Y + 6)
 		end
 	end
@@ -617,8 +619,6 @@ local function pointerRight(view: Vector2, half: number): number
 	return right
 end
 
-local tagOnLeft = false
-
 local function drawPointer(root: BasePart, now: number)
 	local camera = Workspace.CurrentCamera
 	local target = stop
@@ -636,9 +636,11 @@ local function drawPointer(root: BasePart, now: number)
 	local half = DISC / 2 * pointerScale.Scale
 	local lift = Vector3.new(0, if target.name == "climb" then 1.5 else 5, 0)
 	local seen = camera:WorldToViewportPoint(target.at + lift)
-	local low, high = pointerBand(view, half)
 	-- 125: past the menu tiles down the left side.
-	local lowest, highest = Vector2.new(125, low), Vector2.new(pointerRight(view, half), high)
+	local leftEdge, rightEdge = 125, pointerRight(view, half)
+	local x = if seen.Z > 0 then math.clamp(seen.X, leftEdge, rightEdge) else rightEdge
+	local low, high = pointerBand(view, half, x + half + (if tagOnLeft then 0 else tag.AbsoluteSize.X + 8))
+	local lowest, highest = Vector2.new(leftEdge, low), Vector2.new(rightEdge, high)
 
 	local place: Vector2
 	local way = Vector2.new(0, 1) -- the way the arrow points; y is down
