@@ -83,6 +83,7 @@ export type Data = {
 	abilities: { [string]: boolean }, -- unlocked movement abilities, e.g. Sprint = true (AbilityService)
 	coins: number,
 	feathers: number,
+	goldenFeathers: { [string]: boolean }, -- hidden golden feathers found, by id (FeatherService)
 	-- Climb Log and daily quests (QuestService fills and checks the shape): { main = step id,
 	-- progress, mainDone, daily = { day, ids, progress, done, rerolls, bonus } }
 	quests: { [string]: any },
@@ -108,6 +109,7 @@ local function template(): Data
 		abilities = {},
 		coins = 0,
 		feathers = 0,
+		goldenFeathers = {},
 		quests = {},
 		delivered = 0,
 		firstJoin = now,

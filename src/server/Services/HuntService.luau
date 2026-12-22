@@ -80,6 +80,8 @@ type Dressing = { cloud: Model?, decoys: { Model } }
 
 local rng = Random.new()
 local rolls: { [BasePart]: Roll } = {}
+-- What a spawn's next roll must have (HuntService.preset), kept here so clients can't read it.
+local presets: { [BasePart]: { [string]: any } } = {}
 local dressed: { [BasePart]: Dressing } = {}
 local lastWrongPoke: { [Player]: number } = {}
 
@@ -352,7 +354,7 @@ local function rollFor(spawn: BasePart): Roll
 		-- multiplies the mutation luck on top. Unzoned spawns keep the old rule (SkillLedge luck).
 		local zone = spawn:GetAttribute("RollZone") or spawn:GetAttribute("Zone")
 		-- Any of the layer's species, by rarity; the marker's Species is only a fallback.
-		local force = forcedRoll()
+		local force = forcedRoll() or presets[spawn]
 		local species = (force and force.species)
 			or CritterRoll.pickSpecies(rng, spawn:GetAttribute("Layer") or 1, zone)
 			or spawn:GetAttribute("Species")
@@ -466,7 +468,8 @@ local function moveToHideSpot(spawn: BasePart)
 	local taken = {}
 	for _, other in CollectionService:GetTagged("CritterSpawn") do
 		local home = other:GetAttribute("HomePosition")
-		if other ~= spawn and other:GetAttribute("HideGroup") == group and typeof(home) == "Vector3" then
+		-- Every spawn counts, not just this group's: a Sky Shower star can be sitting on a spot.
+		if other ~= spawn and typeof(home) == "Vector3" then
 			table.insert(taken, home)
 		end
 	end
@@ -527,6 +530,14 @@ function HuntService.dress(spawn: BasePart)
 	local prompt = spawn:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
 		prompt.ObjectText = HidingSpots.label(kind)
+	end
+	-- A Sky Shower star hides in a golden cloud.
+	if spawn:GetAttribute("Shower") then
+		for _, ball in cloud:GetChildren() do
+			if ball:IsA("BasePart") and ball.Color == CLOUD_COLOR then
+				ball.Color = Config.SkyShower.CloudColor
+			end
+		end
 	end
 	cloud.Name = HuntService.cloudName(spawn, "Critter")
 	cloud.Parent = folder
@@ -609,6 +620,13 @@ end
 -- The critter was delivered: its spawn rolls a new one next time.
 function HuntService.forget(spawn: BasePart)
 	rolls[spawn] = nil
+	presets[spawn] = nil
+end
+
+-- Fixes part of what `spawn` rolls ({ mutation = "Sunny" }; see CritterRoll.roll's `force`). Call it
+-- before the marker is tagged CritterSpawn.
+function HuntService.preset(spawn: BasePart, force: { [string]: any })
+	presets[spawn] = force
 end
 
 -- A species' model (ReplicatedStorage.CritterModels, shared by CritterModels), Puff's when it has

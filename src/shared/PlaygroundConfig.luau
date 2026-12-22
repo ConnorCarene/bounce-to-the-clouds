@@ -1,0 +1,125 @@
+--[[
+	PlaygroundConfig: the bounce clouds and golden feathers on the islands, as data
+	(docs/sky-playground.md). src/server/Dev/Playground builds them into Workspace.Playground, and
+	moves each one to the nearest clear ground, so the points here only need to be roughly right.
+
+	Points are { x, z, y? }. x and z are studs from the island's center when the floor has `island`
+	(Daisy), else world studs. y is the ground's height over the floor's `top` (default 0): the
+	builder only accepts ground within `slack` (default 6) of it, so a point never lands on a roof.
+
+	hops: chains of bounce clouds. A player is tossed from each point to the next along a fixed arc and
+	lands beside the next cloud, so they can stop there or carry on. The last point is only a landing.
+	`title` is the sign over the first cloud.
+
+	feathers: { x, z, y?, id }. Each id is saved in data.goldenFeathers, so never reuse or rename one.
+]]
+
+local PlaygroundConfig = {}
+
+export type Point = { [any]: any }
+export type Floor = {
+	layer: number,
+	name: string,
+	island: string?,
+	top: number,
+	hops: { { title: string, points: { Point } } },
+	feathers: { Point },
+}
+
+PlaygroundConfig.Floors = {
+	{
+		layer = 1,
+		name = "Meadow Hills",
+		island = "Daisy",
+		top = 0, -- over the island's own top
+		hops = {
+			{
+				title = "Giant Tree",
+				points = { { -75, 200 }, { -95, 70 }, { -30, 22, y = 32, slack = 9 } },
+			},
+			{
+				title = "North Meadow",
+				points = { { 25, -62, y = 32, slack = 9 }, { 5, -205 }, { -95, -360, slack = 9 } },
+			},
+			{
+				-- Round the six small floating islands off the west side, and back to the north arm.
+				title = "Floating Islands",
+				points = {
+					{ -185, 135 },
+					{ -300, 150, y = -30, slack = 9 },
+					{ -400, -40, y = 10, slack = 9 },
+					{ -330, -120, y = 40, slack = 9 },
+					{ -420, -250, y = -25, slack = 9 },
+					{ -300, -420, y = 60, slack = 9 },
+					{ -230, -560, y = 20, slack = 9 },
+					{ -110, -500 },
+				},
+			},
+		},
+		feathers = {
+			{ -58, 208, id = "L1_Terrace" }, -- in plain sight at the top of the Loop
+			{ 14, -44, y = 36, slack = 9, id = "L1_GiantTree" },
+			{ -314, 40, y = -20, slack = 3, id = "L1_WaterfallCave" },
+			{ 216, 136, slack = 3, id = "L1_LakeLeap" },
+			{ 45, -285, id = "L1_NorthLookout" },
+			{ 105, -435, id = "L1_FarBoulders" },
+			{ -292, 158, y = -30, slack = 9, id = "L1_Floating1" },
+			{ -406, -34, y = 10, slack = 9, id = "L1_Floating2" },
+			{ -320, -112, y = 40, slack = 9, id = "L1_Floating3" },
+			{ -412, -242, y = -25, slack = 9, id = "L1_Floating4" },
+			{ -288, -410, y = 60, slack = 9, id = "L1_Floating5" },
+			{ -222, -552, y = 20, slack = 9, id = "L1_Floating6" },
+		},
+	},
+	{
+		layer = 2,
+		name = "Kite Cliffs",
+		top = 1024,
+		hops = {
+			{
+				-- Round the lower town's rim, past each group of hiding spots.
+				title = "Round the Town",
+				points = {
+					{ -65, -62 },
+					{ -175, -90 },
+					{ -205, -300 },
+					{ -130, -500 },
+					{ 30, -545 },
+					{ 190, -500 },
+					{ 325, -400 },
+					{ 318, -225 },
+					{ 262, -130 },
+					{ 125, -62 },
+				},
+			},
+		},
+		feathers = {
+			{ -45, -45, id = "L2_Landing" },
+			{ -215, -160, id = "L2_DryingGreens" },
+			{ -232, -340, id = "L2_WestStreets" },
+			{ 95, -560, id = "L2_NorthEdge" },
+			{ 335, -420, id = "L2_EastStreets" },
+			{ 262, -471, id = "L2_HiddenCave", cave = true },
+			{ 120, -100, y = 60, id = "L2_LowerTerrace" },
+			{ -165, -380, y = 128, id = "L2_WestTerrace" },
+			{ 125, -500, y = 128, id = "L2_NorthRocks" },
+			{ -130, -365, y = 200, id = "L2_KiteField" },
+			{ 250, -365, y = 200, id = "L2_SailLoft" },
+			{ 53, -420, y = 400, id = "L2_Peak" },
+		},
+	},
+} :: { Floor }
+
+-- The floor an id belongs to.
+function PlaygroundConfig.floorOf(id: string): Floor?
+	for _, floor in PlaygroundConfig.Floors do
+		for _, feather in floor.feathers do
+			if feather.id == id then
+				return floor
+			end
+		end
+	end
+	return nil
+end
+
+return PlaygroundConfig

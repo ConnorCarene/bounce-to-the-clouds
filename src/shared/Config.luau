@@ -130,6 +130,8 @@ Config.Bouncers = {
 	-- The Hill Slide pushes you down it at the slide's SlideSpeed attribute; leaving it, you keep
 	-- this share of that speed.
 	SlideExitKeep = 0.6,
+	-- Played on the bounce clouds' long hops (a Roblox built-in stand-in).
+	HopSound = { Id = "rbxasset://sounds/action_jump.mp3", Volume = 0.6, Pitch = 0.75 },
 }
 
 -- The critter hunt (src/server/Services/HuntService, src/shared/CritterRoll): critters hide at
@@ -339,6 +341,44 @@ Config.Reveal = {
 	BurstByFamily = { Kite = "BurstKite", Drizzle = "BurstDrizzle" },
 	-- Where reveal_riser.wav cuts off, seconds.
 	RiserPeak = 1.42,
+}
+
+-- Sky Showers (src/server/Services/SkyShowerService, src/client/Visuals/SkyShower, docs/sky-playground.md;
+-- design-plan.md §6): every few minutes shooting stars land on the hunt islands, and each one is a
+-- mutated critter hiding in a golden cloud. First to poke it gets it. In Studio, set the Workspace
+-- attribute ShowerNow to true to start one at once (it clears itself).
+Config.SkyShower = {
+	-- Seconds from the server starting to the first shower, then between showers.
+	FirstDelay = 75,
+	Interval = 300,
+	-- The "a Sky Shower is coming" banner shows this long before the first star falls.
+	WarnSeconds = 8,
+	-- Stars per shower, the seconds between them, and how long one takes to fall.
+	Stars = 3,
+	StarGap = 1.5,
+	FallSeconds = 3,
+	-- A star nobody catches fades after this long on the ground, seconds.
+	StaySeconds = 150,
+	-- Where a star lands, by zone. Zones whose climb isn't built yet get none (SkyShowerService).
+	ZoneWeights = { Loop = 30, Spur = 40, Summit = 30 },
+	-- Every star critter has a mutation. These are weights. Its size and species roll at the Summit's
+	-- odds wherever it lands.
+	MutationWeights = { Sunny = 70, Stormy = 25, Rainbow = 4.75, Galaxy = 0.25 },
+	RollZone = "Summit",
+	-- The light beam over a landed star, studs tall.
+	BeamHeight = 260,
+	CloudColor = Color3.fromRGB(255, 219, 120),
+}
+
+-- Golden feathers hidden round the islands (src/shared/PlaygroundConfig lists them,
+-- src/server/Services/FeatherService). Each player finds each one once.
+Config.GoldenFeathers = {
+	-- How often the server checks who is touching one, per second, and how close counts, studs.
+	CheckRate = 6,
+	Range = 6,
+	-- Feathers (the currency) for each one found, and the bonus for finding all of a floor's.
+	Reward = 1,
+	SetReward = 10,
 }
 
 -- Checkpoints on the courses (src/server/Services/CheckpointService, design-plan.md §4 Zones):

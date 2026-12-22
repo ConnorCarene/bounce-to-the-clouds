@@ -246,7 +246,8 @@ local function grab(player: Player, spawn: BasePart)
 	QuestEvents.fire(player, "catch", {
 		layer = spawn:GetAttribute("Layer"),
 		zone = spawn:GetAttribute("Zone"),
-		stray = spawn:GetAttribute("Stray") == true,
+		stray = spawn:GetAttribute("Stray") == true and not spawn:GetAttribute("Shower"),
+		shower = spawn:GetAttribute("Shower"),
 	})
 end
 
