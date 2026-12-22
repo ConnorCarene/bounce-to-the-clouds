@@ -8,7 +8,7 @@ cloud floor, with an invisible wall where the clouds start so players can't walk
 ## What's in the place
 
 - **Ground** (`Workspace.HubGround.Ground`): a solid disc, radius 260, top at y = 0, with the old
-  Baseplate's grey stud look. It holds the plaza, stalls, the plot ring and pens (out to ~195), the
+  Baseplate's grey stud look. It holds the plaza, the NPC stalls ([npc-spots.md](npc-spots.md)), the plot ring and pens (out to ~195), the
   Loop's start pad (~200) and the safe path's landing (~232).
 - **Cloud floor**: the old `Baseplate` (same 2048 x 2048 size and name), now white and smooth with
   its top at y = -0.5, just under the ground disc.
@@ -56,9 +56,10 @@ Connor asked for a nicer floor round the spawn that fits the vibe, plus a few si
 - Paths (cream Cobblestone, each strip a hundredth of a stud apart in height so overlaps don't
   flicker, all under the plaza's and plots' tops): a paved ring round the plaza (r 45) with a rose
   brick border, a ring road in front of the plots (r 112-124) with a spur to each, spokes east,
-  south and west (north is the stalls' backs), a path to the Loop's start pad between Nest12 and
-  Nest01's pen, and paving over the safe path's and fast drop's walk-home lanes.
-- Props: canal-kit street lamps (26) and planters (6), 4 wooden benches on the plaza ring, 4
+  south and west, a spoke at 338 degrees towards the Loop (added 2026-12-22, once the stalls had
+  left that side), a path on to the Loop's start pad between Nest12 and Nest01's pen, and paving
+  over the safe path's and fast drop's walk-home lanes (a layout that has them).
+- Props: canal-kit street lamps (30) and planters (8), 4 wooden benches on the plaza ring, 4
   round flower beds with a little tree, trees and bush clumps by the cloud edge, flower patches.
   Flowers, bushes and leaves don't collide. Props keep clear of pens (footprints worked out from
   Config.Pen, biggest tier), plots, paths, lanes, the Loop start, the home drops and anything
@@ -66,5 +67,5 @@ Connor asked for a nicer floor round the spawn that fits the vibe, plus a few si
 
 Checked: in a playtest no prop overlaps any of the 12 pens; walks from the plaza to the south,
 east and west plots and to the Loop start get through. Seen in screenshots from above and at
-player height. Found in passing: the walk-home lanes end at (24, -18), behind Wendell's stall, so
-a walker following the lane all the way bumps into the stall (from the stall placement, not this).
+player height. (The walk-home lanes used to end behind Wendell's stall. Layer 1 has no
+such lanes any more, and the stall moved on 2026-12-22.)

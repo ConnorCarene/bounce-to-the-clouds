@@ -3,8 +3,8 @@
 	Workspace.HubGround.Decor).
 
 	- A paved ring round the plaza with a rose border, a ring road in front of the twelve nest plots
-	  with a short spur to each, spokes from the plaza east, south and west, a path to the Loop's
-	  start pad, and paving along the safe path's and fast drop's walk-home lanes.
+	  with a short spur to each, spokes from the plaza east, south, west and
+	  north-northwest (to the Loop), a path on to the Loop's start pad, and paving along the safe path's and fast drop's walk-home lanes.
 	- Props from the canal-house kit (street lamps, planters), plus simple wooden benches, round
 	  flower beds with a little tree, trees, bushes and rock clusters out by the cloud edge, and
 	  flower patches, small rocks and mushroom rings over the grass. Trees, bushes, flowers and
@@ -15,7 +15,10 @@
 	below the plaza's and the plots' tops (0.4). Flowers, bushes and leaves don't collide; trunks,
 	lamps, planters and benches do. Every prop keeps clear of the pens (built at run time, so
 	their footprints are worked out here from Config.Pen), the plots, the walk-home lanes, the
-	Loop's start and anything already standing on the ground (stalls, NPCs, showcases).
+	Loop's start and the NPCs' spots (NpcSpots) and anything already standing on the ground (showcases).
+
+	HubDecor.addLoopSpoke() adds just the Loop spoke, with its lamps and planters, to a map whose
+	Decor was built before there was one, and leaves every other prop alone.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +28,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local CanalHouses = require(script.Parent.CanalHouses)
 local NatureKit = require(script.Parent.NatureKit)
+local NpcSpots = require(script.Parent.NpcSpots)
 
 local HubDecor = {}
 
@@ -52,6 +56,11 @@ local PLAZA_RADIUS = 30
 local PLAZA_RING = 45
 local ROAD_INNER, ROAD_OUTER = 112, 124
 local PLOT_FRONT = 140
+-- Spokes from the plaza ring to the ring road, degrees. The last one meets the path to the Loop, so
+-- a new player sees the way there ahead of the spawn.
+local LOOP_SPOKE = 338
+local SPOKES = { 90, 180, 270, LOOP_SPOKE }
+local SPOKE_WIDTH = 10
 
 local rng: Random = Random.new(20261212)
 
@@ -197,13 +206,17 @@ end
 local pathCount = 0
 
 -- A flat paved strip from a to b. Each strip sits a hair higher than the last (up to 0.06 over
--- 0.12), so overlapping strips never share a plane.
-local function slab(name: string, a: Vector3, b: Vector3, width: number, color, parent, noKeep: boolean?)
-	pathCount += 1
-	local top = 0.12 + (pathCount % 7) * 0.01
+-- 0.12), so overlapping strips never share a plane; `fixedTop` sets the height by hand instead.
+local function slab(name: string, a: Vector3, b: Vector3, width: number, color, parent, fixedTop: number?): BasePart
+	local top = fixedTop
+	if not top then
+		pathCount += 1
+		top = 0.12 + (pathCount % 7) * 0.01
+	end
 	local flatA, flatB = Vector3.new(a.X, 0, a.Z), Vector3.new(b.X, 0, b.Z)
 	local length = (flatB - flatA).Magnitude
-	part({
+	table.insert(paths, { a = flatA, b = flatB, half = width / 2 })
+	return part({
 		Name = name,
 		Size = Vector3.new(width, 0.4, length + width * 0.3),
 		CFrame = CFrame.lookAt((flatA + flatB) / 2, flatB) + Vector3.new(0, top - 0.2, 0),
@@ -212,9 +225,21 @@ local function slab(name: string, a: Vector3, b: Vector3, width: number, color, 
 		CastShadow = false,
 		Parent = parent,
 	})
-	if not noKeep then
-		table.insert(paths, { a = flatA, b = flatB, half = width / 2 })
-	end
+end
+
+-- A spoke from the plaza ring to the ring road. The Loop's has its own name and a height none of the
+-- strips it meets there use.
+local function spoke(angle: number, parent: Instance)
+	local loop = angle == LOOP_SPOKE
+	slab(
+		if loop then "LoopSpoke" else "Spoke",
+		polar(angle, PLAZA_RING - 1),
+		polar(angle, ROAD_INNER + 1),
+		SPOKE_WIDTH,
+		COLORS.paver,
+		parent,
+		if loop then 0.15 else nil
+	)
 end
 
 local function polyline(name: string, points: { Vector3 }, width: number, color, parent)
@@ -240,10 +265,10 @@ local function buildPaths(parent: Instance)
 	for i = 0, 11 do
 		slab("PlotSpur", polar(i * 30, ROAD_OUTER - 1), polar(i * 30, PLOT_FRONT + 1), 6, COLORS.paver, folderPaths)
 	end
-	-- Spokes from the plaza ring to the ring road: east, south (behind the spawn) and west. North
-	-- is the stalls' backs and the walk-home lanes.
-	for _, angle in { 90, 180, 270 } do
-		slab("Spoke", polar(angle, PLAZA_RING - 1), polar(angle, ROAD_INNER + 1), 10, COLORS.paver, folderPaths)
+	-- Spokes from the plaza ring to the ring road: east, south (behind the spawn), west and towards
+	-- the Loop.
+	for _, angle in SPOKES do
+		spoke(angle, folderPaths)
 	end
 	-- The path to the Loop's start pad, between Nest12 and Nest01's pen.
 	local graybox = Workspace:FindFirstChild("Graybox")
@@ -252,7 +277,7 @@ local function buildPaths(parent: Instance)
 		local pad = start.Position
 		polyline(
 			"LoopPath",
-			{ polar(338, mid), polar(339, 176), Vector3.new(pad.X, 0, pad.Z) },
+			{ polar(LOOP_SPOKE, mid), polar(339, 176), Vector3.new(pad.X, 0, pad.Z) },
 			6,
 			COLORS.paver,
 			folderPaths
@@ -418,6 +443,30 @@ local function rocks(at: Vector3, parent: Instance)
 	m.Parent = parent
 end
 
+type Try = (p: Vector3, radius: number, margin: number, place: () -> ()) -> ()
+
+-- Two pairs of lamps along a spoke.
+local function spokeLamps(angle: number, try: Try, parent: Instance)
+	for _, r in { 68, 96 } do
+		for _, side in { -1, 1 } do
+			local p = polar(angle, r) + polar(angle + 90, 7.5 * side)
+			try(p, 1, -10, function()
+				CanalHouses.prop("lamp", CFrame.lookAt(p, polar(angle, r)), parent)
+			end)
+		end
+	end
+end
+
+-- Planters either side of a spoke where it leaves the plaza ring.
+local function spokePlanters(angle: number, try: Try, parent: Instance)
+	for _, side in { -1, 1 } do
+		local p = polar(angle, PLAZA_RING + 4) + polar(angle + 90, 7.5 * side)
+		try(p, 2, -10, function()
+			CanalHouses.prop("planter", CFrame.lookAt(p, p + polar(angle, 1)), parent)
+		end)
+	end
+end
+
 local function buildProps(parent: Instance, ignore: { Instance })
 	local props = folder("Props", parent)
 	local placed = 0
@@ -437,15 +486,8 @@ local function buildProps(parent: Instance, ignore: { Instance })
 			CanalHouses.prop("lamp", CFrame.lookAt(p, Vector3.zero), props)
 		end)
 	end
-	for _, angle in { 90, 180, 270 } do
-		for _, r in { 68, 96 } do
-			for _, side in { -1, 1 } do
-				local p = polar(angle, r) + polar(angle + 90, 7.5 * side)
-				try(p, 1, -10, function()
-					CanalHouses.prop("lamp", CFrame.lookAt(p, polar(angle, r)), props)
-				end)
-			end
-		end
+	for _, angle in SPOKES do
+		spokeLamps(angle, try, props)
 	end
 	for _, angle in { 125, 235, 305 } do
 		local p = polar(angle, PLAZA_RING + 3.5)
@@ -455,13 +497,8 @@ local function buildProps(parent: Instance, ignore: { Instance })
 	end
 
 	-- Planters flanking each spoke where it leaves the plaza ring.
-	for _, angle in { 90, 180, 270 } do
-		for _, side in { -1, 1 } do
-			local p = polar(angle, PLAZA_RING + 4) + polar(angle + 90, 7.5 * side)
-			try(p, 2, -10, function()
-				CanalHouses.prop("planter", CFrame.lookAt(p, p + polar(angle, 1)), props)
-			end)
-		end
+	for _, angle in SPOKES do
+		spokePlanters(angle, try, props)
 	end
 
 	-- Benches on the plaza ring, facing the middle.
@@ -557,8 +594,7 @@ local function buildProps(parent: Instance, ignore: { Instance })
 	return placed
 end
 
--- Builds Decor under `root` (Workspace.HubGround, not yet parented). Returns the number of props.
-function HubDecor.build(root: Instance): number
+local function reset()
 	rng = Random.new(20261212)
 	pathCount = 0
 	table.clear(paths)
@@ -566,16 +602,58 @@ function HubDecor.build(root: Instance): number
 	table.clear(spots)
 	table.clear(lanes)
 	collectRects()
+	for _, spot in NpcSpots.SPOTS do
+		table.insert(spots, { at = spot.at, r = spot.clear })
+	end
+end
+
+-- Builds Decor under `root` (Workspace.HubGround, not yet parented). Returns the number of props.
+function HubDecor.build(root: Instance): number
+	reset()
 	local decor = folder("Decor", root)
 	buildPaths(decor)
 	local ignore: { Instance } = { root }
-	for _, name in { "Baseplate", "Terrain", "HubGround" } do
+	for _, name in { "Baseplate", "Terrain", "HubGround", "NPCShowcase", "NPCStalls" } do
 		local found = Workspace:FindFirstChild(name)
 		if found then
 			table.insert(ignore, found)
 		end
 	end
 	return buildProps(decor, ignore)
+end
+
+-- Adds the Loop spoke with its lamps and planters to the Decor already in the place, and nothing
+-- else. Returns the props standing on the spoke (move or remove those by hand), or nil if the spoke
+-- is there already.
+function HubDecor.addLoopSpoke(): { Instance }?
+	local root = Workspace:FindFirstChild("HubGround")
+	local decor = root and root:FindFirstChild("Decor")
+	assert(decor, "Workspace.HubGround.Decor is missing: run HubGround.build()")
+	local folderPaths, props = (decor :: any).Paths, (decor :: any).Props
+	if folderPaths:FindFirstChild("LoopSpoke") then
+		return nil
+	end
+	reset()
+	local inTheWay = {}
+	local a, b = polar(LOOP_SPOKE, PLAZA_RING), polar(LOOP_SPOKE, ROAD_INNER)
+	for _, prop in props:GetChildren() do
+		local cf, size
+		if prop:IsA("Model") then
+			cf, size = prop:GetBoundingBox()
+		else
+			cf, size = prop.CFrame, prop.Size
+		end
+		if segmentDistance(cf.Position, a, b) < SPOKE_WIDTH / 2 + math.min(size.X, size.Z) / 2 then
+			table.insert(inTheWay, prop)
+		end
+	end
+	spoke(LOOP_SPOKE, folderPaths)
+	local function try(_p: Vector3, _radius: number, _margin: number, place: () -> ())
+		place()
+	end
+	spokeLamps(LOOP_SPOKE, try, props)
+	spokePlanters(LOOP_SPOKE, try, props)
+	return inTheWay
 end
 
 return HubDecor
