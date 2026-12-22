@@ -375,7 +375,10 @@ tests[7] = {
 		end
 		-- Under the high end of the first row, where there's headroom.
 		local humanoid, root = character()
-		teleport(Vector3.new(24, standHeight(humanoid, root) + 0.2, -173))
+		-- Start on the ground outside it, long enough for the server to see you there: straight in from
+		-- the island counts as a fall.
+		teleport(Vector3.new(24, standHeight(humanoid, root) + 0.2, -167))
+		task.wait(1)
 		result.jumps = 0
 		for _, z in { -186, -174 } do
 			result.walked = walkGround({ Vector3.new(24, 0, z) })
