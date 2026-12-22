@@ -25,7 +25,8 @@
 	        (the last floor they stood on was above the ground
 	        under it; see Config.Carry.CatchGroundClearance)       -> reason "catchcloud"
 	    (b) outside every RouteZone and SafeZone for
-	        Config.Carry.OffRouteGrace seconds or more            -> reason "offroute"
+	        Config.Carry.OffRouteGrace seconds or more, or landing
+	        from high up on safe ground that has a MaxFallIn      -> reason "offroute"
 	    (c) more than Config.Carry.FallBelowFloor below the layer -> reason "fell"
 	  Dying ("died") and leaving ("left") drop it too. A drop-immunity window (setDropImmune) skips
 	  the checks during launches and teleports.
@@ -323,6 +324,8 @@ local function checkPlayer(player: Player, state: CarryState, now: number)
 	local onSafeGround = inSafeZone(position, state.lastFloorY)
 	if fellIntoCatch then
 		CarryService.dropCritter(player, "catchcloud")
+	elseif Zones.fellIntoSafeZone(position, previousFloorY, floorY) then
+		CarryService.dropCritter(player, "offroute")
 	elseif not onSafeGround and position.Y < layerBaseY(state.spawn) - Config.Carry.FallBelowFloor then
 		CarryService.dropCritter(player, "fell")
 	elseif onSafeGround or Zones.inTagged("RouteZone", position) then

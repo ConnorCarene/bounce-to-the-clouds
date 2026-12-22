@@ -468,11 +468,14 @@ end
 local HUB_SAFE_HALF = NEST_RING_RADIUS + 20
 -- The Loop approach's west edge: past the start pad (its west side is x = -66) and Bramblewick's stall.
 local LOOP_APPROACH_WEST = -90
+-- Landing there from more than this much higher drops the critter, studs: over a jump off the first
+-- stones, well under the 48 of the lowest other stone at that end.
+local LOOP_APPROACH_FALL = 10
 
 -- The ground round the Loop's start pad and under its first stones, past the hub SafeZone's edge, so
 -- walking up to the start and back keeps a carried critter (Connor, 2026-12-22). A fall off the stones
--- still drops it: over their catch cloud that's checked first, and west of it the fall itself is
--- off-route, because a SafeZone with MaxFloorY doesn't count until you're on the ground.
+-- still drops it: over their catch cloud that's checked first, and west of it MaxFallIn
+-- makes the landing count as off-route (the quickest falls beat Config.Carry.OffRouteGrace).
 local function buildLoopApproach(safeZones)
 	for _, cloud in Layouts.Layer1.catchClouds do
 		if cloud.name == "CatchCloud_LoopStones" then
@@ -485,6 +488,7 @@ local function buildLoopApproach(safeZones)
 				1
 			)
 			approach:SetAttribute("MaxFloorY", HUB_BASE + 4.5)
+			approach:SetAttribute("MaxFallIn", LOOP_APPROACH_FALL)
 		end
 	end
 end

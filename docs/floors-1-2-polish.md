@@ -12,7 +12,8 @@ Branch `floors-1-2-polish`, off `floor3-rainbow-rafters`.
 - **Bounce clouds** have blue puffs. White ones on the ground are where critters hide.
 - **Flitwing's** string tail trails behind it.
 - **Safe ground** reaches under the Loop's first stones and round its start pad (`SafeZone_LoopApproach`), so
-  walking up to the start and back keeps a carried critter. Falling off the stones still drops it. To rebuild
+  walking up to the start and back keeps a carried critter. Falling off the stones still drops it
+  (attribute `MaxFallIn`: landing there from over 10 studs up counts as a fall). To rebuild
   only that box: `require(game.ServerScriptService.Server.Dev.GrayboxBuilder).buildLoopApproach()`.
 - Sprint on Shift and the reveal camera that dodges clutter were finished on older branches and missing
   here. Both are in.

@@ -83,6 +83,24 @@ function Zones.inSafeZone(position: Vector3, lastFloorY: number?): boolean
 	return false
 end
 
+-- Whether `position` is in a SafeZone with a MaxFallIn attribute (the ground round the Loop's start) and
+-- the player just came down onto `floorY` from a floor more than that many studs higher. Such a
+-- landing is a fall off the course, however short, so the zone doesn't save the critter.
+function Zones.fellIntoSafeZone(position: Vector3, previousFloorY: number?, floorY: number?): boolean
+	if previousFloorY == nil or floorY == nil then
+		return false
+	end
+	for _, zone in CollectionService:GetTagged("SafeZone") do
+		if zone:IsA("BasePart") and Zones.containsPoint(zone, position) then
+			local maxFall = zone:GetAttribute("MaxFallIn")
+			if maxFall ~= nil and previousFloorY - floorY > maxFall then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- The raycast hit on the floor right under a character, or nil if it's in the air.
 function Zones.floorHit(character: Model, root: BasePart): RaycastResult?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
