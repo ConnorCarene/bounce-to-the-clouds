@@ -205,8 +205,9 @@ local function walkPath(humanoid, root, points, standHeight, surfaceAt)
 	return true
 end
 
--- Layer 1's safe path surface, for older callers.
-local surfaceAt = pathSurface(Layouts.Layer1.safePath.points)
+-- Layer 1's safe path surface, for older callers (nil in layout B, which has no safe path).
+local safePath = Layouts.Layer1.safePath
+local surfaceAt = if safePath then pathSurface(safePath.points) else nil
 
 -- Shared with other Studio tests (CarryTests).
 GrayboxWalk.CLIMB = CLIMB
