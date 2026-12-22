@@ -25,6 +25,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 
 local CanalHouses = require(script.Parent.CanalHouses)
+local MapTidy = require(script.Parent.MapTidy)
 local NatureKit = require(script.Parent.NatureKit)
 
 local IslandBuilder = {}
@@ -771,7 +772,7 @@ local function windmill(cf: CFrame, s: number, parent: Instance)
 		ghost({
 			Name = "Sail",
 			Size = Vector3.new(3.4 * s, 11 * s, 0.2 * s),
-			CFrame = arm * CFrame.new(1.9 * s, 9 * s, -0.5 * s),
+			CFrame = arm * CFrame.new(1.9 * s, 9 * s, -0.7 * s), -- in front of the arm, not flush with it
 			Color = COLORS.sail,
 			Material = Enum.Material.Fabric,
 			Parent = sails,
@@ -1922,7 +1923,19 @@ end
 -- The cloud sea: soft white puffs over the catch clouds, low near the plot ring and big out in the
 -- sea. Its floor is solid: past the hub's Baseplate there's nothing else to land on, and a fall
 -- has to come to rest inside the catch cloud for CheckpointService to see it.
+-- Only a puff's cap shows, so the sea uses few, wide puffs: a cap's radius is about sqrt(rise * d),
+-- and the spacing keeps neighbours touching. (Every puff is drawn in full; the first version's
+-- 2,950 were the plaza's heaviest scenery, 2026-12-22.)
+local SEA_NEAR = 520 -- from the plaza; past this the puffs are bigger and further apart
+local SEA_PUFFS = {
+	near = { spacing = 44, d = { 62, 90 }, rise = { 5, 9 } },
+	far = { spacing = 60, d = { 95, 130 }, rise = { 6, 10 } },
+	stones = { spacing = 9, d = { 8, 13 }, rise = { 3.5, 5 } }, -- under the Loop's first stones
+	lake = { spacing = 30, d = { 48, 78 }, rise = { 5, 10 } },
+}
+
 local function cloudSea(layout, parent: Instance)
+	local seaRng = Random.new(20261222)
 	local sea = folder("CloudSea", parent)
 	local placed = {}
 	for _, name in Islands.Order.Layer1 do
@@ -1936,9 +1949,33 @@ local function cloudSea(layout, parent: Instance)
 		end
 		return false
 	end
+	-- Fills a rectangle with one kind of puff, where `keep` says so.
+	local function fill(kind, minX: number, maxX: number, minZ: number, maxZ: number, keep: (number, number) -> boolean)
+		local x = minX + kind.spacing / 2
+		while x < maxX do
+			local z = minZ + kind.spacing / 2
+			while z < maxZ do
+				if keep(x, z) then
+					local d = seaRng:NextNumber(kind.d[1], kind.d[2])
+					local wobble = kind.spacing * 0.3
+					ball(
+						Vector3.new(
+							x + seaRng:NextNumber(-wobble, wobble),
+							seaRng:NextNumber(kind.rise[1], kind.rise[2]) - d / 2,
+							z + seaRng:NextNumber(-wobble, wobble)
+						),
+						d,
+						if seaRng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
+						sea
+					).CastShadow =
+						false
+				end
+				z += kind.spacing
+			end
+			x += kind.spacing
+		end
+	end
 	for _, cloud in layout.catchClouds do
-		local big = cloud.name == "CatchCloud_Sea"
-		local spacing = if big then 34 else 9
 		local minX, maxX = cloud.min.X, cloud.max.X
 		local minZ, maxZ = cloud.min.Z, cloud.max.Z
 		part({
@@ -1950,54 +1987,40 @@ local function cloudSea(layout, parent: Instance)
 			CastShadow = false,
 			Parent = sea,
 		})
-		local x = minX + spacing / 2
-		while x < maxX do
-			local z = minZ + spacing / 2
-			while z < maxZ do
-				if not (big and underIsland(x, z)) then
-					local d = if big then rng:NextNumber(40, 70) else rng:NextNumber(8, 13)
-					local y = if big then -d / 2 + rng:NextNumber(4, 9) else -d / 2 + rng:NextNumber(3.5, 5)
-					ball(
-						Vector3.new(x + jitter(spacing * 0.35), y, z + jitter(spacing * 0.35)),
-						d,
-						if rng:NextNumber() < 0.3 then COLORS.cloudShade else COLORS.cloud,
-						sea
-					).CastShadow =
-						false
-				end
-				z += spacing
-			end
-			x += spacing
+		if cloud.name == "CatchCloud_Sea" then
+			fill(SEA_PUFFS.near, minX, maxX, minZ, maxZ, function(x, z)
+				return x * x + z * z < SEA_NEAR ^ 2 and not underIsland(x, z)
+			end)
+			fill(SEA_PUFFS.far, minX, maxX, minZ, maxZ, function(x, z)
+				return x * x + z * z >= SEA_NEAR ^ 2 and not underIsland(x, z)
+			end)
+		else
+			fill(SEA_PUFFS.stones, minX, maxX, minZ, maxZ, function()
+				return true
+			end)
 		end
 	end
-	-- The cloud lake inside the crescent: denser, taller puffs (their tops stay under the hop clouds
-	-- at 12), heaped up round the Giant Cloud Mound.
+	-- The cloud lake inside the crescent: taller puffs (their tops stay under the hop clouds at 12),
+	-- heaped up round the Giant Cloud Mound.
 	local lake = layout.lake
 	if lake then
 		local c, radius = lake.center, lake.radius
-		local spacing = 20
-		local x = c.X - radius
-		while x <= c.X + radius do
-			local z = c.Z - radius
-			while z <= c.Z + radius do
-				local d2 = (x - c.X) ^ 2 + (z - c.Z) ^ 2
-				if d2 <= radius * radius and not underIsland(x, z) then
-					local d = rng:NextNumber(34, 60)
-					local top = rng:NextNumber(5, 10)
-					ball(
-						Vector3.new(x + jitter(7), top - d / 2, z + jitter(7)),
-						d,
-						if rng:NextNumber() < 0.35 then COLORS.cloudShade else COLORS.cloud,
-						sea
-					).CastShadow =
-						false
-				end
-				z += spacing
-			end
-			x += spacing
-		end
+		fill(SEA_PUFFS.lake, c.X - radius, c.X + radius, c.Z - radius, c.Z + radius, function(x, z)
+			return (x - c.X) ^ 2 + (z - c.Z) ^ 2 <= radius * radius and not underIsland(x, z)
+		end)
 	end
 	return sea
+end
+
+-- Redoes only floor 1's cloud sea.
+function IslandBuilder.rebuildCloudSea()
+	local layer = Workspace.SkyIslands:FindFirstChild("Layer1_MeadowHills")
+	assert(layer, "build floor 1 first")
+	local old = layer:FindFirstChild("CloudSea")
+	if old then
+		old:Destroy()
+	end
+	return cloudSea(Layouts.Layer1, layer)
 end
 
 -- Clears every bit of terrain in layer 1's sky (above the hub ground), so a rebuild after moving the
@@ -2049,6 +2072,7 @@ function IslandBuilder.build()
 	dressStones(Layouts.Layer1, layer1)
 	cloudSea(Layouts.Layer1, layer1)
 	root.Parent = Workspace
+	MapTidy.run(layer1)
 	return root
 end
 
@@ -3104,6 +3128,46 @@ local function buildPeakRock(layout)
 	end
 end
 
+-- Puffs along the outer edges of the catch clouds' floor, so from above it ends in cloud and not in
+-- a straight line. The Sky Spring's flight column (the gap in the south) stays clear.
+function IslandBuilder.buildLayer2CloudEdge(parent: Instance?)
+	local layout = Layouts.Layer2
+	local layer = parent or Workspace.SkyIslands[layout.folder]
+	local old = layer:FindFirstChild("CloudEdge")
+	if old then
+		old:Destroy()
+	end
+	local edge = folder("CloudEdge", layer)
+	local edgeRng = Random.new(20261222)
+	local y = layout.returnCloudTop
+	local function line(x0: number, z0: number, x1: number, z1: number)
+		local count = math.max(1, math.floor(math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2) / 40))
+		for i = 0, count do
+			local t = i / count
+			local d = edgeRng:NextNumber(60, 100)
+			ball(
+				Vector3.new(
+					x0 + (x1 - x0) * t + edgeRng:NextNumber(-12, 12),
+					y - d * 0.36,
+					z0 + (z1 - z0) * t + edgeRng:NextNumber(-12, 12)
+				),
+				d,
+				if i % 3 == 0 then COLORS.cloudShade else COLORS.cloud,
+				edge
+			).CastShadow =
+				false
+		end
+	end
+	local north, south, southWest = layout.catchClouds[1], layout.catchClouds[2], layout.catchClouds[3]
+	local minX, maxX, minZ, maxZ = north.min.X, north.max.X, north.min.Z, south.max.Z
+	line(minX, minZ, maxX, minZ)
+	line(minX, minZ, minX, maxZ)
+	line(maxX, minZ, maxX, maxZ)
+	line(minX, maxZ, southWest.max.X - 50, maxZ)
+	line(south.min.X + 50, maxZ, maxX, maxZ)
+	return edge
+end
+
 function IslandBuilder.buildLayer2()
 	rng = Random.new(20261215)
 	local layout = Layouts.Layer2
@@ -3188,6 +3252,8 @@ function IslandBuilder.buildLayer2()
 			dressRooftops(layout, course)
 		end
 	end
+	IslandBuilder.buildLayer2CloudEdge(layer)
+	MapTidy.run(layer)
 	return layer
 end
 

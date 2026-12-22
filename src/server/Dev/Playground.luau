@@ -31,6 +31,7 @@ local LAND_BESIDE = 10 -- a hop lands this far short of the next cloud
 
 local SKY = Color3.fromRGB(190, 226, 255)
 local WHITE = Color3.fromRGB(250, 252, 255)
+local PUFF = Color3.fromRGB(150, 206, 255)
 local GOLD = Color3.fromRGB(255, 205, 70)
 
 local params = RaycastParams.new()
@@ -212,7 +213,8 @@ local function bounceCloud(name: string, from: Vector3, target: Vector3, layer: 
 			Shape = Enum.PartType.Ball,
 			Size = Vector3.one * (2.4 + (i % 3) * 0.5),
 			Position = from + Vector3.new(math.cos(a) * PAD_RADIUS, 0.3, math.sin(a) * PAD_RADIUS),
-			Color = WHITE,
+			-- Sky blue, not white: white puffs on the ground are where critters hide.
+			Color = if i % 3 == 0 then WHITE else PUFF,
 			Parent = model,
 		})
 	end
