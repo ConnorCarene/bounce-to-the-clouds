@@ -18,7 +18,7 @@ Connor's design (2026-12-15): train Bounce on a springboard with a timing mini g
 - A ring with a green zone and a gold **Perfect** zone in its middle. A white hand spins from 12 o'clock, clockwise first.
 - **Tap anywhere** (phone), **Space** (PC), a click, or gamepad A while the hand is in the zone:
   - Good or Perfect: +Bounce, streak +1, the hand speeds up ×1.07 (max 360°/s, from 140°/s), turns round, and the zone jumps 100–230° ahead (the first zone starts straight opposite the hand, `StartZoneOffset`). The zone narrows 0.5° a hit (26° to 16° half-width). From a streak of 5 it also creeps towards the hand at 25°/s.
-  - Miss (tapped outside the zone, or the hand swept right past it): streak, speed and zone width reset, and taps are ignored for 0.5 s.
+  - Miss (tapped outside the zone, or the hand swept right past it): streak, speed and zone width reset, and taps are ignored for 0.5 s. The zone moves straight across from the hand (as at the start), so the hand can't sweep through it during that 0.5 s and score a second miss (fixed 2026-12-22).
 - Bounce per hit = 1 × board multiplier × streak multiplier (1 + 0.1 per hit in a row, max ×3) × (Perfect ? 2 : 1), rounded.
 - **Upgrade** button (in the training panel) buys the next tier with Coins; the board is rebuilt in the new look under you. **Stop** ends training. Walking/teleporting away, dying, carrying a critter or a Sky Spring flight also stop it.
 
@@ -55,3 +55,8 @@ Tested 2026-12-15 in Studio: perfect autoplay held a 29-hit streak to ×3.0 and 
 - Good plays a quick two-note rising chime, Perfect a fast arpeggio with sparkle, Miss a soft falling "wah-wah". They were made for this game by `roblox-research/ideas/bounce-to-the-clouds/art/audio/training/make_sounds.py`, so there's no licensing risk. Uploaded as Audio 79021510145658 (good), 80830379532090 (perfect), 126322312420959 (miss). Ids and volumes are in `TrainingConfig.Sounds`; they play in the `SoundService.Training` SoundGroup.
 - New **Settings** button (left, under Index) opens a panel of on/off switches from `src/shared/SettingsConfig.luau`. The first one is **Training sounds**. `SettingsService` saves them in `data.settings` and mirrors them as `Setting_<Key>` player attributes; `SettingsConfig.isOn(player, key)` reads them.
 - Studio-tested: all three sounds load and play on their results; switching Training sounds off stops them and the switch shows OFF.
+
+## Signs and the upgrade animation (2026-12-22)
+
+- Each board's sign is painted in that board's colours (`TrainingConfig.Boards[i].Sign`: plate, trim/text outline, post), with the name and "xN Bounce" on both faces (SurfaceGuis).
+- Buying a tier: the server marks the new board `UpgradedAt`; `src/client/Visuals/SpringboardMotion` grows it out of a cloud poof with confetti and a springy overshoot, then pops the sign up. You hop with the Perfect chime. The Studio `BoardTier` attribute plays it too.
