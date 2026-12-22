@@ -4,7 +4,7 @@
 
 ## What the player gets
 
-- **Sky Shower** (design-plan.md's server-wide event): every 5 minutes a banner warns everyone, then 3 shooting stars land on hiding spots. Each one is a mutated critter in a golden cloud, under a beam with its distance. First to poke it gets it. An uncaught star fades after 150 s, and a dropped one goes back to its spot.
+- **Sky Shower** (design-plan.md's server-wide event): every 5 minutes a banner warns everyone, then 3 shooting stars land on hiding spots. Each one is a mutated critter in a golden cloud, under a beam with its distance. First to poke it gets it. The first star always falls on floor 1, the second on a floor somebody is on right now, the third on any floor reached. An uncaught star fades after 150 s, and a dropped one goes back to its spot.
 - **Bounce clouds:** glowing blue clouds that throw you to the next landmark along a fixed arc, through a golden hoop. You land beside the next cloud, so you can stop or carry on. A carried critter comes along (each arc has a route zone).
   - Daisy: Giant Tree, North Meadow, and Floating Islands (a tour of the six small islands, which couldn't be reached before).
   - Kite Town: Round the Town, a ring past the hiding spots.

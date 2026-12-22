@@ -5,8 +5,9 @@
 
 	- A star is an ordinary hunt spawn that behaves like a stray (attribute Stray: no decoys, gone for
 	  good once delivered) with the attribute Shower naming it. HuntService.preset gives it its mutation.
-	- Stars land on layer 1, and on each higher layer someone in the server has reached. The first
-	  star of a shower always lands on layer 1, so new players can join in. A zone whose climb isn't
+	- The first star of a shower always lands on layer 1, so new players can join in. The second lands
+	  on the layer a random player is on, so whoever is up high has one to chase. The rest land on any
+	  layer someone in the server has reached. A zone whose climb isn't
 	  built yet (its pads have no `from` in Layouts) gets none, because nobody could reach it.
 	- What players see comes from ReplicatedStorage.SkyShower: its attribute StartsAt (server time) is
 	  set when a shower is announced, and it holds one Configuration per star with Position, Layer,
@@ -143,6 +144,31 @@ local function land(star: Configuration, spot: BasePart)
 	end)
 end
 
+-- Which layer a player is on, by height (each layer owns the slice from 100 under its base).
+local function layerOf(player: Player): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local y = if root and root:IsA("BasePart") then root.Position.Y else 0
+	local layer = 1
+	for i, spec in Config.World.Layers do
+		if y > spec.baseY - 100 then
+			layer = i
+		end
+	end
+	return layer
+end
+
+-- The layer star `i` of a shower lands on; `highest` is the top layer anyone here has reached.
+local function layerForStar(i: number, highest: number): number
+	local players = Players:GetPlayers()
+	if i == 1 then
+		return 1
+	elseif i == 2 and #players > 0 then
+		return math.min(layerOf(players[rng:NextInteger(1, #players)]), highest)
+	end
+	return rng:NextInteger(1, highest)
+end
+
 -- Announces a shower and drops its stars. Yields until the last one has landed.
 function SkyShowerService.run()
 	if running then
@@ -160,7 +186,7 @@ function SkyShowerService.run()
 	end
 	highest = math.min(highest, #Config.World.Layers)
 	for i = 1, cfg.Stars do
-		local layer = if i == 1 then 1 else rng:NextInteger(1, highest)
+		local layer = layerForStar(i, highest)
 		local spot, place = pickSpot(layer)
 		if spot then
 			count += 1
