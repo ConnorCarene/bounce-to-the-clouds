@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MutationTextures = require(ReplicatedStorage.Shared.MutationTextures)
+local Species = require(ReplicatedStorage.Shared.Species)
 
 local CritterRoll = {}
 
@@ -171,6 +172,38 @@ end
 function CritterRoll.zoneOdds(zone: string?)
 	local zones = Config.Hunt.Zones
 	return zones[zone or "Loop"] or zones.Loop
+end
+
+-- Picks which of a layer's species a spawn gets, by the zone's Config.Hunt.RarityWeights (the
+-- Loop's when the zone is unknown or nil). comingSoon species are left out. nil if the layer has
+-- no species list.
+function CritterRoll.pickSpecies(rng: Random, layer: number, zone: string?): string?
+	local floor = Species.floor(layer)
+	if not floor then
+		return nil
+	end
+	local byRarity: { [string]: { string } } = {}
+	for _, info in floor.species do
+		if not info.comingSoon then
+			byRarity[info.rarity] = byRarity[info.rarity] or {}
+			table.insert(byRarity[info.rarity], info.name)
+		end
+	end
+	local all = Config.Hunt.RarityWeights
+	local odds = all[zone or "Loop"] or all.Loop
+	local groups, weights = {}, {}
+	for _, rarity in Species.RARITIES do
+		local names, weight = byRarity[rarity.name], odds[rarity.name]
+		if names and weight then
+			table.insert(groups, names)
+			table.insert(weights, weight)
+		end
+	end
+	if #groups == 0 then
+		return nil
+	end
+	local names = groups[weightedPick(rng, weights)]
+	return names[rng:NextInteger(1, #names)]
 end
 
 -- The zone one step harder than `zone` (a stray's odds), or nil if `zone` is already the hardest.

@@ -4,8 +4,8 @@
 
 	Each layer has 8 species (5 Common, then Uncommon, Rare, Epic), all from the layer's home
 	family: Cloud on Meadow Hills, Kite on Kite Cliffs. All have models (Workspace.CritterShowcase).
-	Only Puff and Flitwing have spawns so far; the others are marked comingSoon (shown as
-	"Not in the sky yet" until found). Drop the flag once a spawn has the species' Species attribute.
+	Spawns roll any species on their layer's list, by rarity (CritterRoll.pickSpecies). Mark one
+	comingSoon to keep it out of the sky (the index shows "Not in the sky yet" until found).
 
 	reward: what claiming a complete floor in the index gives (IndexService).
 ]]
@@ -18,7 +18,7 @@ export type SpeciesInfo = {
 	name: string,
 	rarity: Rarity,
 	family: string,
-	comingSoon: boolean?, -- has a model but no spawn yet
+	comingSoon: boolean?, -- never spawns yet
 }
 
 export type Floor = {
@@ -46,13 +46,13 @@ Species.FLOORS = {
 		family = "Cloud",
 		species = {
 			{ name = "Puff", rarity = "Common", family = "Cloud" },
-			{ name = "Drifflet", rarity = "Common", family = "Cloud", comingSoon = true },
-			{ name = "Fluffkin", rarity = "Common", family = "Cloud", comingSoon = true },
-			{ name = "Cloudapillar", rarity = "Common", family = "Cloud", comingSoon = true },
-			{ name = "Moomulus", rarity = "Common", family = "Cloud", comingSoon = true },
-			{ name = "Nimbee", rarity = "Uncommon", family = "Cloud", comingSoon = true },
-			{ name = "Alpuffa", rarity = "Rare", family = "Cloud", comingSoon = true },
-			{ name = "Billowhale", rarity = "Epic", family = "Cloud", comingSoon = true },
+			{ name = "Drifflet", rarity = "Common", family = "Cloud" },
+			{ name = "Fluffkin", rarity = "Common", family = "Cloud" },
+			{ name = "Cloudapillar", rarity = "Common", family = "Cloud" },
+			{ name = "Moomulus", rarity = "Common", family = "Cloud" },
+			{ name = "Nimbee", rarity = "Uncommon", family = "Cloud" },
+			{ name = "Alpuffa", rarity = "Rare", family = "Cloud" },
+			{ name = "Billowhale", rarity = "Epic", family = "Cloud" },
 		},
 		reward = { coins = 500 },
 	},
@@ -62,13 +62,13 @@ Species.FLOORS = {
 		family = "Kite",
 		species = {
 			{ name = "Flitwing", rarity = "Common", family = "Kite" },
-			{ name = "Ribboneel", rarity = "Common", family = "Kite", comingSoon = true },
-			{ name = "Diamondback", rarity = "Common", family = "Kite", comingSoon = true },
-			{ name = "Dachsock", rarity = "Common", family = "Kite", comingSoon = true },
-			{ name = "Skirrel", rarity = "Common", family = "Kite", comingSoon = true },
-			{ name = "Deltaray", rarity = "Uncommon", family = "Kite", comingSoon = true },
-			{ name = "Frillow", rarity = "Rare", family = "Kite", comingSoon = true },
-			{ name = "Drakite", rarity = "Epic", family = "Kite", comingSoon = true },
+			{ name = "Ribboneel", rarity = "Common", family = "Kite" },
+			{ name = "Diamondback", rarity = "Common", family = "Kite" },
+			{ name = "Dachsock", rarity = "Common", family = "Kite" },
+			{ name = "Skirrel", rarity = "Common", family = "Kite" },
+			{ name = "Deltaray", rarity = "Uncommon", family = "Kite" },
+			{ name = "Frillow", rarity = "Rare", family = "Kite" },
+			{ name = "Drakite", rarity = "Epic", family = "Kite" },
 		},
 		reward = { coins = 25_000 }, -- x50 per floor, like income (Config.Economy)
 	},

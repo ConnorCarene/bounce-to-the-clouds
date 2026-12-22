@@ -24,7 +24,7 @@ Eight per floor, each floor its home family. The six launch critters are Common;
 | Meadow Hills | Cloud | Puff, Drifflet, Fluffkin, Cloudapillar, Moomulus, Nimbee, Alpuffa, Billowhale |
 | Kite Cliffs | Kite | Flitwing, Ribboneel, Diamondback, Dachsock, Skirrel, Deltaray, Frillow, Drakite |
 
-Only Puff and Flitwing have spawns. The others are `comingSoon = true` and show "Not in the sky yet" until found; drop the flag when a spawn gets their `Species` attribute. Family shows as a labelled badge on each card and floor tab (never a colour, so it can't clash with rarity).
+Every spawn rolls one of its layer's eight species by rarity (`CritterRoll.pickSpecies`, odds in `Config.Hunt.RarityWeights`). Mark a species `comingSoon = true` to keep it from spawning; it shows "Not in the sky yet" until found. Family shows as a labelled badge on each card and floor tab (never a colour, so it can't clash with rarity).
 
 **Models:** `CritterModels.share()` (server, at start) copies each species' model into `ReplicatedStorage.CritterModels`, from `ServerStorage.CritterModels` or else `Workspace.CritterShowcase`, made inert. The cards and silhouettes draw those, so a ??? shows the real critter's shape (the server sends unfound species' model name as `shape`, never as text). Side effect: the catch reveal now shows a Flitwing as a Flitwing instead of a Puff. The picture camera fits the model's bounding sphere to the narrower side of its frame.
 
@@ -36,7 +36,7 @@ Only Puff and Flitwing have spawns. The others are `comingSoon = true` and show 
 
 ## Rewards (stub)
 
-Claiming a complete floor adds Coins to `data.coins`: Meadow Hills 500, Kite Cliffs 1,500. One claim per floor. **Nothing spends Coins yet**, and until the comingSoon species get spawns no floor can be completed in normal play.
+Claiming a complete floor adds Coins to `data.coins`: Meadow Hills 500, Kite Cliffs 1,500. One claim per floor. **Nothing spends Coins yet**.
 
 ## Studio
 

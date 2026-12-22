@@ -160,6 +160,13 @@ Config.Hunt = {
 		Spur = { SizeWeights = { 35, 32, 20, 10, 3, 0.6, 0.12, 0.024 }, MutationLuck = 2, Decoys = 3, Feathers = 2 },
 		Summit = { SizeWeights = { 25, 30, 25, 14, 6, 1.2, 0.24, 0.05 }, MutationLuck = 3, Decoys = 2, Feathers = 3 },
 	},
+	-- Which species a spawn rolls: the odds of each rarity by zone, in percent. Species of the same
+	-- rarity on the floor (src/shared/Species) share its odds; a rarity the floor lacks is skipped.
+	RarityWeights = {
+		Loop = { Common = 70, Uncommon = 20, Rare = 8, Epic = 2 },
+		Spur = { Common = 55, Uncommon = 27, Rare = 13, Epic = 5 },
+		Summit = { Common = 40, Uncommon = 32, Rare = 19, Epic = 9 },
+	},
 	-- Zone order, easiest first. A stray rolls one zone up from where it hides.
 	ZoneOrder = { "Loop", "Spur", "Summit" },
 	-- Stray critters (src/server/Services/StrayService, design-plan.md §4 "Stray critters"): rare

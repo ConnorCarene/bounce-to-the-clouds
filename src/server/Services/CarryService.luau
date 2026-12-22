@@ -8,7 +8,7 @@
 	- Grab: a "Poke" ProximityPrompt on each CritterSpawn marker (which sits in the critter's
 	  cloud). The server checks the player is within Config.Carry.GrabRange and not already
 	  carrying. One critter at a time. Its clouds are gone until the critter respawns there.
-	- Carry: the Puff model at the caught size and colours rides above the player's head (a
+	- Carry: the critter's model at the caught size and colours rides above the player's head (a
 	  placeholder ball if the place has no Puff model).
 	- Deposit (layout B): a cloud mailbox by each zone's landing terrace (tag DepositBox, built by
 	  GrayboxBuilder). Standing at one (Config.Carry.DepositRange) or using its prompt while carrying
@@ -228,9 +228,9 @@ local function grab(player: Player, spawn: BasePart)
 		toast(player, reason or "You can't carry more critters")
 		return
 	end
-	local species = spawn:GetAttribute("Species") or "Critter"
 	setSpawnAvailable(spawn, false)
 	local roll = HuntService.catch(player, spawn)
+	local species = roll.species
 	carrying[player] = {
 		spawn = spawn,
 		species = species,

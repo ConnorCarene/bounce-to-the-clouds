@@ -11,14 +11,15 @@
 	  and shows one tell (Config.Hunt.Tells): a twitching nub, feet poking out, or floating z's. A
 	  mutated critter's cloud glints now and then. Decoys get a random bucket size and no tell.
 	  The tells are animated on each player's device (src/client/Critters/CloudDisguise).
-	- Roll: the critter is rolled when it first appears (CritterRoll.roll) and the roll stays on the
-	  server, so nobody can read it off the cloud. A dropped critter comes back with the same roll;
-	  a delivered one is forgotten, and its spawn rolls a new one.
+	- Roll: the critter is rolled when it first appears: its species from the layer's list, by the
+	  zone's rarity odds (CritterRoll.pickSpecies), then its size and mutation (CritterRoll.roll).
+	  The roll stays on the server, so nobody can read it off the cloud. A dropped critter comes
+	  back with the same roll; a delivered one is forgotten, and its spawn rolls a new one.
 	- Poke a decoy: it puffs away ("Just a cloud..."), the player can't poke again for
 	  Config.Hunt.WrongPokeCooldown, and it reforms somewhere else later.
 	- Catch: every cloud at the spawn puffs away, and Remotes.CatchReveal tells every client what
 	  was caught, where (src/client/Critters/CatchReveal plays it). The carried critter is a copy of
-	  the Puff model at its size and mutation colours.
+	  its species' model (Puff's if it has none) at its size and mutation colours.
 
 	The Puff model is read from ServerStorage.Puff and copied to ReplicatedStorage.CritterModels
 	so clients can show it. Without it, the carry falls back to CarryService's placeholder ball.
@@ -32,6 +33,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local Species = require(ReplicatedStorage.Shared.Species)
 
 type Roll = CritterRoll.Roll
 
@@ -239,7 +241,7 @@ local function randomKind(): string
 	return if rng:NextNumber() < Config.Hunt.WispChance then "Wisp" else "Lump"
 end
 
--- Reads a Studio test string such as "Giant Rainbow", "Big surprise" or "Tiny none" into the
+-- Reads a Studio test string such as "Giant Rainbow Nimbee", "Big surprise" or "Tiny none" into the
 -- `force` table CritterRoll.roll takes. Also used by PenService's PenGive.
 function HuntService.parseForce(text: string): { [string]: any }
 	local force: { [string]: any } = {}
@@ -247,6 +249,13 @@ function HuntService.parseForce(text: string): { [string]: any }
 		for i, size in CritterRoll.SIZES do
 			if string.lower(size.name) == word then
 				force.size = i
+			end
+		end
+		for _, floor in Species.FLOORS do
+			for _, info in floor.species do
+				if string.lower(info.name) == word then
+					force.species = info.name
+				end
 			end
 		end
 		for name in CritterRoll.MUTATIONS do
@@ -263,7 +272,7 @@ function HuntService.parseForce(text: string): { [string]: any }
 	return force
 end
 
--- Studio only: the Workspace attribute HuntForce, e.g. "Giant Rainbow" or "Big surprise".
+-- Studio only: the Workspace attribute HuntForce, e.g. "Giant Rainbow Nimbee" or "Big surprise".
 local function forcedRoll(): { [string]: any }?
 	if not RunService:IsStudio() then
 		return nil
@@ -278,15 +287,20 @@ end
 local function rollFor(spawn: BasePart): Roll
 	local roll = rolls[spawn]
 	if not roll then
-		local species = spawn:GetAttribute("Species") or "Critter"
 		-- Zoned spawns roll their zone's odds (RollZone: a stray rolls one zone up); LuckBoost
 		-- multiplies the mutation luck on top. Unzoned spawns keep the old rule (SkillLedge luck).
 		local zone = spawn:GetAttribute("RollZone") or spawn:GetAttribute("Zone")
+		-- Any of the layer's species, by rarity; the marker's Species is only a fallback.
+		local force = forcedRoll()
+		local species = (force and force.species)
+			or CritterRoll.pickSpecies(rng, spawn:GetAttribute("Layer") or 1, zone)
+			or spawn:GetAttribute("Species")
+			or "Puff"
 		if zone then
-			roll = CritterRoll.rollZone(rng, species, zone, forcedRoll(), spawn:GetAttribute("LuckBoost"))
+			roll = CritterRoll.rollZone(rng, species, zone, force, spawn:GetAttribute("LuckBoost"))
 		else
 			local luck = if spawn:GetAttribute("SkillLedge") then Config.Hunt.SkillLedgeLuck else 1
-			roll = CritterRoll.roll(rng, species, luck, forcedRoll())
+			roll = CritterRoll.roll(rng, species, luck, force)
 		end
 		rolls[spawn] = roll
 	end
@@ -516,28 +530,31 @@ function HuntService.forget(spawn: BasePart)
 	rolls[spawn] = nil
 end
 
--- The critter model template (ReplicatedStorage.CritterModels.Puff), or nil if the place has none.
--- Every species uses Puff until the other critters are modelled.
-function HuntService.template(): Model?
-	return template
+-- A species' model (ReplicatedStorage.CritterModels, shared by CritterModels), Puff's when it has
+-- none or no species is given, or nil if the place has neither.
+function HuntService.template(species: string?): Model?
+	local models = ReplicatedStorage:FindFirstChild("CritterModels")
+	local own = species and models and models:FindFirstChild(species)
+	return if own and own:IsA("Model") then own else template
 end
 
--- The carried critter: the Puff model at its size and colours, welded above the player's head and
+-- The carried critter: its species' model at its size and colours, welded above the player's head and
 -- facing back toward the camera. nil if there's no Puff model in the place.
 function HuntService.makeCarriedVisual(player: Player, roll: Roll, root: BasePart): Model?
-	if not template then
+	local source = HuntService.template(roll.species)
+	if not source then
 		return nil
 	end
-	local model = template:Clone()
+	local model = source:Clone()
 	model.Name = "CarriedCritter"
 	local carried = math.min(CritterRoll.SIZES[roll.size].scale, Config.Hunt.CarryMaxScale or math.huge)
-	model:ScaleTo(template:GetScale() * carried * Config.Hunt.CarryScale)
+	model:ScaleTo(source:GetScale() * carried * Config.Hunt.CarryScale)
 	CritterRoll.applyMutation(model, roll.mutation)
 	model:PivotTo(
 		root.CFrame
 			* CFrame.new(0, root.Size.Y / 2 + 2.4, 0)
 			* CFrame.Angles(0, math.pi, 0)
-			* template:GetPivot().Rotation
+			* source:GetPivot().Rotation
 	)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
