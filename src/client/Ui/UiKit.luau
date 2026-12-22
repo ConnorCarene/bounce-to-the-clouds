@@ -436,7 +436,7 @@ local DOCK_TILE = 64
 -- On a phone the tiles shrink to 48 px and show only their icon, drawn larger.
 local DOCK_PHONE_SCALE = 0.75
 local DOCK_PHONE_ICON = 1.3
-local DOCK_NARROW = 720
+local DOCK_NARROW = 780
 local dock: Frame? = nil
 
 local function getDock(): Frame
@@ -444,6 +444,7 @@ local function getDock(): Frame
 	if existing then
 		return existing
 	end
+	local player = Players.LocalPlayer
 	local gui = UiKit.screen("MenuDock")
 	local frame = make("Frame", { Name = "Dock", AutomaticSize = Enum.AutomaticSize.XY, Parent = gui })
 	local scale = make("UIScale", { Parent = frame })
@@ -452,12 +453,14 @@ local function getDock(): Frame
 	local current = Vector2.new(1280, 720)
 	local function place()
 		local view = current
+		-- On a phone the bounce minigame needs this space.
+		frame.Visible = not (UiKit.isPhone(view) and player:GetAttribute("Training") == true)
 		if UiKit.isPhone(view) then
 			scale.Scale = DOCK_PHONE_SCALE
 			layout.FillDirection = Enum.FillDirection.Horizontal
 			layout.Padding = UDim.new(0, 14)
-			-- Top right, clear of the pads' labels. A narrow phone has no room beside the Plot and
-			-- Spawn keys, so there the tiles drop below them.
+			-- Top right, clear of the pads' labels. Most phones have no room beside the Plot,
+			-- Spawn and Drop keys, so there the tiles drop below them.
 			frame.AnchorPoint = Vector2.new(1, 0)
 			frame.Position = UDim2.new(1, -13, 0, if gui.AbsoluteSize.X < DOCK_NARROW then 66 else 8)
 		else
@@ -470,12 +473,13 @@ local function getDock(): Frame
 			frame.Position = if tablet then UDim2.new(0, 16, 0.4, 0) else UDim2.new(0, 16, 1, -24)
 		end
 	end
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	gui.Parent = player:WaitForChild("PlayerGui")
 	UiKit.onViewport(function(view: Vector2)
 		current = view
 		place()
 	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	player:GetAttributeChangedSignal("Training"):Connect(place)
 	return frame
 end
 
