@@ -15,26 +15,26 @@ local function track(id: number, name: string, volume: number): Track
 end
 
 -- One playlist per floor, in Config.World.Layers order. volume evens out how loud the recordings
--- are; Volume below sets how loud the music is as a whole. A floor without a list of its own
+-- are (each matched to the same mean PlaybackLoudness in Studio); Volume below sets how loud the music is as a whole. A floor without a list of its own
 -- plays the list of the floor under it.
 MusicConfig.Floors = {
 	-- Meadow Hills and the plaza (spring): light acoustic guitar.
 	{
-		track(9038762201, "Lazy Daisy", 0.5),
-		track(9038762538, "Easy Uke", 0.5),
+		track(9038762201, "Lazy Daisy", 0.75),
+		track(9038762538, "Easy Uke", 0.62),
 		track(9038762594, "Sunflower Song", 0.5),
 	},
 	-- Kite Cliffs (autumn): mellow folk guitar.
 	{
-		track(1841536714, "Hazy Guitar", 0.5),
-		track(1841536799, "Silver Heather", 0.5),
-		track(1841536650, "Out on the Lake", 0.5),
+		track(1841536714, "Hazy Guitar", 0.6),
+		track(1841536799, "Silver Heather", 0.4),
+		track(1841536650, "Out on the Lake", 0.52),
 	},
 	-- Rainbow Rafters (after the rain): crystal bowls and soft guitar.
 	{
-		track(9038244687, "The Other Side of the Rainbow", 0.5),
-		track(9038245632, "Dreams of Glass", 0.5),
-		track(9038245085, "Pagoda in the Rain", 0.5),
+		track(9038244687, "The Other Side of the Rainbow", 0.32),
+		track(9038245632, "Dreams of Glass", 0.46),
+		track(9038245085, "Pagoda in the Rain", 0.6),
 	},
 } :: { { Track } }
 
