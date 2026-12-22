@@ -592,6 +592,7 @@ CritterRigs.SPECIES = {
 	-- (built by build_critters_drizzle.py).
 
 	-- high, slow hops
+	-- hops: its feet and thighs leave the ground with the body
 	Puddlehop = {
 		gait = "biped",
 		stepHz = 1.8,
@@ -605,7 +606,9 @@ CritterRigs.SPECIES = {
 				hinge = B(0.89, -0.1, 0.3),
 				phase = 0,
 				amp = 0.18,
-				lift = 0.14,
+				lift = 0.06,
+				tilt = 8,
+				attach = "body",
 			},
 			Puddlehop_FootR = {
 				kind = "leg",
@@ -613,7 +616,9 @@ CritterRigs.SPECIES = {
 				hinge = B(-0.89, -0.1, 0.3),
 				phase = 0,
 				amp = 0.18,
-				lift = 0.14,
+				lift = 0.06,
+				tilt = 8,
+				attach = "body",
 			},
 			Puddlehop_ArmL = {
 				kind = "leg",
@@ -791,7 +796,7 @@ CritterRigs.SPECIES = {
 				roll = 8,
 				pitch = 6,
 				hz = 0.5,
-				trail = 14,
+				trail = -14, -- it hangs down, so back is negative
 				attach = "body",
 			},
 		},
