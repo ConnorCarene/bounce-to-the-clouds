@@ -334,9 +334,10 @@ local function card(
 	keyRow(frame, width, looks)
 end
 
-local function iconArt(name: string, color: Color3?, color2: Color3?): (Frame) -> ()
+-- `most` keeps the icon inside a narrow card when the picture is tall.
+local function iconArt(name: string, color: Color3?, color2: Color3?, most: number?): (Frame) -> ()
 	return function(thumb: Frame)
-		UiKit.icon(name, math.floor(m.art * 0.66), color, color2, {
+		UiKit.icon(name, math.min(math.floor(m.art * 0.66), most or math.huge), color, color2, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Parent = thumb,
@@ -347,6 +348,10 @@ end
 local function critterArt(critter: ShopConfig.Bought): (Frame) -> ()
 	return function(thumb: Frame)
 		local view = CritterView.picture(critter.species, critter.mutation, { fill = 0.95 })
+		-- Square, or a tall picture cuts off the sides of wide critters.
+		view.AnchorPoint = Vector2.new(0.5, 0.5)
+		view.Position = UDim2.fromScale(0.5, 0.5)
+		make("UIAspectRatioConstraint", { Parent = view })
 		view.Parent = thumb
 	end
 end
@@ -488,7 +493,7 @@ local function giftCard(parent: Instance, x: number, y: number, width: number)
 		x,
 		y,
 		width,
-		iconArt("gift"),
+		iconArt("gift", nil, nil, 145),
 		"Daily gift",
 		Income.format(gift.coins) .. " Coins,\nfree every day",
 		{
@@ -759,10 +764,11 @@ local function build()
 	-- One row of cards on a big screen: taller cards, so the window isn't half empty.
 	if m == METRICS.desktop and not (tab == "Deals" and packOpen) then
 		m = table.clone(m)
-		m.art = if tab == "Deals" then 220 else 250
+		m.art = if tab == "Deals" then 270 else 325
 		m.name = if tab == "Deals" then 21 else 26
 		m.body = if tab == "Deals" then 17 else 20
-		m.cardH = 440
+		-- Deals has a line of text under its cards.
+		m.cardH = if tab == "Deals" then 494 else 520
 	end
 	local height = DRAW[tab](inner, width)
 	m = usual
