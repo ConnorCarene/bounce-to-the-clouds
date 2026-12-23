@@ -97,6 +97,7 @@ function GoldenFeathers.start()
 		end
 		return nil
 	end
+	task.spawn(FeatherCutscene.preload)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenFeatherFound") :: RemoteEvent
 	remote.OnClientEvent:Connect(function(id: string, floor: string, count: number, total: number, bonus: number)
 		FeatherCutscene.play({ model = modelOf(id), floor = floor, count = count, total = total, bonus = bonus })

@@ -18,7 +18,7 @@ About 1.7 seconds, on the finder's own screen only. Code: `src/client/Visuals/Fe
 
 ## Sounds
 
-Made from scratch by `synth_feather_sounds.py` (project files `art/audio/feather/`): grab, rise, reveal, set, bank. They need uploading to Roblox; put the ids in `Config.GoldenFeathers.Sounds`. Until then the same moments play on the training chime.
+Made from scratch by `synth_feather_sounds.py` (project files `art/audio/feather/`): grab, rise, reveal, set, bank. Uploaded 2026-12-23; the ids are in `Config.GoldenFeathers.Sounds`. A sound with an empty id plays the same moment on the training chime.
 
 ## Trying it in Studio
 

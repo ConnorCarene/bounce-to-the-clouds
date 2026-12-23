@@ -16,6 +16,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -630,6 +631,22 @@ local function takeStage(humanoid: Humanoid, root: BasePart, now: number): Stage
 end
 
 ---------------------------------------------------------------------------------------------------
+
+-- Loads the sounds ahead, so the first find isn't out of step with its picture.
+function FeatherCutscene.preload()
+	local sounds = {}
+	for _, spec in SOUNDS do
+		if spec.id ~= "" then
+			local sound = Instance.new("Sound")
+			sound.SoundId = spec.id
+			table.insert(sounds, sound)
+		end
+	end
+	ContentProvider:PreloadAsync(sounds)
+	for _, sound in sounds do
+		sound:Destroy()
+	end
+end
 
 -- Ends the one that's playing, at once.
 function FeatherCutscene.stop()
