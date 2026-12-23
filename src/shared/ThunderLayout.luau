@@ -320,7 +320,7 @@ end
 do
 	local west = anvil[3]
 	local corners = {
-		v(west[1] - west[3] + 6, 0, west[2]),
+		v(west[1] - west[3] + 1, 0, west[2]),
 		v(-242, 0, -312),
 		v(-122, 0, -226),
 		v(-248, 0, -140),

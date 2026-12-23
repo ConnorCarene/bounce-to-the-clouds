@@ -149,7 +149,7 @@ PlaygroundConfig.Floors = {
 			{
 				-- From the landing round the west of the kettle to the far meadow.
 				title = "Round the Kettle",
-				points = { { -52, -48 }, { -128, -100 }, { -158, -225 }, { -140, -345 }, { -62, -415 } },
+				points = { { -45, -100 }, { -112, -135 }, { -158, -225 }, { -140, -345 }, { -62, -415 } },
 			},
 		},
 		feathers = {

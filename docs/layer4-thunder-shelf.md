@@ -41,5 +41,6 @@ Common: Boomlet, Zaprat, Sparkram, Wattbat, Ohmster. Uncommon: Zebolt. Rare: Boo
 - `ServerStorage.ThunderKit` (scenery), `ServerStorage.HidingSpots` (Drum, StormJar, Kettle).
 - `src/client/Dev/ThunderTests.luau`: set the LocalPlayer attribute `ThunderTestRun` in a playtest.
 
-Terrain colours are global in Roblox. This floor uses LeafyGrass, Ground, Pavement, Slate and Asphalt:
-don't use those on another floor without checking the colour.
+Terrain colours are global in Roblox. This floor uses Concrete, Asphalt and Slate:
+don't use those in another floor's terrain. The free ones left are Glacier, Ice, CrackedLava, Brick and WoodPlanks.
+Run `Playground.build(4)` as a separate command after `buildAll()`: in one go it misses the new ground.

@@ -40,20 +40,19 @@ local SEED = 20261223
 local rng = Random.new(SEED)
 
 -- A terrain material's colour is global (Terrain:SetMaterialColor), so this layer's ground is made of
--- materials no other layer's terrain uses (RafterBuilder has the list for layer 3).
+-- materials no other terrain uses. Taken: Grass, Rock, Sandstone, Cobblestone (floors 1 and 2),
+-- LeafyGrass and Ground (floor 2's autumn), Pavement (MapTidy's verges), RafterBuilder's six.
 local GROUND = {
-	Moss = Enum.Material.LeafyGrass,
-	Cellar = Enum.Material.Ground,
-	Rack = Enum.Material.Pavement,
+	Moss = Enum.Material.Concrete,
+	Cellar = Enum.Material.Asphalt,
+	Rack = Enum.Material.Asphalt,
 }
 local CLIFF = Enum.Material.Slate
-local SPIRE = Enum.Material.Asphalt
+local SPIRE = Enum.Material.Slate
 local TERRAIN_COLORS = {
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(84, 168, 150), -- teal moss
-	[Enum.Material.Ground] = Color3.fromRGB(176, 148, 190), -- heather
-	[Enum.Material.Pavement] = Color3.fromRGB(196, 176, 214), -- pale plum
+	[Enum.Material.Concrete] = Color3.fromRGB(84, 168, 150), -- teal moss
+	[Enum.Material.Asphalt] = Color3.fromRGB(184, 160, 204), -- heather
 	[Enum.Material.Slate] = Color3.fromRGB(120, 100, 146),
-	[Enum.Material.Asphalt] = Color3.fromRGB(96, 80, 122),
 }
 
 local WOOD = Color3.fromRGB(201, 155, 115)
@@ -212,6 +211,8 @@ local function ground(layer: Instance)
 		repaint(Vector3.new(lo.X, island.top - 12, lo.Z), top, kit.materials.grass, GROUND[name])
 		kit.cloudBanks(island, folder(name, layer))
 	end
+	-- (Grass that runs on down the sides is cliff here.)
+	repaint(lo, hi, kit.materials.grass, CLIFF)
 	repaint(lo, hi, kit.materials.cliff, CLIFF)
 	repaint(lo, hi, kit.materials.spire, SPIRE)
 end
@@ -526,24 +527,65 @@ local function dressCourse(layer: Instance)
 					end
 				end
 			elseif pad.look == "storm" then
-				-- A flat-topped storm cloud: the pad's own block, hidden among balls just under its top.
-				base.Color = STORM_LIGHT
-				base.CastShadow = false
+				-- A storm cloud with a flat top: layer 3's cloud cushion in plum, on a clump of puffs.
+				local scale = math.max(pad.sx, pad.sz) / 3.5
+				local cushion = place(
+					"Cushion",
+					CFrame.new(at - Vector3.new(0, 1.1 * scale, 0)) * CFrame.Angles(0, (k % 4) * math.pi / 2, 0),
+					scale,
+					f,
+					nil,
+					"RaftersKit"
+				)
+				if cushion then
+					base.Transparency = 1
+					base.CastShadow = false
+					for _, p in cushion:GetDescendants() do
+						if p:IsA("BasePart") then
+							p.Color = if string.find(p.Name, "Outline")
+								then STORM_DARK
+								elseif string.find(p.Name, "FBFCFF") then STORM_LIGHT
+								else STORM
+						end
+					end
+				else
+					base.Color = STORM_LIGHT
+				end
 				local m = model(pad.name .. "Cloud", f)
-				for i = 1, 8 do
-					local a = i / 8 * 2 * math.pi
-					local d = pad.sx * rng:NextNumber(0.42, 0.55)
+				for i = 1, 5 do
+					local a = i / 5 * 2 * math.pi
+					local d = pad.sx * rng:NextNumber(0.5, 0.62)
+					local drop = 0.75 * scale + d * 0.4
 					ball(
-						at + Vector3.new(math.cos(a) * pad.sx * 0.42, -d / 2 - 0.05, math.sin(a) * pad.sz * 0.42),
+						at + Vector3.new(math.cos(a) * pad.sx * 0.3, -drop, math.sin(a) * pad.sz * 0.3),
 						d,
-						if i % 2 == 0 then STORM else STORM_LIGHT,
+						if i % 2 == 0 then STORM else STORM_DARK,
 						m
 					).CastShadow =
 						false
 				end
-				ball(at - Vector3.new(0, pad.sx * 0.46, 0), pad.sx * 0.8, STORM_DARK, m).CastShadow = false
 			elseif pad.look == "plank" or pad.look == "shelf" then
 				base.Color = if k % 2 == 0 then WOOD else WOOD_LIGHT
+				-- Two boards on top with a groove between, and battens across the ends.
+				local lengthwise = pad.sx >= pad.sz
+				local long, wide = math.max(pad.sx, pad.sz), math.min(pad.sx, pad.sz)
+				local turn = CFrame.new(at) * CFrame.Angles(0, if lengthwise then 0 else math.pi / 2, 0)
+				for _, side in { -1, 1 } do
+					ghost({
+						Name = "Board",
+						Size = Vector3.new(long + 0.3, 0.2, wide / 2 - 0.1),
+						CFrame = turn * CFrame.new(0, -0.08, side * wide / 4),
+						Color = if k % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(226, 192, 154),
+						Parent = f,
+					})
+					ghost({
+						Name = "Batten",
+						Size = Vector3.new(0.9, base.Size.Y * 0.7, wide + 0.4),
+						CFrame = turn * CFrame.new(side * (long / 2 - 1), -base.Size.Y * 0.5, 0),
+						Color = WOOD_DARK,
+						Parent = f,
+					})
+				end
 			elseif pad.color == "deck" then
 				deck(pad, f)
 				base.Color = WOOD_DARK
@@ -557,12 +599,16 @@ local function dressCourse(layer: Instance)
 				if pad.look == "drum" or pad.name == "Summit_Rest" then
 					puffs(Vector3.new(pad.x, high - 1.5, pad.z), pad.sx * 1.3, f)
 				end
-			elseif floor and high - low > 2 then
+			elseif floor and (high - low > 2 or zone.name == "Loop") then
 				if zone.name == "Loop" then
 					local dx, dz = pad.sx / 2 - 1.2, pad.sz / 2 - 1.2
 					for _, c in { { -1, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 } } do
-						local foot = Vector3.new(pad.x + c[1] * dx * 1.15, low, pad.z + c[2] * dz * 1.15)
-						beam(foot, Vector3.new(pad.x + c[1] * dx, high, pad.z + c[2] * dz), 0.9, f, WOOD_DARK)
+						-- (Each to the ground under it: a pad on a tier's edge has long legs and short ones.)
+						local x, z = pad.x + c[1] * dx * 1.15, pad.z + c[2] * dz * 1.15
+						local foot = Vector3.new(x, (groundTop(x, z) or L) - 1, z)
+						if high - foot.Y > 1.5 then
+							beam(foot, Vector3.new(pad.x + c[1] * dx, high, pad.z + c[2] * dz), 0.9, f, WOOD_DARK)
+						end
 					end
 				else
 					beam(Vector3.new(pad.x, low, pad.z), Vector3.new(pad.x, high, pad.z), 1.8, f, WOOD_DARK)
