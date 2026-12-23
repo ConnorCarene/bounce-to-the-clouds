@@ -3,7 +3,8 @@
 	(design-plan.md §7: Coins with abbreviated numbers, 12.4K). Coins shows the balance and the
 	current income ("+6/s"), both from the player's attributes Coins and CoinsPerSecond (set by
 	EconomyService). Every payout (once a second) pops "+N" under the balance. Feathers follows the
-	Feathers attribute (QuestService).
+	Feathers attribute (QuestService), except while a golden feather is still on its way to it
+	(holdFeathers, landFeathers: Visuals/FeatherCutscene).
 ]]
 
 local Players = game:GetService("Players")
@@ -17,7 +18,37 @@ local CoinHud = {}
 
 -- How a "+N" popup drifts under the balance and fades (shorter than a payout, so they never pile up).
 local POP_TWEEN = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local LAND_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local COINS_WIDTH, FEATHERS_WIDTH, HEIGHT, GAP = 150, 76, 48, 12
+
+local featherBox: Frame? = nil
+local featherPop: UIScale? = nil
+local refreshFeathers: (() -> ())? = nil
+local onTheWay = 0
+
+-- The Feathers counter on screen, for something to fly to.
+function CoinHud.featherBox(): Frame?
+	return featherBox
+end
+
+-- Leaves `amount` Feathers off the count until landFeathers(amount). (The server has paid them by now.)
+function CoinHud.holdFeathers(amount: number)
+	onTheWay += amount
+	if refreshFeathers then
+		refreshFeathers()
+	end
+end
+
+function CoinHud.landFeathers(amount: number)
+	onTheWay = math.max(onTheWay - amount, 0)
+	if refreshFeathers then
+		refreshFeathers()
+	end
+	if featherPop then
+		featherPop.Scale = 1.25
+		TweenService:Create(featherPop, LAND_TWEEN, { Scale = 1 }):Play()
+	end
+end
 
 function CoinHud.start()
 	local player = Players.LocalPlayer
@@ -58,7 +89,7 @@ function CoinHud.start()
 		Parent = coinPlate,
 	})
 
-	local _, featherPlate = UiKit.plate({
+	local featherHolder, featherPlate = UiKit.plate({
 		Name = "Feathers",
 		Position = UDim2.fromOffset(COINS_WIDTH + GAP, 0),
 		Size = UDim2.fromOffset(FEATHERS_WIDTH, HEIGHT),
@@ -75,12 +106,15 @@ function CoinHud.start()
 		Text = "0",
 		Parent = featherPlate,
 	})
-	local function refreshFeathers()
+	featherBox = featherHolder
+	featherPop = UiKit.make("UIScale", { Parent = featherHolder })
+	local function showFeathers()
 		local n = player:GetAttribute("Feathers")
-		feathers.Text = if type(n) == "number" then Income.format(n) else "0"
+		feathers.Text = if type(n) == "number" then Income.format(math.max(n - onTheWay, 0)) else "0"
 	end
-	player:GetAttributeChangedSignal("Feathers"):Connect(refreshFeathers)
-	refreshFeathers()
+	refreshFeathers = showFeathers
+	player:GetAttributeChangedSignal("Feathers"):Connect(showFeathers)
+	showFeathers()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 

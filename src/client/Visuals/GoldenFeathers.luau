@@ -1,19 +1,20 @@
 --[[
 	GoldenFeathers: draws the hidden golden feathers (parts tagged GoldenFeather) on this player's
 	device. Ones the player has found (attribute GoldenFeathers) are hidden, the rest turn and bob near
-	the camera. Finding one (Remotes.GoldenFeatherFound, FeatherService) plays a chime and says how
-	many of the floor's are left.
+	the camera. Finding one (Remotes.GoldenFeatherFound, FeatherService) plays FeatherCutscene.
+
+	Studio: set the player attribute DevFeatherPreview on your own player in the client view to play it
+	without finding one: "5" (the fifth of 12) or "set" (the last one). Jump first for the short version.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
-local Toast = require(script.Parent.Parent.Ui.Toast)
+local Config = require(ReplicatedStorage.Shared.Config)
+local FeatherCutscene = require(script.Parent.FeatherCutscene)
 
 local GoldenFeathers = {}
 
@@ -88,20 +89,37 @@ function GoldenFeathers.start()
 		end
 	end)
 
-	local chime = Instance.new("Sound")
-	chime.Name = "GoldenFeather"
-	chime.SoundId = TrainingConfig.Sounds.Perfect.Id
-	chime.Volume = TrainingConfig.Sounds.Perfect.Volume
-	chime.Parent = SoundService
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenFeatherFound") :: RemoteEvent
-	remote.OnClientEvent:Connect(function(floor: string, count: number, total: number, bonus: number)
-		chime:Play()
-		if bonus > 0 then
-			Toast.show(string.format("All %d golden feathers on %s! +%d Feathers", total, floor, bonus))
-		else
-			Toast.show(string.format("Golden feather! %d of %d on %s", count, total, floor))
+	local function modelOf(id: string): Model?
+		for model in shown do
+			if model.PrimaryPart and model.PrimaryPart:GetAttribute("FeatherId") == id then
+				return model
+			end
 		end
+		return nil
+	end
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoldenFeatherFound") :: RemoteEvent
+	remote.OnClientEvent:Connect(function(id: string, floor: string, count: number, total: number, bonus: number)
+		FeatherCutscene.play({ model = modelOf(id), floor = floor, count = count, total = total, bonus = bonus })
 	end)
+
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("DevFeatherPreview"):Connect(function()
+			local text = player:GetAttribute("DevFeatherPreview")
+			if type(text) ~= "string" or text == "" then
+				return
+			end
+			player:SetAttribute("DevFeatherPreview", nil)
+			local set = text == "set"
+			FeatherCutscene.play({
+				model = (next(shown)),
+				floor = "Meadow Hills",
+				count = if set then 12 else math.clamp(tonumber(text) or 5, 1, 12),
+				total = 12,
+				bonus = if set then Config.GoldenFeathers.SetReward else 0,
+				preview = true,
+			})
+		end)
+	end
 end
 
 return GoldenFeathers

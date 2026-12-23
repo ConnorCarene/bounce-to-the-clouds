@@ -39,6 +39,7 @@ local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local RevealPlan = require(ReplicatedStorage.Shared.RevealPlan)
 local CatchBurst = require(script.Parent.CatchBurst)
 local CritterVisibility = require(script.Parent.CritterVisibility)
+local FeatherCutscene = require(script.Parent.Parent.Visuals.FeatherCutscene)
 local Music = require(script.Parent.Parent.Visuals.Music)
 local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
@@ -1283,6 +1284,8 @@ local function playReveal(info, preview: boolean?)
 		return
 	end
 	revealing = true
+	-- It would leave us its camera and its stopped walk to go back to.
+	FeatherCutscene.stop()
 	revealsSeen += 1
 	shownEarn = 0
 	skipped = false

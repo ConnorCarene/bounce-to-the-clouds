@@ -49,7 +49,7 @@ local function collect(player: Player, data: PlayerData.Data, id: string)
 	local cfg = Config.GoldenFeathers
 	QuestService.addFeathers(player, cfg.Reward + (if complete then cfg.SetReward else 0), "golden " .. id)
 	share(player, data)
-	foundRemote:FireClient(player, floor.name, found, #floor.feathers, if complete then cfg.SetReward else 0)
+	foundRemote:FireClient(player, id, floor.name, found, #floor.feathers, if complete then cfg.SetReward else 0)
 end
 
 function FeatherService.start()

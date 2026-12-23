@@ -122,6 +122,13 @@ local function goal(model: Model, seconds: number): string
 	return "Keep going!"
 end
 
+local racing = false
+
+-- True from stepping on a dash's start pad until it's over.
+function Dashes.running(): boolean
+	return racing
+end
+
 function Dashes.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local result = remotes:WaitForChild("DashResult") :: RemoteEvent
@@ -131,6 +138,7 @@ function Dashes.start()
 
 	local function show(dash: Dash?)
 		active = dash
+		racing = dash ~= nil
 		holder.Visible = dash ~= nil
 		local run = dash and dash.run
 		local hoops = dash and dash.hoops

@@ -26,6 +26,7 @@ Bounce clouds and feathers are only on Daisy and Kite Cliffs. Windmill and Hillt
 | `src/client/Visuals/SkyShower.luau` | banner, falling stars, beams |
 | `src/server/Services/FeatherService.luau` | finds and rewards, saved in `data.goldenFeathers` |
 | `src/client/Visuals/GoldenFeathers.luau` | spins them, hides found ones |
+| `src/client/Visuals/FeatherCutscene.luau` | the pickup cutscene ([feather-cutscene.md](feather-cutscene.md)) |
 | `src/shared/PlaygroundConfig.luau` | where the clouds and feathers go |
 | `src/server/Dev/Playground.luau` | builds them into `Workspace.Playground` |
 | `src/client/Movement/Bouncers.luau` | the hop itself (`SoftLand` stops you where you land) |

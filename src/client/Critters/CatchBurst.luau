@@ -29,7 +29,8 @@ local ALL_WAYS = Vector2.new(180, 180)
 -- Texture ids that wouldn't load this session.
 local failed: { [string]: boolean } = {}
 
-local function texture(name: string): string
+-- The id to draw a Config.Burst texture with: its own, or its fallback.
+function CatchBurst.texture(name: string): string
 	local id = B.Textures[name]
 	return if id and id ~= "" and not failed[id] then id else B.Fallback[name] or B.FallbackOther
 end
@@ -98,7 +99,7 @@ function CatchBurst.play(
 			* CFrame.Angles(0, turn + i / puffs * 2 * math.pi, 0)
 			* CFrame.Angles(pitch, 0, 0)
 		emit("Puffs", 1, NumberRange.new(0.42, 0.62), {
-			Texture = texture("Puff"),
+			Texture = CatchBurst.texture("Puff"),
 			Color = ColorSequence.new(puffColor:Lerp(Color3.new(1, 1, 1), 0.35), puffColor),
 			Size = curve({ { 0, 0.8 }, { 0.2, 1.3 }, { 0.45, 1.05 }, { 1, 0 } }, scale),
 			EmissionDirection = Enum.NormalId.Front,
@@ -122,7 +123,7 @@ function CatchBurst.play(
 		local grow = math.sqrt(scale)
 		for _, hex in bits.colors do
 			emit("Bits", each, NumberRange.new(bits.life * 0.65, bits.life), {
-				Texture = texture(bits.texture),
+				Texture = CatchBurst.texture(bits.texture),
 				Color = ColorSequence.new(if hex == "puff" then puffColor else Color3.fromHex(hex)),
 				Size = curve({ { 0, 1 }, { 0.7, 0.9 }, { 1, 0 } }, bits.size * grow),
 				Speed = NumberRange.new(bits.speed * 0.6 * grow, bits.speed * grow),
@@ -145,7 +146,7 @@ function CatchBurst.play(
 
 	if caught then
 		emit("Ring", 1, NumberRange.new(0.38), {
-			Texture = texture("Ring"),
+			Texture = CatchBurst.texture("Ring"),
 			Size = curve({ { 0, 1.5 }, { 0.35, 5.2 }, { 1, 7 } }, scale),
 			Transparency = curve({ { 0, 0 }, { 0.55, 0.15 }, { 1, 1 } }),
 			-- just enough speed, straight up, for VelocityPerpendicular to lay it flat
@@ -158,7 +159,7 @@ function CatchBurst.play(
 			ZOffset = 1.5,
 		})
 		emit("Glow", 1, NumberRange.new(0.22), {
-			Texture = texture("Glow"),
+			Texture = CatchBurst.texture("Glow"),
 			Color = ColorSequence.new(B.SparkColor),
 			Size = curve({ { 0, 2 }, { 0.3, 4.4 }, { 1, 3 } }, scale),
 			Transparency = curve({ { 0, 0.2 }, { 0.3, 0.4 }, { 1, 1 } }),
@@ -168,7 +169,7 @@ function CatchBurst.play(
 			ZOffset = 1,
 		})
 		emit("Sparks", B.Sparks, NumberRange.new(0.25, 0.45), {
-			Texture = texture("Streak"),
+			Texture = CatchBurst.texture("Streak"),
 			Color = ColorSequence.new(Color3.new(1, 1, 1), B.SparkColor),
 			Size = curve({ { 0, 0.9 }, { 0.6, 0.75 }, { 1, 0 } }, math.sqrt(scale)),
 			Speed = NumberRange.new(22 * scale, 34 * scale),
@@ -193,7 +194,7 @@ function CatchBurst.start()
 	task.spawn(function()
 		local ids = {}
 		for name in B.Textures do
-			table.insert(ids, texture(name))
+			table.insert(ids, CatchBurst.texture(name))
 		end
 		ContentProvider:PreloadAsync(ids, function(id: string, status: Enum.AssetFetchStatus)
 			if status == Enum.AssetFetchStatus.Failure then

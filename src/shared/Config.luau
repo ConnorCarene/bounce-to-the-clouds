@@ -530,6 +530,35 @@ Config.GoldenFeathers = {
 	-- Feathers (the currency) for each one found, and the bonus for finding all of a floor's.
 	Reward = 1,
 	SetReward = 10,
+	-- The pickup cutscene (src/client/Visuals/FeatherCutscene, docs/feather-cutscene.md). Seconds:
+	-- the feather spirals up over your head (Rise), bursts, is held up (Hold, or SetHold for a floor's
+	-- last one), then flies to the Feathers counter as the camera goes back (CameraOut).
+	Cutscene = {
+		Rise = 0.55,
+		CameraIn = 0.4,
+		Hold = 0.8,
+		SetHold = 1.8,
+		CameraOut = 0.3,
+		Bank = 0.45,
+		-- A press skips to the end, once this much has played.
+		SkipAfter = 0.35,
+		-- Where the feather is held, studs over the root, and how big (1 = as it stands in the world).
+		Apex = 5.6,
+		HeldScale = 1.15,
+		-- The camera: studs from you, degrees above level, zoom at the burst (degrees of view).
+		Distance = 13,
+		Pitch = 2,
+		Punch = 7,
+	},
+	-- Sources: project files art/audio/feather/upload/. With an empty id the cutscene plays the same
+	-- moment on the training chime instead.
+	Sounds = {
+		Grab = { id = "", volume = 0.6 }, -- feather_grab.wav
+		Rise = { id = "", volume = 0.5 }, -- feather_rise.wav, as long as Cutscene.Rise
+		Reveal = { id = "", volume = 0.7 }, -- feather_reveal.wav
+		Set = { id = "", volume = 0.8 }, -- feather_set.wav
+		Bank = { id = "", volume = 0.5 }, -- feather_bank.wav
+	},
 }
 
 -- Checkpoints on the courses (src/server/Services/CheckpointService, design-plan.md §4 Zones):
