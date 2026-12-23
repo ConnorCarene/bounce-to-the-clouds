@@ -5,9 +5,10 @@
 	studs different, and an island's props don't know about the next plateau's rock. This measures the
 	terrain instead and fixes what doesn't fit:
 	  - paths, joints and steps come up out of the ground, over the crop soil; paths tilt with it, steep
-	    flights of steps are evened out, and a path corner out past the island's edge is made solid
+	    flights of steps are evened out, slabs meet end to end, and a path corner out past the island's edge is made solid
 	  - wheat rows are cut where a path runs through them
 	  - the grass under paving is repainted, so no blades grow through it
+	  - rocks that hang out past an island's edge are drawn back in
 	  - trees, rocks and flowers sit on the ground; anything sealed in rock, over water or hanging over
 	    an edge goes
 	  - street lamps, planters and bike racks stand on the paving
@@ -37,6 +38,8 @@ local PAVING = {
 	Step = { clear = 0.25, thick = 2 },
 }
 local OVER_SOIL = 0.08
+local MAX_THICK = 5
+local WADE = 1 -- a slab standing this far over the ground somewhere is made solid
 local MAX_RISER = 1.8 -- a character walks up this without jumping
 local STREET = { Ams_StreetLamp_Std = true, Ams_Planter_Std = true, Ams_BikeRack_Std = true }
 -- Containers whose children are props of their own.
@@ -113,9 +116,22 @@ local function outline(p: BasePart): (Vector3, Vector3, number, number)
 	return heading, side, math.abs(across:Dot(side)), along:Dot(heading)
 end
 
--- Lays a paver or joint along the slope of the ground under it (a level one would hang in the air on
--- the low side of a hill). Returns whether it moved, or nil where there's no plain ground to lie on.
-local function lay(p: BasePart, onGround: RaycastParams, onSoil: RaycastParams): boolean?
+-- Where a paver or joint should lie: its top is a plane, `top` high at its middle.
+type Bed = {
+	part: BasePart,
+	heading: Vector3,
+	side: Vector3,
+	halfWidth: number,
+	halfLength: number,
+	top: number,
+	slopeSide: number,
+	slopeAlong: number,
+	spots: { { number } }, -- { across, along, ground height }
+}
+
+-- The plane along the slope of the ground under a paver or joint (a level one would hang in the air on
+-- the low side of a hill), or nil where there's no plain ground to lie on.
+local function bedFor(p: BasePart, onGround: RaycastParams, onSoil: RaycastParams): Bed?
 	local rule = PAVING[p.Name]
 	local heading, side, halfWidth, halfLength = outline(p)
 	local centre = p.Position
@@ -156,34 +172,103 @@ local function lay(p: BasePart, onGround: RaycastParams, onSoil: RaycastParams):
 	for _, spot in spots do
 		above = math.max(above, spot[3] - (mean + slopeSide * spot[1] + slopeAlong * spot[2]))
 	end
+	return {
+		part = p,
+		heading = heading,
+		side = side,
+		halfWidth = halfWidth,
+		halfLength = halfLength,
+		top = mean + above + rule.clear,
+		slopeSide = slopeSide,
+		slopeAlong = slopeAlong,
+		spots = spots,
+	}
+end
+
+-- Neighbouring slabs each follow their own ground, so on a bend or the foot of a hill their ends would
+-- stand at different heights. Brings the ends that meet up to the highest of them.
+local function joinBeds(beds: { Bed })
+	local ends = {}
+	for _, bed in beds do
+		if bed.part.Name == "Paver" then
+			for _, way in { -1, 1 } do
+				local at = bed.part.Position + bed.heading * way * bed.halfLength
+				local y = bed.top + bed.slopeAlong * way * bed.halfLength
+				table.insert(ends, { bed = bed, way = way, x = at.X, z = at.Z, y = y })
+			end
+		end
+	end
+	local function highest(x: number, z: number, y: number, reach: number): number
+		local best = y
+		for _, other in ends do
+			if math.abs(other.x - x) < reach and math.abs(other.z - z) < reach and math.abs(other.y - y) < 5 then
+				best = math.max(best, other.y)
+			end
+		end
+		return best
+	end
+	-- (All worked out before any is moved: raising one never pulls the next one up after it.)
+	local raised: { [Bed]: { [number]: number } } = {}
+	for _, e in ends do
+		raised[e.bed] = raised[e.bed] or {}
+		raised[e.bed][e.way] = highest(e.x, e.z, e.y, 1.5)
+	end
+	for _, bed in beds do
+		local to = raised[bed]
+		if to then
+			local slope = (to[1] - to[-1]) / (2 * bed.halfLength)
+			if math.abs(slope) <= 1.2 then
+				bed.top, bed.slopeAlong = (to[1] + to[-1]) / 2, slope
+			end
+		else
+			local at = bed.part.Position
+			local over = PAVING.Joint.clear - PAVING.Paver.clear
+			bed.top = math.max(bed.top, highest(at.X, at.Z, bed.top, 1.5) + over)
+		end
+	end
+end
+
+-- Puts a paver or joint on its bed. Returns whether it moved.
+local function lay(bed: Bed): boolean
+	local p, heading, side = bed.part, bed.heading, bed.side
+	local halfWidth, halfLength = bed.halfWidth, bed.halfLength
+	local slopeSide, slopeAlong = bed.slopeSide, bed.slopeAlong
+	local centre = p.Position
 	local up = (Vector3.yAxis - side * slopeSide - heading * slopeAlong).Unit
 	local look = (heading + Vector3.new(0, slopeAlong, 0)).Unit
 	local right = look:Cross(up)
-	local at = Vector3.new(centre.X, mean + above + rule.clear - rule.thick / 2 / up.Y, centre.Z)
+	-- Thick enough to reach the ground everywhere under it: no gap to see through on the low side.
+	local tall = 0
+	for _, spot in bed.spots do
+		tall = math.max(tall, bed.top + slopeSide * spot[1] + slopeAlong * spot[2] - spot[3])
+	end
+	local deep = math.clamp((tall + 0.4) * up.Y, PAVING[p.Name].thick, MAX_THICK)
+	-- Paths aren't solid (you walk on the ground just under them), but here you'd wade in the stone.
+	if tall > WADE then
+		p.CanCollide = true
+	end
+	local at = Vector3.new(centre.X, bed.top - deep / 2 / up.Y, centre.Z)
 	local size, cf
 	if p.Name == "Joint" then
-		size = Vector3.new(rule.thick, p.Size.Y, p.Size.Z)
+		size = Vector3.new(deep, p.Size.Y, p.Size.Z)
 		cf = CFrame.fromMatrix(at, up, -right, -look)
 	else
-		size = Vector3.new(2 * halfWidth / math.abs(right:Dot(side)), rule.thick, 2 * halfLength / look:Dot(heading))
+		size = Vector3.new(2 * halfWidth / math.abs(right:Dot(side)), deep, 2 * halfLength / look:Dot(heading))
 		cf = CFrame.fromMatrix(at, right, up, -look)
 	end
 	local _, thick = slab(p)
 	local moved = (at - centre).Magnitude > 0.02
 		or (cf.LookVector - p.CFrame.LookVector).Magnitude > 0.005
 		or (cf.RightVector - p.CFrame.RightVector).Magnitude > 0.005
-	if moved or math.abs(thick - rule.thick) > 0.01 then
+	if moved or math.abs(thick - deep) > 0.01 then
 		p.Size, p.CFrame = size, cf
 	end
 	return moved
 end
 
+-- Steps, and paving with no plain ground to lie on: only comes up out of what's over it.
 local function settlePaving(p: BasePart, ground: RaycastParams, soil: RaycastParams): boolean
 	if p.Name ~= "Step" then
-		local moved = lay(p, ground, soil)
-		if moved ~= nil then
-			return moved
-		end
 		-- A path corner out past the island's edge: paths aren't solid, so you'd fall through it.
 		if not Workspace:Raycast(p.Position + Vector3.new(0, 10, 0), Vector3.new(0, -30, 0), ground) then
 			p.CanCollide = true
@@ -376,6 +461,48 @@ local function supported(cf: CFrame, size: Vector3, params: RaycastParams): numb
 	return count
 end
 
+-- Which way a rock's footprint sticks out past the edge of the ground; zero when none of it does.
+local function overhang(m: Model, params: RaycastParams): Vector3
+	local cf, size = m:GetBoundingBox()
+	local out = Vector3.zero
+	for k = 0, 7 do
+		local a = k * math.pi / 4
+		local offset = cf:VectorToWorldSpace(Vector3.new(math.cos(a) * 0.45 * size.X, 0, math.sin(a) * 0.45 * size.Z))
+		if
+			not Workspace:Raycast(
+				cf.Position + offset + Vector3.new(0, size.Y, 0),
+				Vector3.new(0, -(size.Y * 1.5 + 3), 0),
+				params
+			)
+		then
+			out += offset.Unit
+		end
+	end
+	return out
+end
+
+-- Draws a rock that hangs out over an edge back in, half a stud at a time and never more than 6 studs.
+local function drawIn(m: Model, params: RaycastParams): boolean
+	local home = m:GetPivot()
+	for _ = 1, 12 do
+		local out = overhang(m, params) * Vector3.new(1, 0, 1)
+		if out.Magnitude < 0.1 then
+			break
+		end
+		local pivot = m:GetPivot() - out.Unit * 0.5
+		local y = groundUnder(pivot.Position, 6, 14, params)
+		if not y then
+			break
+		end
+		m:PivotTo(pivot + Vector3.new(0, y - pivot.Position.Y, 0))
+	end
+	if overhang(m, params).Magnitude >= 0.1 then
+		m:PivotTo(home) -- nowhere near to go: a narrow ledge
+		return false
+	end
+	return (m:GetPivot().Position - home.Position).Magnitude > 0.01
+end
+
 local function settleProp(thing: Instance, params: RaycastParams, report)
 	local cf, size = boxOf(thing)
 	if sealed(cf, size) then
@@ -409,6 +536,8 @@ local function settleProp(thing: Instance, params: RaycastParams, report)
 		if supported(box, extent, params) < 4 then
 			thing:Destroy()
 			report.adrift += 1
+		elseif drawIn(m, params) then
+			report.drawnIn += 1
 		end
 	end
 end
@@ -435,6 +564,7 @@ function MapTidy.run(layer: Instance): { [string]: number }
 		sealed = 0,
 		adrift = 0,
 		settled = 0,
+		drawnIn = 0,
 		street = 0,
 		empty = 0,
 		tallestRiser = 0,
@@ -480,12 +610,22 @@ function MapTidy.run(layer: Instance): { [string]: number }
 			paintUnder(p, painted)
 		end
 		local steps: { BasePart } = {}
+		local beds: { Bed } = {}
 		for _, p in paving do
-			if settlePaving(p, onGround, onSoil) then
+			local bed = if p.Name ~= "Step" then bedFor(p, onGround, onSoil) else nil
+			if bed then
+				table.insert(beds, bed)
+			elseif settlePaving(p, onGround, onSoil) then
 				report.paving += 1
 			end
 			if p.Name == "Step" then
 				table.insert(steps, p)
+			end
+		end
+		joinBeds(beds)
+		for _, bed in beds do
+			if lay(bed) then
+				report.paving += 1
 			end
 		end
 		local evened, tallest = evenSteps(steps)

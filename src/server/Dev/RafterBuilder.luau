@@ -23,6 +23,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local IslandBuilder = require(script.Parent.IslandBuilder)
 local NatureKit = require(script.Parent.NatureKit)
+local SurveyFixes = require(script.Parent.SurveyFixes)
 local RafterPieces = require(script.Parent.RafterPieces)
 
 local kit = IslandBuilder.kit
@@ -1003,6 +1004,7 @@ function RafterBuilder.build()
 	scenery(layer)
 	sky(layer)
 	cloudSea(layer)
+	SurveyFixes.run(3)
 	return layer
 end
 

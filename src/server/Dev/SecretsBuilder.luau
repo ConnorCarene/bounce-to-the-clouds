@@ -30,14 +30,25 @@ local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- stands a cylinder on its en
 -- Each lighthouse: `stripe` its colour, and the climb round it. Pads are round, `r` across the radius,
 -- their middles `ring` studs from the tower's. `gap` (edge to edge) and `rise` are inside ObbyKit's
 -- Safe (floor 1), Standard (2) and Double (3 and 4) bands. Every `puff`th pad is a cloud that gives way.
+-- `deck` is the last hop up when `rise` would put the deck's rim in the way of someone jumping under it.
 local TOWERS = {
 	{ stripe = Color3.fromRGB(240, 120, 104), pads = 12, r = 2.8, ring = 9.5, gap = 4, rise = 3.4 },
-	{ stripe = Color3.fromRGB(86, 150, 214), pads = 16, r = 2.6, ring = 9.5, gap = 5.2, rise = 2.5, puff = 4 },
+	{
+		stripe = Color3.fromRGB(86, 150, 214),
+		pads = 16,
+		r = 2.6,
+		ring = 9.5,
+		gap = 5.2,
+		rise = 2.5,
+		puff = 4,
+		deck = 1.5,
+	},
 	{ stripe = Color3.fromRGB(150, 112, 206), pads = 8, r = 2.8, ring = 10, gap = 7.5, rise = 6.5, puff = 3 },
 	{ stripe = Color3.fromRGB(64, 158, 150), pads = 9, r = 2.6, ring = 10, gap = 8.5, rise = 7, puff = 3 },
 }
 local TOWER_CLEAR = 14 -- radius of open ground a lighthouse needs
 local TOWER_TALL = 95 -- and of open sky over it
+local CLOUD_CLEAR = 9 -- how far a dash stays from a bounce cloud's edge
 local STONE_COLORS = {
 	Color3.fromRGB(244, 112, 95),
 	Color3.fromRGB(255, 196, 60),
@@ -102,11 +113,12 @@ local function blob(name: string, cframe: CFrame, size: Vector3, color: Color3, 
 	return p
 end
 
-local function sign(parent: BasePart, text: string, up: number)
+-- `nearer` brings it that far toward whoever looks, out of what it stands in.
+local function sign(parent: BasePart, text: string, up: number, nearer: number?)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
 	gui.Size = UDim2.fromOffset(190, 36)
-	gui.StudsOffset = Vector3.new(0, up, 0)
+	gui.StudsOffset = Vector3.new(0, up, nearer or 0)
 	gui.MaxDistance = 120
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -118,6 +130,23 @@ local function sign(parent: BasePart, text: string, up: number)
 	label.TextStrokeTransparency = 0.2
 	label.Parent = gui
 	gui.Parent = parent
+end
+
+-- Floor 1's grass blades are taller than a stone or a pad: repaints the grass voxels round `at` the way
+-- MapTidy does under a path. (No other floor's ground has blades.)
+local function bareGround(at: Vector3, radius: number)
+	local terrain = Workspace.Terrain
+	local x0, z0 = math.floor((at.X - radius) / 4), math.floor((at.Z - radius) / 4)
+	for x = x0, math.floor((at.X + radius) / 4) do
+		for z = z0, math.floor((at.Z + radius) / 4) do
+			local middle = Vector3.new((x + 0.5) * 4 - at.X, 0, (z + 0.5) * 4 - at.Z)
+			if middle.Magnitude <= radius then
+				local y = math.floor(at.Y / 4) * 4
+				local low, high = Vector3.new(x * 4, y - 8, z * 4), Vector3.new(x * 4 + 4, y + 8, z * 4 + 4)
+				terrain:ReplaceMaterial(Region3.new(low, high), 4, Enum.Material.Grass, Enum.Material.Pavement)
+			end
+		end
+	end
 end
 
 local function model(name: string, layer: number, parent: Instance): Model
@@ -163,7 +192,7 @@ local function lighthouse(floor: SecretsConfig.Floor, ground: Vector3, turn: num
 	end
 
 	-- The tower, in six bands that taper up to the lamp room.
-	local deck = top + spec.rise
+	local deck = top + (spec.deck or spec.rise)
 	local bands = 6
 	local bandHeight = (deck - 0.8 - base.Y) / bands
 	for i = 1, bands do
@@ -214,7 +243,7 @@ local function lighthouse(floor: SecretsConfig.Floor, ground: Vector3, turn: num
 
 	lamp:SetAttribute("SecretId", SecretsConfig.id(floor.layer, "Light"))
 	lamp:SetAttribute("Layer", floor.layer)
-	sign(foot, floor.light.title, 8)
+	sign(foot, floor.light.title, 8, 6.5)
 	m.PrimaryPart = foot
 	CollectionService:AddTag(lamp, "Lighthouse")
 
@@ -237,6 +266,7 @@ local function songStones(floor: SecretsConfig.Floor, ground: Vector3, parent: I
 	local m = model("SongStones", floor.layer, parent)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	m:SetAttribute("SecretId", SecretsConfig.id(floor.layer, "Song"))
+	bareGround(ground, 14)
 	local post = drum("Post", ground - Vector3.new(0, 1, 0), 0.45, 5.4, WOOD, m)
 	blob("Bell", CFrame.new(ground + Vector3.new(0, 4.6, 0)), Vector3.new(2.2, 2.4, 2.2), GOLD, m)
 	drum("BellLip", ground + Vector3.new(0, 3.5, 0), 1.4, 0.4, GOLD, m).CanCollide = false
@@ -381,6 +411,7 @@ local function hoopDash(floor: SecretsConfig.Floor, route: { Vector3 }, parent: 
 	-- Small, and the whole route must be there when a run starts.
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local start = route[1]
+	bareGround(start, 8)
 	local pad = drum("StartPad", start - Vector3.new(0, 1, 0), cfg.PadRadius, 1.2, GOLD, m)
 	drum("StartMiddle", start - Vector3.new(0, 1, 0), cfg.PadRadius - 1, 1.3, CREAM, m)
 	for _, side in { -1, 1 } do
@@ -540,6 +571,14 @@ function SecretsBuilder.build(layer: number): ({ string }, { string })
 
 	-- The dash last, so its route goes round everything else.
 	GroundFinder.ignore({})
+	-- A bounce cloud on the way would throw you off the route. (Wide of it: you cut corners between hoops.)
+	local bouncers = {}
+	for _, cloud in CollectionService:GetTagged("Bouncer") do
+		if cloud:IsA("BasePart") and math.abs(cloud.Position.Y - top) < 100 then
+			table.insert(bouncers, { at = cloud.Position, gap = cloud.Size.Magnitude / 2 + CLOUD_CLEAR })
+			table.insert(avoid, { at = cloud.Position, gap = cloud.Size.Magnitude / 2 + CLOUD_CLEAR })
+		end
+	end
 	local points: { Vector3 } = {}
 	for i, point in floor.dash.points do
 		local at = spot("dash point " .. i, point, if i == 1 then SecretsConfig.Dash.PadRadius + 1.5 else 2, 24)
@@ -549,7 +588,15 @@ function SecretsBuilder.build(layer: number): ({ string }, { string })
 	end
 	local route: { Vector3 } = { points[1] }
 	for i = 2, #points do
-		local leg = GroundFinder.route(points[i - 1], points[i], top, 40)
+		local leg = GroundFinder.route(points[i - 1], points[i], top, 40, bouncers)
+		if not leg then
+			-- A narrow place: closer past the clouds, then.
+			local closer = {}
+			for _, cloud in bouncers do
+				table.insert(closer, { at = cloud.at, gap = cloud.gap - CLOUD_CLEAR / 2 })
+			end
+			leg = GroundFinder.route(points[i - 1], points[i], top, 40, closer)
+		end
 		if not leg then
 			table.insert(problems, string.format("no way on foot from dash point %d to %d", i - 1, i))
 			route = {}
@@ -564,8 +611,9 @@ function SecretsBuilder.build(layer: number): ({ string }, { string })
 	return problems, report
 end
 
--- The explorer's board on the plaza's edge: the client writes each player's own progress on it.
-SecretsBuilder.BOARD = { at = Vector3.new(-50, 0, -9), size = Vector3.new(16, 10, 0.6) }
+-- The explorer's board on the plaza's edge: the client writes each player's own progress on it. It stands
+-- between two lamps, `lift` off the ground: seen from the middle, over the launchpad's label.
+SecretsBuilder.BOARD = { at = Vector3.new(-51, 0, -20), size = Vector3.new(16, 10, 0.6), lift = 6.6 }
 
 function SecretsBuilder.buildBoard(): string
 	local out = freshFolder("Plaza")
@@ -580,7 +628,7 @@ function SecretsBuilder.buildBoard(): string
 	local board = part({
 		Name = "Board",
 		Size = spec.size,
-		CFrame = facing * CFrame.new(0, 2.6 + spec.size.Y / 2, 0),
+		CFrame = facing * CFrame.new(0, spec.lift + spec.size.Y / 2, 0),
 		Color = CREAM,
 		Parent = m,
 	})
@@ -596,7 +644,7 @@ function SecretsBuilder.buildBoard(): string
 			"Leg",
 			(facing * CFrame.new(side * (spec.size.X / 2 - 1), 0, 0.5)).Position - Vector3.new(0, 1, 0),
 			0.4,
-			5,
+			spec.lift + 2.4,
 			WOOD,
 			m
 		)

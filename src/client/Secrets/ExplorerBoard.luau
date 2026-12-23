@@ -16,7 +16,7 @@ local ExplorerBoard = {}
 
 local player = Players.LocalPlayer
 local PIXELS = 50 -- a stud
-local COLUMNS = { { "Feathers", 0.38 }, { "Light", 0.52 }, { "Song", 0.635 }, { "Find", 0.75 }, { "Dash", 0.88 } }
+local COLUMNS = { { "Feathers", 0.42 }, { "Light", 0.56 }, { "Song", 0.665 }, { "Find", 0.77 }, { "Dash", 0.895 } }
 local MEDAL_COLORS = {
 	[0] = UiKit.SOFT,
 	Color3.fromRGB(176, 106, 52),
@@ -83,17 +83,17 @@ local function draw(page: Frame)
 			end
 		end
 	end
-	label(page, "Explorer's Board", 0.5, 38, 46, { FontFace = UiKit.TITLE })
+	label(page, "Explorer's Board", 0.5, 36, 50, { FontFace = UiKit.TITLE })
 	label(
 		page,
 		string.format("%d of %d secrets", total, SecretsConfig.total()),
 		0.5,
-		80,
-		24,
+		78,
+		28,
 		{ TextColor3 = UiKit.SOFT }
 	)
 	for _, column in COLUMNS do
-		label(page, column[1] :: string, column[2] :: number, 116, 22, { TextColor3 = UiKit.SOFT })
+		label(page, column[1] :: string, column[2] :: number, 112, 26, { TextColor3 = UiKit.SOFT })
 	end
 	for i, floor in SecretsConfig.Floors do
 		local y = 158 + (i - 1) * 86
@@ -105,32 +105,39 @@ local function draw(page: Frame)
 			Parent = page,
 		})
 		UiKit.corner(row, 16)
-		label(page, floor.name, 0.045, y - 4, 26, {
+		label(page, floor.name, 0.045, y - 6, 32, {
 			AnchorPoint = Vector2.new(0, 0.5),
 			FontFace = UiKit.TITLE,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		local have, of = feathersOn(floor.layer)
-		label(page, have .. "/" .. of, 0.38, y - 4, 24, { TextColor3 = if have == of then UiKit.GREEN else UiKit.INK })
+		label(
+			page,
+			have .. "/" .. of,
+			COLUMNS[1][2] :: number,
+			y - 6,
+			32,
+			{ TextColor3 = if have == of then UiKit.GREEN else UiKit.INK }
+		)
 		local hint: string? = nil
 		for k, kind in SecretsConfig.Kinds do
 			local x = COLUMNS[k + 1][2] :: number
 			if Found.has(SecretsConfig.id(floor.layer, kind)) then
-				UiKit.icon("check", 28, UiKit.GREEN, nil, {
+				UiKit.icon("check", 36, UiKit.GREEN, nil, {
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.new(x, 0, 0, y - 4),
+					Position = UDim2.new(x, 0, 0, y - 6),
 					Parent = page,
 				})
 			else
-				label(page, "?", x, y - 4, 26, { TextColor3 = UiKit.SOFT })
+				label(page, "?", x, y - 6, 34, { TextColor3 = UiKit.SOFT })
 				hint = hint or (floor :: any)[string.lower(kind)].hint
 			end
 		end
 		local seconds, medal = bestDash("L" .. floor.layer)
-		label(page, if seconds then string.format("%.1f s", seconds) else "-", 0.88, y - 4, 24, {
+		label(page, if seconds then string.format("%.1f s", seconds) else "-", COLUMNS[5][2] :: number, y - 6, 32, {
 			TextColor3 = MEDAL_COLORS[medal],
 		})
-		label(page, hint or "Nothing left to find here. Well done!", 0.045, y + 30, 19, {
+		label(page, hint or "Nothing left to find here. Well done!", 0.045, y + 28, 25, {
 			AnchorPoint = Vector2.new(0, 0.5),
 			TextColor3 = UiKit.SOFT,
 			TextXAlignment = Enum.TextXAlignment.Left,

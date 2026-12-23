@@ -76,9 +76,14 @@ local function topOf(part: BasePart): Vector3
 	return part.Position + Vector3.new(0, part.Size.X / 2, 0)
 end
 
--- One jump from standing on `from` to the round step (or deck) `to`.
+-- One jump from standing on `from` to the round step `to`, or the near side of the deck (the lamp stands
+-- in its middle).
 local function jumpTo(from: Vector3, to: BasePart, double: boolean): (boolean, string)
-	local goal = topOf(to)
+	local middle = topOf(to)
+	local goal = middle
+	if to.Name == "Deck" then
+		goal += ((from - middle) * Vector3.new(1, 0, 1)).Unit * 3.6
+	end
 	local flat = (goal - from) * Vector3.new(1, 0, 1)
 	local humanoid, root = H.character()
 	local stand = H.standHeight(humanoid, root)
@@ -102,11 +107,13 @@ local function jumpTo(from: Vector3, to: BasePart, double: boolean): (boolean, s
 			continue
 		end
 		local air = os.clock() - jumpedAt
-		if double and not doubled and air > 0.14 and v.Y < 4 then
+		local away = ((middle - p) * Vector3.new(1, 0, 1)).Magnitude
+		-- (Not when the first jump is just setting you down on it.)
+		local there = feet > goal.Y - 0.5 and away < to.Size.Y / 2 + 0.8
+		if double and not doubled and not there and air > 0.14 and v.Y < 4 then
 			doubled = DoubleJump.onPress()
 		end
 		-- Go in once your feet are over its edge.
-		local away = ((goal - p) * Vector3.new(1, 0, 1)).Magnitude
 		if feet < goal.Y - 0.1 and v.Y > 0 and away < to.Size.Y / 2 + 1.8 then
 			humanoid:MoveTo(root.Position)
 		else
@@ -116,7 +123,10 @@ local function jumpTo(from: Vector3, to: BasePart, double: boolean): (boolean, s
 			task.wait(0.12)
 			feet = root.Position.Y - stand
 			local ok = math.abs(feet - goal.Y) < 1
-			return ok, if ok then "landed" else string.format("landed %.1f from its top", feet - goal.Y)
+			return ok,
+				if ok
+					then "landed"
+					else string.format("landed %.1f from its top, %.1f from its middle", feet - goal.Y, away)
 		end
 	end
 	return false, "timeout"
@@ -138,9 +148,13 @@ local function light(layer: number)
 		end
 		table.insert(steps, model:WaitForChild("Deck") :: BasePart)
 		result.steps, result.failed = #steps, {}
-		-- From the foot, on the side the first step is.
+		-- From the foot, on the side the first step is; for a double jump from further round, or you'd
+		-- jump up against the step's underside.
 		local first = topOf(steps[1])
 		local out = ((first - foot.Position) * Vector3.new(1, 0, 1)).Unit
+		if layer >= 3 then
+			out = CFrame.Angles(0, 1.2, 0) * out
+		end
 		local from = topOf(foot) + out * (foot.Size.Y / 2 - 0.6)
 		for i, to in steps do
 			local ok, note = false, ""
@@ -172,8 +186,19 @@ local function song(layer: number)
 		local humanoid, root = H.character()
 		local function visit(i: number)
 			local stone = model:FindFirstChild("Stone" .. i) :: BasePart
-			-- By way of the middle ring, so no other stone is stepped on.
-			for _, at in { post.Position:Lerp(stone.Position, 0.4), stone.Position } do
+			-- By way of a small ring round the bell post, so no other stone is stepped on.
+			local function onRing(angle: number): Vector3
+				return post.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 3.4
+			end
+			local from, to = root.Position - post.Position, stone.Position - post.Position
+			local a, b = math.atan2(from.Z, from.X), math.atan2(to.Z, to.X)
+			local turn = (b - a + math.pi) % (2 * math.pi) - math.pi
+			local legs = {}
+			for k = 1, math.ceil(math.abs(turn) / 0.8) do
+				table.insert(legs, onRing(a + turn * k / math.ceil(math.abs(turn) / 0.8)))
+			end
+			table.insert(legs, stone.Position)
+			for _, at in legs do
 				humanoid:MoveTo(at)
 				local start = os.clock()
 				while ((root.Position - at) * Vector3.new(1, 0, 1)).Magnitude > 1.3 and os.clock() - start < 3 do
@@ -181,7 +206,7 @@ local function song(layer: number)
 				end
 			end
 			task.wait(0.15)
-			humanoid:MoveTo(post.Position:Lerp(stone.Position, 0.4))
+			humanoid:MoveTo(onRing(b))
 			task.wait(0.45)
 		end
 		visit(floor.song.tune[1])
@@ -198,8 +223,23 @@ local function find(layer: number)
 	return function(result): boolean
 		local model = piece(layer, "Find")
 		local core = model:WaitForChild("Core") :: BasePart
-		goTo(core.Position + Vector3.new(4, -1.5, 0), Vector3.new(-1, 0, 0))
+		-- Beside it, where the ground is level with it.
+		local spot = core.Position - Vector3.new(0, 1.5, 0)
+		for k = 0, 7 do
+			local out = Vector3.new(math.cos(k * math.pi / 4), 0, math.sin(k * math.pi / 4)) * 4
+			local hit = workspace:Raycast(core.Position + out + Vector3.new(0, 6, 0), Vector3.new(0, -9, 0))
+			if hit and math.abs(hit.Position.Y - spot.Y) < 1 then
+				goTo(hit.Position, -out.Unit)
+				break
+			end
+		end
 		task.wait(1.6) -- the server has to see you there first
+		-- A prompt only works while it's on screen.
+		local _, root = H.character()
+		local toward = (core.Position - root.Position) * Vector3.new(1, 0, 1)
+		workspace.CurrentCamera.CFrame =
+			CFrame.lookAt(root.Position - toward.Unit * 8 + Vector3.new(0, 5, 0), core.Position)
+		task.wait(0.3)
 		local prompt = core:WaitForChild("ProximityPrompt") :: ProximityPrompt
 		for _ = 1, 4 do
 			prompt:InputHoldBegin()
@@ -233,6 +273,14 @@ local function dash(layer: number)
 			local path = PathfindingService:CreatePath({ AgentCanJump = false, WaypointSpacing = 8 })
 			path:ComputeAsync(root.Position, at - Vector3.new(0, 3, 0))
 			local points = path:GetWaypoints()
+			-- The pathfinder doesn't know that a bounce cloud throws you.
+			for _, point in points do
+				for _, cloud in CollectionService:GetTagged("Bouncer") do
+					if (cloud.Position - point.Position).Magnitude < 9 then
+						points = {}
+					end
+				end
+			end
 			table.insert(points, { Position = at } :: any)
 			for _, point in points do
 				humanoid:MoveTo(point.Position)

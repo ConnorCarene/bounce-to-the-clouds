@@ -86,7 +86,7 @@ SecretsConfig.Floors = {
 		},
 		dash = {
 			title = "Daisy Dash",
-			points = { { -40, 180 }, { -140, 90 }, { -150, -50 }, { -40, -130 }, { 90, -110 }, { 140, 20 } },
+			points = { { -40, 180 }, { -140, 90 }, { -150, -17 }, { -40, -130 }, { 60, -149 }, { 140, 20 } },
 		},
 	},
 	{
@@ -95,10 +95,10 @@ SecretsConfig.Floors = {
 		top = 1024,
 		light = { at = { -190, -250 }, title = "Kite Light", hint = "Kites can't find their way home in the dark." },
 		song = {
-			at = { 40, -530 },
+			at = { -215, -118 },
 			stones = 4,
 			tune = { 2, 4, 1, 3, 2 },
-			hint = "Behind the hill, the paving knows a song.",
+			hint = "Out west, past the washing lines, the ground knows a song.",
 		},
 		find = {
 			at = { 300, -300 },
@@ -109,7 +109,7 @@ SecretsConfig.Floors = {
 		},
 		dash = {
 			title = "Rooftown Dash",
-			points = { { 90, -60 }, { 190, -80 }, { 260, -135 }, { 315, -230 }, { 335, -370 }, { 260, -480 } },
+			points = { { 90, -60 }, { 150, -106 }, { 260, -135 }, { 315, -230 }, { 335, -370 }, { 260, -480 } },
 		},
 	},
 	{

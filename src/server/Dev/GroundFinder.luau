@@ -82,8 +82,15 @@ local MARGIN = 90 -- how far outside the box round its two ends a route may go
 local BODY = Vector3.new(4, 4, 4)
 
 -- A walkable route from `from` to `to` (ground points), as ground points CELL apart, or nil. It keeps to
--- ground within `slack` of height y with room for a character, and never needs a jump.
-function GroundFinder.route(from: Vector3, to: Vector3, y: number, slack: number): { Vector3 }?
+-- ground within `slack` of height y with room for a character, `gap` clear of every point in `avoid`, and
+-- never needs a jump.
+function GroundFinder.route(
+	from: Vector3,
+	to: Vector3,
+	y: number,
+	slack: number,
+	avoid: { { at: Vector3, gap: number } }?
+): { Vector3 }?
 	local cells: { [string]: Vector3 | false } = {}
 	local lowX, highX = math.min(from.X, to.X) - MARGIN, math.max(from.X, to.X) + MARGIN
 	local lowZ, highZ = math.min(from.Z, to.Z) - MARGIN, math.max(from.Z, to.Z) + MARGIN
@@ -100,6 +107,11 @@ function GroundFinder.route(from: Vector3, to: Vector3, y: number, slack: number
 		local result: Vector3 | false = false
 		if x > lowX and x < highX and z > lowZ and z < highZ then
 			local ground = GroundFinder.groundAt(x, z, y, slack)
+			for _, other in avoid or {} do
+				if ground and (other.at - ground).Magnitude < other.gap then
+					ground = nil
+				end
+			end
 			if ground then
 				local box = CFrame.new(ground + Vector3.new(0, 1.8 + BODY.Y / 2, 0))
 				if #Workspace:GetPartBoundsInBox(box, BODY, overlap) == 0 then

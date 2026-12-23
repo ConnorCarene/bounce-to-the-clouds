@@ -1,6 +1,6 @@
 --[[
 	HiddenFinds: the small oddity hidden on each floor (tag HiddenFind, docs/secrets.md). Using its
-	prompt makes it wobble and shows its line over it, every time; the first time also counts as a secret
+	prompt makes it wobble and shows its line beside it, every time; the first time also counts as a secret
 	(SecretService).
 ]]
 
@@ -23,7 +23,9 @@ local function bubble(core: BasePart, line: string): BillboardGui
 	gui.Name = "FindLine"
 	gui.Adornee = core
 	gui.Size = UDim2.fromOffset(270, 74)
-	gui.StudsOffset = Vector3.new(0, 5, 0)
+	-- Beside the find: above it, the quest card would cover the line from close up.
+	gui.StudsOffset = Vector3.new(3, 0.5, 0)
+	gui.SizeOffset = Vector2.new(0.5, 0)
 	gui.AlwaysOnTop = true
 	gui.ResetOnSpawn = false
 	local plate = UiKit.make("Frame", {

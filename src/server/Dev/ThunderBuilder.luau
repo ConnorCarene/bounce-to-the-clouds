@@ -24,6 +24,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local IslandBuilder = require(script.Parent.IslandBuilder)
 local NatureKit = require(script.Parent.NatureKit)
+local SurveyFixes = require(script.Parent.SurveyFixes)
 
 local kit = IslandBuilder.kit
 local part, ghost, folder, model, ball = kit.part, kit.ghost, kit.folder, kit.model, kit.ball
@@ -937,6 +938,7 @@ function ThunderBuilder.build()
 	scenery(layer)
 	sky(layer)
 	cloudSea(layer)
+	SurveyFixes.run(4)
 	return layer
 end
 

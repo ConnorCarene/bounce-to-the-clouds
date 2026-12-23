@@ -42,7 +42,16 @@ place and where everything went:
     print(require(game.ServerScriptService.Server.Dev.SecretsBuilder).buildBoard())
 
 A dash route is found on the built ground, so its hoops always have a way on foot between them, and its
-medal times come from its real length.
+medal times come from its real length. It keeps well clear of bounce clouds, which would throw the runner off.
+
+On floor 1 the grass under the song stones and the start pad is cleared: the blades hid them.
+
+## Terrain tidied in the same pass
+
+- `MapTidy`: neighbouring path slabs now meet end to end, with no gap to see through under a raised one, and
+  edge rocks that hung out over the drop are drawn back in (60 on floor 1, 34 on floor 2).
+- `SurveyFixes`: four trees moved off two paths and out of two bounce cloud flights. The floor builders call it
+  at the end, so a rebuild keeps the fixes.
 
 Studio: `workspace:SetAttribute("SecretsReset", "<player>")` in the server command bar forgets a player's
 secrets and dash times.

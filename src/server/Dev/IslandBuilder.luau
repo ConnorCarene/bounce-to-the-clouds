@@ -28,6 +28,7 @@ local CanalHouses = require(script.Parent.CanalHouses)
 local ClimbDresser = require(script.Parent.ClimbDresser)
 local MapTidy = require(script.Parent.MapTidy)
 local NatureKit = require(script.Parent.NatureKit)
+local SurveyFixes = require(script.Parent.SurveyFixes)
 
 local IslandBuilder = {}
 
@@ -2075,6 +2076,7 @@ function IslandBuilder.build()
 	cloudSea(Layouts.Layer1, layer1)
 	root.Parent = Workspace
 	MapTidy.run(layer1)
+	SurveyFixes.run(1)
 	ClimbDresser.run()
 	return root
 end
