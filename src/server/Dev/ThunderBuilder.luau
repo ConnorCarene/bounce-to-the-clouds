@@ -41,17 +41,18 @@ local rng = Random.new(SEED)
 
 -- A terrain material's colour is global (Terrain:SetMaterialColor), so this layer's ground is made of
 -- materials no other terrain uses. Taken: Grass, Rock, Sandstone, Cobblestone (floors 1 and 2),
--- LeafyGrass and Ground (floor 2's autumn), Pavement (MapTidy's verges), RafterBuilder's six.
+-- LeafyGrass and Ground (floor 2's autumn), Pavement (MapTidy's verges), RafterBuilder's six. The heather
+-- terraces share one of those, Limestone, in RafterBuilder's own lilac: its sides are soft, where the free
+-- ones' (Asphalt, Glacier) are mossy rock or ripples. So its colour isn't set here.
 local GROUND = {
 	Moss = Enum.Material.Concrete,
-	Cellar = Enum.Material.Asphalt,
-	Rack = Enum.Material.Asphalt,
+	Cellar = Enum.Material.Limestone,
+	Rack = Enum.Material.Limestone,
 }
 local CLIFF = Enum.Material.Slate
 local SPIRE = Enum.Material.Slate
 local TERRAIN_COLORS = {
 	[Enum.Material.Concrete] = Color3.fromRGB(84, 168, 150), -- teal moss
-	[Enum.Material.Asphalt] = Color3.fromRGB(184, 160, 204), -- heather
 	[Enum.Material.Slate] = Color3.fromRGB(120, 100, 146),
 }
 
@@ -109,6 +110,17 @@ local function place(
 				p.CastShadow = false
 			end
 		end
+	end
+	if piece == "Crate" then
+		-- The mesh has a hole in one side: a plain box just inside its panels closes it.
+		ghost({
+			Name = "Inside",
+			Size = Vector3.new(2.5, 2.58, 2.5) * scale,
+			CFrame = cf * CFrame.new(0, 1.4 * scale, 0),
+			Color = WOOD,
+			CastShadow = false,
+			Parent = m,
+		})
 	end
 	if solid then
 		local core = kit.column(cf.Position, solid[2] * scale, solid[1] * scale, WOOD, m, true)
@@ -243,7 +255,18 @@ local function greatKettle(layer: Instance)
 	glow.Range = 60
 	glow.Brightness = 0.8
 	glow.Parent = embers
-	place("GreatKettle", CFrame.new(KETTLE.x, L + 0.8, KETTLE.z), KETTLE.scale, f)
+	local kettle = place("GreatKettle", CFrame.new(KETTLE.x, L + 0.8, KETTLE.z), KETTLE.scale, f)
+	-- (The bolts on its band are sunk into it, and only their corners showed: out they come.)
+	local bolts = kettle and kettle:FindFirstChild("GreatKettle_Still_F6E7CF", true)
+	if bolts then
+		local out = Vector3.new(1.025, 1, 1.025)
+		bolts.Size *= out
+		bolts.Position = Vector3.new(
+			KETTLE.x + (bolts.Position.X - KETTLE.x) * out.X,
+			bolts.Position.Y,
+			KETTLE.z + (bolts.Position.Z - KETTLE.z) * out.Z
+		)
+	end
 	-- Its sides are solid, up to the lid.
 	local core = kit.column(Vector3.new(KETTLE.x, L, KETTLE.z), 72, 2 * KETTLE.r - 6, WOOD, f, true)
 	core.Name = "Core"
