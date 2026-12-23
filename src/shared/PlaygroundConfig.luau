@@ -4,7 +4,7 @@
 	moves each one to the nearest clear ground, so the points here only need to be roughly right.
 
 	Points are { x, z, y? }. x and z are studs from the island's center when the floor has `island`
-	(Daisy), else world studs. y is the ground's height over the floor's `top` (default 0): the
+	(Daisy; a hop chain or feather can name another), else world studs. y is the ground's height over the floor's `top` (default 0): the
 	builder only accepts ground within `slack` (default 6) of it, so a point never lands on a roof.
 
 	hops: chains of bounce clouds. A player is tossed from each point to the next along a fixed arc and
@@ -22,7 +22,7 @@ export type Floor = {
 	name: string,
 	island: string?,
 	top: number,
-	hops: { { title: string, points: { Point } } },
+	hops: { { title: string, island: string?, points: { Point } } },
 	feathers: { Point },
 }
 
@@ -55,6 +55,18 @@ PlaygroundConfig.Floors = {
 					{ -110, -500 },
 				},
 			},
+			{
+				-- From the west meadow past the barn and the orchard to the north rim.
+				title = "Farm Tour",
+				island = "Windmill",
+				points = { { -400, 180 }, { -290, 30 }, { -190, -90 }, { -120, -215 }, { 20, -190 }, { 130, -225 } },
+			},
+			{
+				-- From the north arm down the east side of the summit hill to the south-east meadow.
+				title = "Hilltop Tour",
+				island = "Hilltop",
+				points = { { -110, -390 }, { 20, -330 }, { 75, -215 }, { 165, -30 }, { 235, 90 }, { 90, 210 } },
+			},
 		},
 		feathers = {
 			{ -58, 208, id = "L1_Terrace" }, -- in plain sight at the top of the Loop
@@ -69,6 +81,18 @@ PlaygroundConfig.Floors = {
 			{ -412, -242, y = -25, slack = 9, id = "L1_Floating4" },
 			{ -288, -410, y = 60, slack = 9, id = "L1_Floating5" },
 			{ -222, -552, y = 20, slack = 9, id = "L1_Floating6" },
+			{ -268, -33, island = "Windmill", id = "L1_BarnMeadow" },
+			{ -415, 198, island = "Windmill", id = "L1_WestFarm" },
+			{ 110, 138, island = "Windmill", id = "L1_WheatFields" },
+			{ -80, -190, island = "Windmill", id = "L1_Orchard" },
+			{ 341, -61, island = "Windmill", id = "L1_EastRim" },
+			{ 45, -55, y = 34, slack = 9, island = "Windmill", id = "L1_UnderTheSails" },
+			{ -62, -464, island = "Hilltop", id = "L1_NorthArm" },
+			{ -190, -160, island = "Hilltop", id = "L1_PineWood" },
+			{ 280, 94, island = "Hilltop", id = "L1_SunriseRim" },
+			{ 160, 120, island = "Hilltop", id = "L1_LakeSide" },
+			{ 20, -60, y = 60, slack = 9, island = "Hilltop", id = "L1_Summit" },
+			{ -235, -40, y = 54, slack = 3, island = "Hilltop", id = "L1_CastleLookout" },
 		},
 	},
 	{

@@ -10,7 +10,10 @@
   - Kite Town: Round the Town, a ring past the hiding spots.
 - **Golden feathers:** 12 hidden on each floor, found once per player and saved. Each pays 1 Feather, and all 12 pay 10 more.
 
-## Where, and why not everywhere
+**2026-12-23:** Windmill and Hilltop, the emptiest ground on floor 1, have a tour of 5 bounce clouds and 6 golden
+feathers each (24 on floor 1 in all). A hop chain or feather names its island with `island = "Windmill"`.
+
+## Where, and why not everywhere (2026-12-22)
 
 Bounce clouds and feathers are only on Daisy and Kite Cliffs. Windmill and Hilltop can't be climbed to until their stages are built. Stars also skip those two, and start landing there by themselves once their pads have a `from` in `Layouts` (`Layouts.openZones`). Hops stay on their own tier, so none skips part of a climb.
 

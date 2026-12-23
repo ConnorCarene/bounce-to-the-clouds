@@ -293,12 +293,17 @@ function Playground.build(layer: number): ({ string }, number, number)
 			end
 		end
 	end
-	local function near(point, radius: number, reach: number, offset: Vector3?, avoiding): Vector3?
+	-- Where a hop chain's or a feather's points are measured from: its own island's middle, or the floor's.
+	local function originOf(island: string?): Vector3
+		return if island then layout.islandCenters[island] else origin
+	end
+	local function near(point, island: string?, radius: number, reach: number, offset: Vector3?, avoiding): Vector3?
 		local shift = offset or Vector3.zero
+		local from = originOf(island)
 		return GroundFinder.findSpot(
-			origin.X + point[1] + shift.X,
-			origin.Z + point[2] + shift.Z,
-			top + (point.y or 0),
+			from.X + point[1] + shift.X,
+			from.Z + point[2] + shift.Z,
+			from.Y + floor.top + (point.y or 0),
 			point.slack or 6,
 			radius,
 			reach,
@@ -312,7 +317,7 @@ function Playground.build(layer: number): ({ string }, number, number)
 		local spots: { Vector3 | false } = {}
 		for i, point in route.points do
 			local last = i == #route.points
-			local spot = near(point, if last then 2.5 else PAD_RADIUS, 24, nil, avoid)
+			local spot = near(point, route.island, if last then 2.5 else PAD_RADIUS, 24, nil, avoid)
 			spots[i] = spot or false
 			if spot then
 				table.insert(avoid, { at = spot, gap = 9 })
@@ -330,12 +335,12 @@ function Playground.build(layer: number): ({ string }, number, number)
 				local back = ((from - to) * Vector3.new(1, 0, 1)).Unit * LAND_BESIDE
 				local point = route.points[i + 1]
 				local at = {
-					to.X - origin.X,
-					to.Z - origin.Z,
+					to.X - originOf(route.island).X,
+					to.Z - originOf(route.island).Z,
 					y = point.y,
 					slack = point.slack,
 				}
-				target = near(at, 2, 8, back, { { at = to, gap = PAD_RADIUS + 3 } })
+				target = near(at, route.island, 2, 8, back, { { at = to, gap = PAD_RADIUS + 3 } })
 			end
 			local name = string.format("%s%02d", string.gsub(route.title, " ", ""), i)
 			local pad = target and bounceCloud(name, from, target, layer, clouds)
@@ -358,7 +363,7 @@ function Playground.build(layer: number): ({ string }, number, number)
 			local c = layout.cave.centre
 			spot = GroundFinder.findSpot(c.X, c.Z, top, 6, 1, 8, {})
 		else
-			spot = near(point, 1, 20, nil, avoid)
+			spot = near(point, point.island, 1, 20, nil, avoid)
 		end
 		if spot then
 			goldenFeather(point.id, layer, spot, feathers)
