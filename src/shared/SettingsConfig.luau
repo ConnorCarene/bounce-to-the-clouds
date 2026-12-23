@@ -14,6 +14,8 @@ SettingsConfig.List = {
 	{ Key = "GuideArrows", Label = "Guide arrows", Default = true },
 	-- Read by src/client/Visuals/Music: the background music of each floor.
 	{ Key = "Music", Label = "Music", Default = true },
+	-- Read by src/client/Guide/NpcVoice: the blips NPCs make while they talk.
+	{ Key = "NpcVoices", Label = "NPC voices", Default = true },
 	{ Key = "TrainingSounds", Label = "Training sounds", Default = true },
 	-- Read by src/client/Critters/CritterVisibility: pen critters and carried critters.
 	{ Key = "HideOthersCritters", Label = "Hide others' critters", Default = false },

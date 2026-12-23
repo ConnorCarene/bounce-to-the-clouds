@@ -24,12 +24,36 @@ move. Where they stand: [npc-spots.md](npc-spots.md). Words: `src/shared/GuideCo
 - They breathe, blink, sway their tails, turn their heads to you within 26 studs, and move their mouths and an arm
   while their line types out. Reduced motion keeps only the head turn and the mouth.
 
+## Voices
+
+Connor, 2026-12-22: "add in some undertale like audio to their voice lines". While a line types out, its speaker makes
+a short blip every two or three letters, silent on spaces and punctuation, and rests at commas and full stops. The
+sounds are our own, made by a script; none come from Undertale. Typing went from 55 to about 32 letters a second, so
+the blips have room, and each speaker has a pace of their own. "NPC voices" in Settings switches them off.
+
+| Speaker | Sound | Pace |
+|---|---|---|
+| Puff | tiny rising squeaks | normal |
+| Launchmaster Pip | crisp radio beeps | a bit quick |
+| Coach Boing | springs | quickest |
+| Wendell | nasal honks | a bit slow |
+| Tally | two-note coin clinks | quick |
+| Professor Bramblewick | low, warm murmur | slow |
+| Hazel Burr | soft, wavery hum | slow |
+| Spindle | plucked string | a bit quick |
+| Marlow | round, sleepy bubbles | slowest |
+
+Speed, pitch and volume of each: `src/shared/VoiceConfig.luau`. The sounds themselves:
+`tools/npc-voices/build_npc_voices.py`, which also writes a preview of everyone reading a line. After a change, upload
+the new `npc-voices.ogg` and put its id in `VoiceConfig.SoundId`.
+
 ## Code
 
 | File | Role |
 |---|---|
 | `src/shared/GuideConfig.luau` | `Npcs` (lines, menu, `motion`) and `Steps` (help for each quest step) |
 | `src/client/Guide/NpcTalk.luau` | prompts, hellos, the "!" |
+| `src/client/Guide/NpcVoice.luau` | the talking blips |
 | `src/client/Guide/NpcMotion.luau` | all movement, on each player's device |
 | `src/server/Dev/NpcSpots.luau` | `SPOTS` (hub) and `FLOOR_SPOTS`; `.place()` puts everyone there |
 
@@ -42,6 +66,7 @@ move. Where they stand: [npc-spots.md](npc-spots.md). Words: `src/shared/GuideCo
    Transparency 1 and swapped in. If they aren't skinned, put them in a sub-model called `Faces`.
 3. A prop that isn't skinned goes in its own sub-model and follows the nearest hand.
 4. Add it to `GuideConfig.Npcs` and `NpcSpots`, then run `NpcSpots.place()`.
+5. Give it a voice in `VoiceConfig.Voices` (it is silent without one).
 
 Hazel, Spindle and Marlow are built by `build_floor_npcs.py`, and the hub five's blink and talk faces by
 `build_npc_faces.py` (both in the project's files). Vera Vane, the forecast hen, waits for the Sky Forecast.

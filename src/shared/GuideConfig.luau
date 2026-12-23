@@ -49,7 +49,13 @@ GuideConfig.StepDelay = 1.2
 -- Each line stays for ReadBase + ReadPerLetter * its letters, then the next one shows (a tap skips).
 GuideConfig.ReadBase = 2.2
 GuideConfig.ReadPerLetter = 0.055
-GuideConfig.LettersPerSecond = 55
+-- How fast a line types out, before the speaker's own pace (VoiceConfig), and its rests after . ! ? and
+-- after , : ; in seconds.
+GuideConfig.LettersPerSecond = 32
+GuideConfig.PauseLong = 0.28
+GuideConfig.PauseShort = 0.12
+-- The whole line is up for at least this long before the next one, seconds.
+GuideConfig.ReadAfter = 1.4
 
 -- How close you must be to talk to an NPC, and for its hello, studs.
 GuideConfig.TalkRange = 14

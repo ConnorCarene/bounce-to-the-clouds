@@ -8,6 +8,8 @@
 
 	It never stops the player: each line types itself out, stays long enough to read
 	(GuideConfig.ReadBase) and moves on by itself. A tap finishes the line, then shows the next.
+	The speaker makes a blip every few letters (NpcVoice). With reduced motion the whole line shows at
+	once, and the voice still speaks it.
 	It waits, hidden, while a catch reveal has the camera, while you train and while you fly.
 
 	Speakers are the GuideConfig.Npcs (their model in Workspace.NPCShowcase makes the portrait) and
@@ -21,6 +23,8 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GuideConfig = require(ReplicatedStorage.Shared.GuideConfig)
+local VoiceConfig = require(ReplicatedStorage.Shared.VoiceConfig)
+local NpcVoice = require(script.Parent.Parent.Guide.NpcVoice)
 local CritterView = require(script.Parent.CritterView)
 local UiKit = require(script.Parent.UiKit)
 
@@ -37,7 +41,11 @@ local player = Players.LocalPlayer
 local queue: { Item } = {}
 local current: Item? = nil
 local shownFor = 0 -- seconds the current line has been up
-local typed = false
+local letters: { string } = {} -- the current line, letter by letter
+local spoken = 0 -- how many of them have been said
+local nextLetter = 0 -- when the next one comes, on shownFor's clock
+local typed = false -- the whole line has been said
+local typedAt = 0
 local portraitOf: string? = nil
 
 local holder: Frame
@@ -151,12 +159,49 @@ end
 local function show(item: Item)
 	current = item
 	shownFor = 0
-	typed = UiKit.reducedMotion()
+	table.clear(letters)
+	for first, last in utf8.graphemes(item.line) do
+		table.insert(letters, string.sub(item.line, first, last))
+	end
+	spoken = 0
+	nextLetter = 0
+	typed = false
+	NpcVoice.newLine()
 	setPortrait(item.speaker)
 	nameLabel.Text = item.speaker
 	lineLabel.Text = item.line
-	lineLabel.MaxVisibleGraphemes = if typed then -1 else 0
+	lineLabel.MaxVisibleGraphemes = if UiKit.reducedMotion() then -1 else 0
 	more.Visible = not item.last
+end
+
+local function finishLine()
+	typed = true
+	typedAt = shownFor
+	lineLabel.MaxVisibleGraphemes = -1
+end
+
+-- Says the letters that are due by now, resting at the end of a sentence or after a comma.
+local function speak(speaker: string)
+	local voice = VoiceConfig.Voices[speaker]
+	local gap = 1 / (GuideConfig.LettersPerSecond * (if voice then voice.pace else 1))
+	while spoken < #letters and shownFor >= nextLetter do
+		spoken += 1
+		local letter = letters[spoken]
+		NpcVoice.letter(speaker, letter)
+		nextLetter += gap
+		if letters[spoken + 1] == " " then
+			if string.find(letter, "^[%.!%?]$") then
+				nextLetter += GuideConfig.PauseLong
+			elseif string.find(letter, "^[,:;]$") then
+				nextLetter += GuideConfig.PauseShort
+			end
+		end
+	end
+	if spoken >= #letters then
+		finishLine()
+	elseif not UiKit.reducedMotion() then
+		lineLabel.MaxVisibleGraphemes = spoken
+	end
 end
 
 local function advance()
@@ -198,13 +243,11 @@ local function update(dt: number)
 		end
 	end
 	shownFor += dt
-	local letters = utf8.len(item.line) or #item.line
 	if not typed then
-		local visible = math.floor(shownFor * GuideConfig.LettersPerSecond)
-		typed = visible >= letters
-		lineLabel.MaxVisibleGraphemes = if typed then -1 else visible
+		speak(item.speaker)
 	end
-	if shownFor >= GuideConfig.ReadBase + GuideConfig.ReadPerLetter * letters then
+	local read = GuideConfig.ReadBase + GuideConfig.ReadPerLetter * #letters
+	if typed and shownFor >= math.max(read, typedAt + GuideConfig.ReadAfter) then
 		advance()
 	end
 end
@@ -234,6 +277,7 @@ function NpcDialogue.clear()
 end
 
 function NpcDialogue.start()
+	NpcVoice.start()
 	-- Under the menus (6 and up), over the rest of the HUD.
 	local gui = UiKit.screen("NpcDialogue", { DisplayOrder = 4 })
 	local plate
@@ -287,11 +331,10 @@ function NpcDialogue.start()
 		if not current then
 			return
 		end
-		if typed then
+		if typed or lineLabel.MaxVisibleGraphemes == -1 then
 			advance()
 		else
-			typed = true
-			lineLabel.MaxVisibleGraphemes = -1
+			finishLine()
 		end
 	end)
 
