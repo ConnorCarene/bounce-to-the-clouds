@@ -550,14 +550,14 @@ Config.GoldenFeathers = {
 		Pitch = 2,
 		Punch = 7,
 	},
-	-- Sources: project files art/audio/feather/upload/. With an empty id the cutscene plays the same
-	-- moment on the training chime instead.
+	-- Sources: project files art/audio/feather/upload/. An empty id plays the same moment on the
+	-- training chime instead.
 	Sounds = {
-		Grab = { id = "", volume = 0.6 }, -- feather_grab.wav
-		Rise = { id = "", volume = 0.5 }, -- feather_rise.wav, as long as Cutscene.Rise
-		Reveal = { id = "", volume = 0.7 }, -- feather_reveal.wav
-		Set = { id = "", volume = 0.8 }, -- feather_set.wav
-		Bank = { id = "", volume = 0.5 }, -- feather_bank.wav
+		Grab = { id = "rbxassetid://108257741687691", volume = 0.6 }, -- feather_grab.wav
+		Rise = { id = "rbxassetid://96803245375761", volume = 0.5 }, -- feather_rise.wav, as long as Cutscene.Rise
+		Reveal = { id = "rbxassetid://140136014410232", volume = 0.7 }, -- feather_reveal.wav
+		Set = { id = "rbxassetid://76345895955169", volume = 0.8 }, -- feather_set.wav
+		Bank = { id = "rbxassetid://74627047239478", volume = 0.5 }, -- feather_bank.wav
 	},
 }
 
