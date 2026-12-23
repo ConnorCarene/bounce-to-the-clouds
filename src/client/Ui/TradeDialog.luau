@@ -139,13 +139,22 @@ local function panel(layer: Frame, spec: Base, title: string): (Frame, typeof(ME
 	return inner, m
 end
 
+-- The picture sits in a slot of its own: a UIListLayout ignores the Rotation of what it lays out,
+-- so the shake has to turn something inside the slot.
 local function portrait(parent: Instance, critter: Kind, size: number, order: number): Frame
-	local box = make("Frame", {
-		Name = "Portrait" .. order,
+	local slot = make("Frame", {
+		Name = "Slot" .. order,
 		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = UiKit.WHITE,
 		LayoutOrder = order,
 		Parent = parent,
+	})
+	local box = make("Frame", {
+		Name = "Portrait" .. order,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = UiKit.WHITE,
+		Parent = slot,
 	})
 	UiKit.corner(box, math.floor(size * 0.16))
 	UiKit.gradient(box, THUMB_TOP, THUMB_BOTTOM)
@@ -289,7 +298,7 @@ function TradeDialog.combine(layer: Frame, spec: CombineSpec): () -> ()
 	for i = 1, count do
 		table.insert(going, portrait(row, spec.critter, m.small, i))
 	end
-	UiKit.icon("chevronLeft", m.arrow, UiKit.SOFT, nil, { Rotation = 180, LayoutOrder = count + 1, Parent = row })
+	UiKit.icon("chevronRight", m.arrow, UiKit.SOFT, nil, { LayoutOrder = count + 1, Parent = row })
 	portrait(row, spec.bigger, m.big, count + 2)
 	local percent = math.round(spec.chance * 100)
 	local sub = string.format(

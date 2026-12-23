@@ -6,7 +6,7 @@
 	  color2 fills an icon's holes and details (the gear's middle, a flag's cloth); default white.
 	  A transparent square Frame (Size 1x1 scale: size it yourself). Every piece uses scale
 	  coordinates, so the icon scales with its frame. Names: coin, fence, sort, chevronDown,
-	  chevronLeft, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
+	  chevronLeft, chevronRight, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
 	  sparkle, spin, feather, check, paw, book, gear, house, flag, stop, up, drop, run, spring, auto,
 	  sound, note.
 ]]
@@ -111,6 +111,10 @@ local DRAW: { [string]: (Frame, Color3, Color3) -> () } = {
 	chevronLeft = function(f, c)
 		bar(f, 0.48, 0.38, 0.36, 0.13, c, -45)
 		bar(f, 0.48, 0.62, 0.36, 0.13, c, 45)
+	end,
+	chevronRight = function(f, c)
+		bar(f, 0.52, 0.38, 0.36, 0.13, c, 45)
+		bar(f, 0.52, 0.62, 0.36, 0.13, c, -45)
 	end,
 	arrowDown = function(f, c)
 		bar(f, 0.5, 0.42, 0.12, 0.56, c)

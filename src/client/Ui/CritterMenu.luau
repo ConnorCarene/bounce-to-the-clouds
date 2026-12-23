@@ -2199,7 +2199,7 @@ function CritterMenu.start()
 			make("Frame", {
 				Name = "Shadow",
 				Position = UDim2.fromOffset(0, 4),
-				Size = UDim2.fromScale(1, 1),
+				Size = UDim2.new(1, 0, 0, dm.main),
 				BackgroundTransparency = 0,
 				BackgroundColor3 = shadowColor,
 				ZIndex = 0,
