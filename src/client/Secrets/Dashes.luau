@@ -103,12 +103,9 @@ local function makeTimer(): (Frame, TextLabel, TextLabel)
 		Size = UDim2.new(1, 0, 0, 18),
 		Parent = plate,
 	})
-	UiKit.onViewport(function(view: Vector2)
-		-- Under the quest card, or on a phone low in the middle, between the thumbs.
-		local phone = UiKit.isPhone(view)
-		holder.AnchorPoint = Vector2.new(0.5, if phone then 1 else 0)
-		holder.Position = if phone then UDim2.new(0.5, 0, 1, -16) else UDim2.new(0.5, 0, 0, 210)
-	end)
+	-- Low in the middle, between a phone's thumbs: higher up it would hide the hoop you're running for.
+	holder.AnchorPoint = Vector2.new(0.5, 1)
+	holder.Position = UDim2.new(0.5, 0, 1, -16)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return holder, big, small
 end

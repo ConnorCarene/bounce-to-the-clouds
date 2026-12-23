@@ -243,7 +243,7 @@ local function lighthouse(floor: SecretsConfig.Floor, ground: Vector3, turn: num
 
 	lamp:SetAttribute("SecretId", SecretsConfig.id(floor.layer, "Light"))
 	lamp:SetAttribute("Layer", floor.layer)
-	sign(foot, floor.light.title, 8, 6.5)
+	sign(foot, floor.light.title, 8, 13.5) -- out past the steps
 	m.PrimaryPart = foot
 	CollectionService:AddTag(lamp, "Lighthouse")
 
