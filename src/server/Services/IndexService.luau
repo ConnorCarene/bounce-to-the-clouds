@@ -223,6 +223,15 @@ function IndexService.start(remotes: Folder)
 	CritterInventory.Added:Connect(function(player, record)
 		note(player, record.species, record.size, record.mutation)
 	end)
+	-- A combine can beat the biggest size you've delivered; it isn't another delivery.
+	CritterInventory.Grown:Connect(function(player, record)
+		local data = PlayerData.get(player)
+		local entry = data and data.index[record.species]
+		if entry and record.size > entry.bestSize then
+			entry.bestSize = record.size
+			changedRemote:FireClient(player)
+		end
+	end)
 	PlayerData.onLoaded(function(player)
 		changedRemote:FireClient(player)
 	end)

@@ -29,6 +29,9 @@
 	  ("toggle", id)   -> state, after putting the critter in the pen or taking it out
 	  ("swap", inId, outId) -> state, after putting inId in outId's slot (pen full)
 	  ("best")         -> state, after filling the pen with the critters that earn the most
+	  ("sell", id, n)  -> state, after selling n spare critters of that kind (TradeService)
+	  ("combine", id)  -> state, after trying to combine that kind; state.combined says how it went
+	                     (TradeService.CombineResult), nil if it couldn't be tried
 	  state = { loading = true } until the save has loaded, then
 	          { slots = n, pen = { id or 0, ... }, owned = n, max = n,
 	            critters = { { id, species, name, size, mutation, zone, stray, income }, ... }, message = string? }
@@ -52,6 +55,7 @@ local CritterInventory = require(script.Parent.CritterInventory)
 local HuntService = require(script.Parent.HuntService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.PlotService)
+local TradeService = require(script.Parent.TradeService)
 
 local PenService = {}
 
@@ -389,6 +393,7 @@ local function makeCritter(owner: Player, record: CritterInventory.Record, home:
 		model:SetAttribute("Wander", false)
 	end
 	model:SetAttribute("CritterId", record.id)
+	model:SetAttribute("CritterSize", record.size)
 	-- Whose it is, so each player's Settings can hide their own or other players' critters.
 	model:SetAttribute("OwnerUserId", owner.UserId)
 
@@ -452,12 +457,21 @@ local function render(player: Player)
 	end
 	for i, id in slots do
 		local current = pen.models[i]
-		if current and (current:GetAttribute("CritterId") ~= id or current.Parent ~= folder) then
+		local record = id ~= 0 and CritterInventory.get(player, id)
+		-- A critter keeps its id when a combine makes it bigger, so its size is checked too.
+		if
+			current
+			and (
+				current:GetAttribute("CritterId") ~= id
+				or current.Parent ~= folder
+				or not record
+				or current:GetAttribute("CritterSize") ~= record.size
+			)
+		then
 			current:Destroy()
 			pen.models[i] = nil
 			current = nil
 		end
-		local record = id ~= 0 and CritterInventory.get(player, id)
 		if record and not current then
 			local home, cell = cellFor(floor, i, #slots)
 			local critter = makeCritter(player, record, home, cell)
@@ -609,6 +623,29 @@ local function onInvoke(player: Player, action: unknown, id: unknown, outId: unk
 		end
 		pen.lastChange = now
 		return stateFor(player, equipBest(player))
+	elseif action == "sell" or action == "combine" then
+		if not isId(id) or (action == "sell" and not isId(outId)) then
+			return stateFor(player, "Something went wrong")
+		end
+		if not slotsOf(player) then
+			return stateFor(player)
+		end
+		local pen = getPen(player)
+		local now = os.clock()
+		if now - pen.lastChange < Config.Pen.ChangeCooldown then
+			return stateFor(player)
+		end
+		pen.lastChange = now
+		if action == "sell" then
+			return stateFor(player, (TradeService.sell(player, id :: number, outId :: number)))
+		end
+		local combined, problem = TradeService.combine(player, id :: number)
+		if combined then
+			render(player)
+		end
+		local state: any = stateFor(player, problem)
+		state.combined = combined
+		return state
 	end
 	return nil
 end

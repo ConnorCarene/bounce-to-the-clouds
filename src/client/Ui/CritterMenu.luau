@@ -12,16 +12,17 @@
 	- Sort: Income (default, highest first), Rarity, Size, Newest, Name; a toggle flips direction.
 	  Ties sort by income, then pen critters first.
 	- Filters: All, In pen, each family, each mutation (one at a time).
-	- Stacks: identical species + size + mutation show as one card with xN and merge pips. A pen
+	- Stacks: identical species + size + mutation show as one card with xN and combine pips. A pen
 	  critter always gets its own card.
+	- Sell and Combine: in the detail panel; TradeDialog draws their panels over the window.
 	- Phone (screen under 600 px tall): the detail slides over the grid with a back arrow.
 	  Desktop and tablet: the detail is docked on the right and always shows a critter.
 
 	Everything is laid out in the design's own pixels on a canvas (844x390 phone, 1920x1080
 	desktop) that a UIScale fits to the screen, so the spec board's numbers are used as they are.
 
-	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap", "best") answers with
-	the whole state, and Remotes.CritterPenChanged asks an open menu to refresh.
+	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap", "best", "sell",
+	"combine") answers with the whole state, and Remotes.CritterPenChanged asks an open menu to refresh.
 ]]
 
 local Players = game:GetService("Players")
@@ -30,10 +31,12 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local CritterTrade = require(ReplicatedStorage.Shared.CritterTrade)
 local Income = require(ReplicatedStorage.Shared.Income)
 local Species = require(ReplicatedStorage.Shared.Species)
 local CritterView = require(script.Parent.CritterView)
 local Toast = require(script.Parent.Toast)
+local TradeDialog = require(script.Parent.TradeDialog)
 local UiIcons = require(script.Parent.UiIcons)
 local UiKit = require(script.Parent.UiKit)
 
@@ -54,8 +57,6 @@ local BTN_SHADOW = hex("E0CDA6")
 local PILL = hex("F3E6CB")
 local BRK_TEXT = hex("6B5230")
 local EMPTY_RING = hex("C2AA7E")
-local LOCK_FILL = hex("EFE6D3")
-local LOCK_LINE = hex("E3D6BA")
 local THUMB_TOP, THUMB_BOTTOM = hex("E6F4FF"), hex("CFE9FB")
 local VIEW_TOP, VIEW_BOTTOM = hex("D7EEFF"), hex("F4FAFF")
 local VIEW_LINE = hex("CFE6F7")
@@ -181,7 +182,6 @@ local METRICS = {
 			lockH = 44,
 			lockFont = 14,
 			sellW = 62,
-			lockIcon = 15,
 			actGap = 8,
 			hint = 14,
 			hintIcon = 20,
@@ -304,7 +304,7 @@ local METRICS = {
 			mainFont = 24,
 			lockH = 48,
 			lockFont = 17,
-			lockIcon = 18,
+			sellW = 64,
 			actGap = 10,
 			hint = 16,
 			hintIcon = 24,
@@ -562,6 +562,10 @@ local function fullName(c: Critter): string
 	return prefix(c) .. " " .. speciesOf(c)
 end
 
+local function kindKey(c: Critter): string
+	return speciesOf(c) .. "|" .. c.size .. "|" .. (c.mutation or "None")
+end
+
 local function incomeOf(c: Critter): number
 	if type(c.income) == "number" then
 		return c.income
@@ -657,12 +661,16 @@ function CritterMenu.start()
 		sortOpen = false,
 		swapFor = nil :: number?, -- critter id waiting for a pen slot
 		lastPen = {} :: { [number]: boolean },
+		-- the sell or combine panel: mode "sell", "combine" or "result", for critters like `like`
+		trade = nil :: { mode: string, like: Critter, id: number, result: any? }?,
 	}
 
 	local ui: any = nil -- the built screen (rebuilt when phone/desktop changes)
 	local M: any = nil
 	local device: string? = nil
 	local busy = false
+	local charging = false -- a combine is shaking: its panel stays as it is
+	local missed = false -- the server asked for a refresh while busy
 	local render: () -> ()
 
 	-- Thumbnails are cached by stack key so a re-render doesn't rebuild every ViewportFrame.
@@ -684,12 +692,13 @@ function CritterMenu.start()
 		end
 	end
 
-	local function send(...)
+	local function send(action: string, ...: any)
 		if busy then
+			missed = missed or action == "list"
 			return
 		end
 		busy = true
-		local ok, state = pcall(remote.InvokeServer, remote, ...)
+		local ok, state = pcall(remote.InvokeServer, remote, action, ...)
 		busy = false
 		if ok and state then
 			if state.message then
@@ -697,6 +706,10 @@ function CritterMenu.start()
 			end
 			st.data = state
 			render()
+		end
+		if missed then
+			missed = false
+			send("list")
 		end
 	end
 
@@ -715,6 +728,7 @@ function CritterMenu.start()
 				pen = pen,
 				inPen = inPen,
 				stacks = {},
+				kinds = {},
 				visible = {},
 				cap = 4,
 				total = 0,
@@ -736,7 +750,7 @@ function CritterMenu.start()
 			if inPen[c.id] then
 				table.insert(stacks, { key = "p" .. c.id, ids = { c.id }, rep = c, pen = true })
 			else
-				local key = speciesOf(c) .. "|" .. c.size .. "|" .. (c.mutation or "None")
+				local key = kindKey(c)
 				local s = byKey[key]
 				if not s then
 					s = { key = key, ids = {}, rep = c, pen = false }
@@ -745,6 +759,12 @@ function CritterMenu.start()
 				end
 				table.insert(s.ids, c.id)
 			end
+		end
+		-- How many of each kind they own, pen included: what a combine can use.
+		local kinds: { [string]: number } = {}
+		for _, c in data.critters do
+			local kind = kindKey(c)
+			kinds[kind] = (kinds[kind] or 0) + 1
 		end
 		local f = st.filter
 		local visible = {}
@@ -810,6 +830,7 @@ function CritterMenu.start()
 			pen = pen,
 			inPen = inPen,
 			stacks = stacks,
+			kinds = kinds,
 			visible = visible,
 			cap = data.slots or 4,
 			total = total * Config.Economy.GlobalMultiplier,
@@ -1212,6 +1233,9 @@ function CritterMenu.start()
 		-- Swap picker layer (filled in when used).
 		ui.swapLayer =
 			make("Frame", { Name = "Swap", Size = UDim2.fromScale(1, 1), ZIndex = 50, Visible = false, Parent = win })
+		-- Sell and combine panels, the same way.
+		ui.tradeLayer =
+			make("Frame", { Name = "Trade", Size = UDim2.fromScale(1, 1), ZIndex = 51, Visible = false, Parent = win })
 
 		-- Wiring.
 		close.Activated:Connect(function()
@@ -1455,7 +1479,7 @@ function CritterMenu.start()
 		return b
 	end
 
-	local function makeCard(s: Stack, order: number, selected: boolean): Frame
+	local function makeCard(s: Stack, order: number, selected: boolean, same: number): Frame
 		local m = M
 		local c = s.rep
 		local n = #s.ids
@@ -1574,26 +1598,31 @@ function CritterMenu.start()
 				ZIndex = 7,
 				Parent = cnt,
 			})
+		end
+		-- Combine pips: how many of this kind there are towards one combine, green when enough.
+		local need = Config.Trade.CombineCount
+		if same > 1 and CritterTrade.chance(c.size) then
 			local pips = make("Frame", {
-				Name = "Merge",
+				Name = "Pips",
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.new(0, 6, 1, -6),
-				Size = UDim2.fromOffset(5 * 7 + 4 * 3, 7),
+				Size = UDim2.fromOffset(need * 7 + (need - 1) * 3, 7),
 				ZIndex = 6,
 				Parent = thumb,
 			})
 			list(pips, true, 3)
-			for i = 1, 5 do
+			local pipColor = if same >= need then GREEN else SOFT
+			for i = 1, need do
 				local pip = make("Frame", {
 					Size = UDim2.fromOffset(7, 7),
 					BackgroundTransparency = 0,
-					BackgroundColor3 = if i <= n then SOFT else WHITE,
+					BackgroundColor3 = if i <= same then pipColor else WHITE,
 					LayoutOrder = i,
 					ZIndex = 6,
 					Parent = pips,
 				})
 				corner(pip)
-				stroke(pip, 1.5, SOFT)
+				stroke(pip, 1.5, pipColor)
 			end
 		end
 
@@ -1760,7 +1789,7 @@ function CritterMenu.start()
 		end
 		local selStack = stackOf(d, st.sel)
 		for i, s in d.visible do
-			local cell = makeCard(s, i, selStack ~= nil and selStack.key == s.key)
+			local cell = makeCard(s, i, selStack ~= nil and selStack.key == s.key, d.kinds[kindKey(s.rep)])
 			cell.Parent = ui.grid
 		end
 		-- First-time hint: one critter, nothing in the pen yet.
@@ -1935,10 +1964,11 @@ function CritterMenu.start()
 			s = d.visible[1]
 			st.sel = s.rep.id
 		end
+		local same = if s then d.kinds[kindKey(s.rep)] else 0
 		local key = if s
-			then s.key .. "|" .. #s.ids .. "|" .. (if s.pen then "p" else "") .. "|" .. tostring(#d.pen) .. "/" .. tostring(
-				d.cap
-			)
+			then s.key .. "|" .. s.rep.id .. "|" .. s.rep.size .. "|" .. same .. "|" .. #s.ids .. "|" .. (if s.pen
+				then "p"
+				else "") .. "|" .. tostring(#d.pen) .. "/" .. tostring(d.cap)
 			else nil
 
 		-- Phone: slide in or out.
@@ -2149,7 +2179,7 @@ function CritterMenu.start()
 			})
 		end
 
-		-- Actions: size view, main button, locked Sell / Merge.
+		-- Actions: size view, main button, Sell and Combine.
 		local function buttons(parent: Instance, w: number, order: number)
 			local btns = make("Frame", {
 				Name = "Buttons",
@@ -2208,43 +2238,51 @@ function CritterMenu.start()
 				Parent = btns,
 			})
 			list(row, true, if device == "phone" then 8 else 10)
-			local function locked(label: string, width: UDim, order2: number)
-				local b = make("Frame", {
-					Size = UDim2.new(width, UDim.new(0, dm.lockH)),
-					BackgroundTransparency = 0,
-					BackgroundColor3 = LOCK_FILL,
+			-- Sell and Combine. Grey ones still answer a tap, with the reason.
+			local gap = if device == "phone" then 8 else 10
+			local function small(name: string, label: string, width: number, order2: number, palette: string)
+				local key = UiKit.key({
+					Name = name,
+					Width = width,
+					Height = dm.lockH,
+					Palette = palette,
+					Label = label,
+					LabelSize = dm.lockFont,
+					Radius = 14,
 					LayoutOrder = order2,
 					Parent = row,
 				})
-				corner(b, 12)
-				stroke(b, 2, LOCK_LINE)
-				local inner = make("Frame", { Size = UDim2.fromScale(1, 1), Parent = b })
-				list(
-					inner,
-					true,
-					if device == "phone" then 4 else 6,
-					{ HorizontalAlignment = Enum.HorizontalAlignment.Center }
-				)
-				icon("lock", SOFT, dm.lockIcon, { LayoutOrder = 1, Parent = inner })
-				text({
-					Text = label,
-					FontFace = EXTRA,
-					TextSize = dm.lockFont,
-					TextColor3 = SOFT,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromScale(0, 1),
-					LayoutOrder = 2,
-					Parent = inner,
-				})
+				return key.button
 			end
-			local mergeText = "Merge " .. math.min(n, 5) .. "/5"
-			if device == "phone" then
-				locked("Sell", UDim.new(0, dm.sellW), 1)
-				locked(mergeText, UDim.new(1, -(dm.sellW + 8)), 2)
-			else
-				locked("Sell", UDim.new(0.5, -5), 1)
-				locked(mergeText, UDim.new(0.5, -5), 2)
-			end
+			local sell = small("Sell", "Sell", dm.sellW, 1, if s.pen then "locked" else "yellow")
+			sell.Activated:Connect(function()
+				if s.pen then
+					Toast.show("Take it out of your pen first")
+				else
+					st.trade = { mode = "sell", like = c, id = c.id }
+					render()
+				end
+			end)
+			local need = Config.Trade.CombineCount
+			local biggest = CritterTrade.chance(c.size) == nil
+			local ready = not biggest and same >= need
+			local combine = small(
+				"Combine",
+				if biggest then "Max size" else string.format("Combine %d/%d", math.min(same, need), need),
+				w - dm.sellW - gap,
+				2,
+				if ready then "blue" else "locked"
+			)
+			combine.Activated:Connect(function()
+				if biggest then
+					Toast.show("It's already the biggest size")
+				elseif not ready then
+					Toast.show(string.format("You need %d with the same size and mutation", need))
+				else
+					st.trade = { mode = "combine", like = c, id = c.id }
+					render()
+				end
+			end)
 		end
 
 		if dm.slide then
@@ -2583,6 +2621,152 @@ function CritterMenu.start()
 	end
 
 	-------------------------------------------------------------------------------------
+	-- Sell and combine panels
+	-------------------------------------------------------------------------------------
+
+	-- Asks the server to combine while the critters shake, then shows how it went.
+	local function runCombine(trade: any, charge: () -> ())
+		if busy then
+			return
+		end
+		busy = true
+		charging = true
+		local ok, state
+		local answered = false
+		task.spawn(function()
+			ok, state = pcall(remote.InvokeServer, remote, "combine", trade.id)
+			answered = true
+		end)
+		charge()
+		while not answered do
+			task.wait()
+		end
+		busy = false
+		charging = false
+		local result = ok and state and state.combined
+		if ok and state then
+			st.data = state
+		end
+		-- The player may have closed the menu meanwhile: the combine still counts.
+		if st.trade == trade then
+			st.trade = if result then { mode = "result", like = trade.like, id = trade.id, result = result } else nil
+		end
+		if result then
+			st.sel = result.id
+		else
+			Toast.show(if state and state.message then state.message else "That didn't go through. Try again")
+		end
+		if gui.Enabled then
+			render()
+		end
+		if missed then
+			missed = false
+			send("list")
+		end
+	end
+
+	local function renderTrade(d: any)
+		local layer = ui.tradeLayer
+		local trade = st.trade
+		local ids, fromPen = nil, 0
+		local spares: { number } = {}
+		if trade and not d.loading then
+			ids, fromPen = CritterTrade.pick(st.data.critters, st.data.pen, trade.like :: any)
+			spares = CritterTrade.spares(st.data.critters, st.data.pen, trade.like :: any)
+		end
+		-- Nothing left to sell or combine (it changed while the panel was open).
+		if trade and ((trade.mode == "sell" and #spares == 0) or (trade.mode == "combine" and not ids)) then
+			st.trade = nil
+			trade = nil
+		end
+		if not trade then
+			clearChildren(layer)
+			layer.Visible = false
+			layer:SetAttribute("For", nil)
+			return
+		end
+		local key =
+			table.concat({ trade.mode, kindKey(trade.like), trade.id, #spares, fromPen, tostring(ids ~= nil) }, "|")
+		if charging or layer:GetAttribute("For") == key then
+			return
+		end
+		clearChildren(layer)
+		layer.Visible = true
+		layer:SetAttribute("For", key)
+		local like = trade.like
+		local base = {
+			phone = device == "phone",
+			radius = M.win.r,
+			onClose = function()
+				if not charging then
+					st.trade = nil
+					render()
+				end
+			end,
+		}
+		local function spec(extra: { [string]: any }): any
+			for name, value in base do
+				extra[name] = value
+			end
+			return extra
+		end
+		if trade.mode == "sell" then
+			TradeDialog.sell(
+				layer,
+				spec({
+					critter = like,
+					name = fullName(like),
+					count = #spares,
+					price = CritterTrade.price(like :: any),
+					onSell = function(count: number)
+						if not busy then
+							st.trade = nil
+							send("sell", like.id, count)
+						end
+					end,
+				})
+			)
+		elseif trade.mode == "combine" then
+			local bigger = table.clone(like)
+			bigger.size += 1
+			bigger.income = nil
+			local charge
+			charge = TradeDialog.combine(
+				layer,
+				spec({
+					critter = like,
+					name = fullName(like),
+					bigger = bigger,
+					biggerName = fullName(bigger),
+					chance = CritterTrade.chance(like.size),
+					gain = incomeOf(bigger) - incomeOf(like),
+					fromPen = fromPen,
+					onCombine = function()
+						runCombine(trade, charge)
+					end,
+				})
+			)
+		else
+			local result = trade.result
+			TradeDialog.result(
+				layer,
+				spec({
+					critter = result,
+					name = fullName(result),
+					success = result.success,
+					again = ids ~= nil,
+					onAgain = function()
+						if ids then
+							st.trade = { mode = "combine", like = like, id = ids[1] }
+							render()
+						end
+					end,
+				})
+			)
+		end
+	end
+
+	-------------------------------------------------------------------------------------
 	-- Render all
 	-------------------------------------------------------------------------------------
 
@@ -2611,6 +2795,7 @@ function CritterMenu.start()
 		renderGrid(d)
 		renderDetail(d)
 		renderSwap(d)
+		renderTrade(d)
 	end
 
 	local closing = false
@@ -2623,6 +2808,7 @@ function CritterMenu.start()
 			gui.Enabled = true
 			st.sortOpen = false
 			st.swapFor = nil
+			st.trade = nil
 			st.detailOpen = false
 			render()
 			ui.winScale.Scale = 0.9

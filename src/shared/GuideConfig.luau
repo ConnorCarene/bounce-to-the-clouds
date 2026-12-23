@@ -37,7 +37,7 @@ export type Npc = {
 	hello: string?,
 	greets: boolean?,
 	chat: { string },
-	opens: { menu: string, label: string }?, -- menu: "climbLog", "daily" or "index" (NpcTalk)
+	opens: { menu: string, label: string }?, -- menu: "climbLog", "daily", "index" or "critters" (NpcTalk)
 	motion: Motion?,
 }
 
@@ -237,12 +237,14 @@ GuideConfig.Npcs = {
 	Tally = {
 		name = "Tally",
 		color = Color3.fromHex("C2602B"),
-		hello = "I'm Tally! My Cloud Market isn't open yet, but say hi any time.",
+		hello = "I'm Tally! Got spare critters? I'll swap them for Coins.",
 		chat = {
-			"Still stocking the shelves! The Cloud Market opens soon.",
+			"Open Critters and pick one to sell. Critters in your pen are safe.",
+			"Three the same can combine into a bigger one. It can fail, but you always keep one.",
 			"Bigger critters earn more Coins. Rare colors do too!",
 			"Only critters in your pen earn Coins, so put your best ones there.",
 		},
+		opens = { menu = "critters", label = "Sell critters" },
 		motion = { arm = "Left", lift = 8, forward = 10, pace = 1.1 },
 	},
 	Bramblewick = {

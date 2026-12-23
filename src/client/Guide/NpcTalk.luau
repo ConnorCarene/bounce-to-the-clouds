@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local GuideConfig = require(ReplicatedStorage.Shared.GuideConfig)
 local SettingsConfig = require(ReplicatedStorage.Shared.SettingsConfig)
 local CritterIndex = require(script.Parent.Parent.Ui.CritterIndex)
+local CritterMenu = require(script.Parent.Parent.Ui.CritterMenu)
 local NpcDialogue = require(script.Parent.Parent.Ui.NpcDialogue)
 local QuestHud = require(script.Parent.Parent.Ui.QuestHud)
 local UiKit = require(script.Parent.Parent.Ui.UiKit)
@@ -45,6 +46,9 @@ local MENUS: { [string]: () -> () } = {
 	end,
 	index = function()
 		CritterIndex.open()
+	end,
+	critters = function()
+		CritterMenu.setOpen(true)
 	end,
 }
 

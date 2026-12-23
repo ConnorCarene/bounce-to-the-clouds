@@ -8,7 +8,8 @@
 	    stray = true | nil, caughtAt = os.time() }
 
 	ids count up per player and are never reused, so the pen (PenService) can refer to a critter
-	by id. Selling and merging (later) will remove records with CritterInventory.remove.
+	by id. Selling and combining (TradeService) remove records with CritterInventory.remove, and a
+	combine that works grows the kept one with CritterInventory.grow.
 
 	Until a player's save has loaded, and once they own Config.Save.MaxCritters, canAdd says no
 	and add refuses: CarryService checks canAdd before a catch, so a critter is never lost on the
@@ -32,6 +33,10 @@ local indexes: { [Player]: { [number]: Record } } = {}
 local addedEvent = Instance.new("BindableEvent")
 -- Fires (player, record) after a critter is added.
 CritterInventory.Added = addedEvent.Event
+
+local grownEvent = Instance.new("BindableEvent")
+-- Fires (player, record) after a critter grew one size (a combine that worked).
+CritterInventory.Grown = grownEvent.Event
 
 local function valid(record: any): boolean
 	return type(record) == "table"
@@ -68,7 +73,7 @@ function CritterInventory.canAdd(player: Player): (boolean, string?)
 		return false, "Still loading your critters..."
 	end
 	if #data.critters >= Config.Save.MaxCritters then
-		return false, string.format("Your critter collection is full (%d)", Config.Save.MaxCritters)
+		return false, string.format("Collection full (%d). Sell or combine some", Config.Save.MaxCritters)
 	end
 	return true, nil
 end
@@ -108,6 +113,16 @@ function CritterInventory.remove(player: Player, id: number)
 			table.remove(data.critters, i)
 			break
 		end
+	end
+end
+
+-- Makes a critter one size bigger, in place. Does nothing at the biggest size.
+function CritterInventory.grow(player: Player, id: number)
+	local index = indexes[player]
+	local record = index and index[id]
+	if record and CritterRoll.SIZES[record.size + 1] then
+		record.size += 1
+		grownEvent:Fire(player, record)
 	end
 end
 

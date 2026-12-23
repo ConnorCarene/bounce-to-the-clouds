@@ -732,6 +732,21 @@ Config.Economy = {
 	GlobalMultiplier = 1,
 }
 
+-- Selling and combining critters (src/shared/CritterTrade, src/server/Services/TradeService,
+-- docs/sell-combine.md). First guesses, to tune in playtests.
+Config.Trade = {
+	-- A critter sells for this many seconds of what it would earn in the pen (whole Coins).
+	SellSeconds = 60,
+	-- How many identical critters (species, size, mutation) one combine uses.
+	CombineCount = 3,
+	-- Chance that a combine works, by the size put in (Tiny .. Colossal). A fail keeps one of the
+	-- critters. Titanic is the biggest, so it has no entry. Keep each chance under CombineCount x
+	-- Economy.Size[i] / Economy.Size[i + 1], or combining to sell beats selling.
+	CombineChance = { 0.9, 0.75, 0.6, 0.45, 0.35, 0.25, 0.15 },
+	-- How long the critters shake before the menu shows how it went.
+	ChargeSeconds = 1.1,
+}
+
 -- Saving player data (PlayerData): one DataStore entry per player (design-plan.md §8 "Saving").
 Config.Save = {
 	-- The DataStore name. Studio playtests use their own store, so test saves never touch real
@@ -750,8 +765,8 @@ Config.Save = {
 	-- Tries per DataStore call before it counts as failed, and the wait between them (doubles).
 	CallTries = 4,
 	CallRetrySeconds = 1,
-	-- Most critters one player can own. Until selling and merging exist, this keeps a save from
-	-- growing forever; at the cap, catching is refused with a message.
+	-- Most critters one player can own. This keeps a save from growing forever; at the cap, catching is
+	-- refused with a message until the player sells or combines some.
 	MaxCritters = 200,
 }
 
