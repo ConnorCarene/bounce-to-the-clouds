@@ -324,8 +324,13 @@ function NpcMotion.start()
 		local still = UiKit.reducedMotion()
 		for _, rig in rigs do
 			local root = rig.root
-			if root and root.Parent and (root.Position - eye).Magnitude < RANGE then
-				step(rig, root, now, dt, still)
+			if root and root.Parent then
+				if (root.Position - eye).Magnitude < RANGE then
+					step(rig, root, now, dt, still)
+				else
+					-- Left in the middle of a word or a blink: not frozen like that.
+					setFace(rig, false, false)
+				end
 			end
 		end
 	end)

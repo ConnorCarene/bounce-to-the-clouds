@@ -45,7 +45,14 @@ the blips have room, and each speaker has a pace of their own. "NPC voices" in S
 
 Speed, pitch and volume of each: `src/shared/VoiceConfig.luau`. The sounds themselves:
 `tools/npc-voices/build_npc_voices.py`, which also writes a preview of everyone reading a line. After a change, upload
-the new `npc-voices.ogg` and put its id in `VoiceConfig.SoundId`.
+the new `npc-voices.ogg` and put its id in `VoiceConfig.SoundId`. The one in use, "NPC voices", is asset
+71562169233370 (private, uploaded 2026-12-22).
+
+Checked in Studio on 2026-12-23, by measurement only: all nine speakers play their own clips, never the same one twice
+in a row, and rest at commas and full stops. The switch, reduced motion, tapping and changing NPC mid-line work, and the
+game held 60 fps. Peak `PlaybackLoudness`, before volume: Puff 196, Pip 211, Boing 259, Wendell 201, Tally 196,
+Bramblewick 266, Hazel 293, Spindle 191, Marlow 393. Everyone is at volume 1; the recording is evened out by ear
+weighting, so low voices measure higher.
 
 ## Code
 

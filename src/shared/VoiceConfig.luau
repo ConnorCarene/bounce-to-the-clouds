@@ -19,7 +19,7 @@ export type Voice = {
 	volume: number,
 }
 
-VoiceConfig.SoundId = ""
+VoiceConfig.SoundId = "rbxassetid://71562169233370"
 VoiceConfig.Slot = 0.25 -- seconds
 VoiceConfig.Clips = 3 -- per speaker
 VoiceConfig.Volume = 0.5 -- all of them together
