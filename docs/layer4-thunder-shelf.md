@@ -23,9 +23,9 @@ Base y 3072, Sky Spring at 22,000 Bounce, home family Thunder.
 
 | Zone | Where | Course | Critters hide in |
 |---|---|---|---|
-| Drumroll Loop | round the kettle, up to the Cellar (+48) | cups, crates, planks, drums; the first wind lane | thunderclouds, drums, storm jars |
+| Drumroll Loop | round the kettle, up to the Cellar (+48) | cups, crates, planks, drums; the first wind lane | drums, kettles, thunderclouds |
 | Gust Spur | up a giant pantry shelf to the Rack (+88, +128) | jars, crates, shelves; two lanes along the shelves | storm jars, kettles |
-| Stormcap Summit | up the kettle's steam to the Thunderhead (+280) | storm clouds, two drums | drums, kettles |
+| Stormcap Summit | up the kettle's steam to the Thunderhead (+280) | storm clouds, three drums, two wind lanes | storm jars, drums |
 
 ## Critters (Thunder family)
 
