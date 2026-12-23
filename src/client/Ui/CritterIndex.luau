@@ -40,6 +40,7 @@ local FLOOR_ART = {
 	[1] = { sky = Color3.fromRGB(140, 215, 255), ground = Color3.fromRGB(110, 200, 90) },
 	[2] = { sky = Color3.fromRGB(255, 196, 140), ground = Color3.fromRGB(196, 140, 95) },
 	[3] = { sky = Color3.fromRGB(201, 184, 236), ground = Color3.fromRGB(242, 167, 198) },
+	[4] = { sky = Color3.fromRGB(168, 146, 200), ground = Color3.fromRGB(88, 176, 158) },
 }
 
 local player = Players.LocalPlayer

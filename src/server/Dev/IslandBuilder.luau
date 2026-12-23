@@ -3309,6 +3309,7 @@ function IslandBuilder.buildAll()
 	local root = IslandBuilder.build()
 	IslandBuilder.buildLayer2()
 	require(script.Parent.RafterBuilder).build()
+	require(script.Parent.ThunderBuilder).build()
 	return root
 end
 

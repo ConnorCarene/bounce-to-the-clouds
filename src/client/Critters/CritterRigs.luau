@@ -907,6 +907,342 @@ CritterRigs.SPECIES = {
 			},
 		},
 	},
+
+	-- Thunder Shelf. Hinges measured on the models in art/critters/thunder-shelf.
+
+	-- stomps: each step is a little boom
+	Boomlet = {
+		gait = "biped",
+		stepHz = 2,
+		speed = 1.6,
+		bounce = 0.1,
+		hip = 0.4,
+		limbs = {
+			Boomlet_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.42, -0.2, 0.3),
+				phase = 0,
+				amp = 0.16,
+				lift = 0.18,
+			},
+			Boomlet_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.42, -0.2, 0.3),
+				phase = 0.5,
+				amp = 0.16,
+				lift = 0.18,
+			},
+		},
+	},
+
+	-- scurries, its bolt of a tail flicking
+	Zaprat = {
+		gait = "biped",
+		stepHz = 3.2,
+		speed = 2.8,
+		bounce = 0.07,
+		hip = 0.5,
+		limbs = {
+			Zaprat_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.36, -0.55, 0.25),
+				phase = 0,
+				amp = 0.18,
+				lift = 0.12,
+			},
+			Zaprat_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.36, -0.55, 0.25),
+				phase = 0.5,
+				amp = 0.18,
+				lift = 0.12,
+			},
+			Zaprat_ArmL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.55, -0.7, 1.12),
+				phase = 0.5,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+			Zaprat_ArmR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.55, -0.7, 1.12),
+				phase = 0,
+				amp = 14,
+				lift = 0,
+				attach = "body",
+			},
+			Zaprat_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.45, 0.55),
+				yaw = 16,
+				roll = 5,
+				hz = 1.5,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- a steady trot under a lot of fleece
+	Sparkram = {
+		gait = "quad",
+		stepHz = 2,
+		speed = 2,
+		bounce = 0.06,
+		hip = 0.7,
+		limbs = {
+			Sparkram_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.49, -0.4, 0.95),
+				phase = 0,
+				amp = 20,
+				lift = 0.1,
+			},
+			Sparkram_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.49, 0.8, 0.95),
+				phase = 0,
+				amp = 20,
+				lift = 0.1,
+			},
+			Sparkram_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.49, -0.4, 0.95),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.1,
+			},
+			Sparkram_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.49, 0.8, 0.95),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.1,
+			},
+			Sparkram_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.4, 1.55),
+				yaw = 12,
+				roll = 6,
+				hz = 1.3,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- flutters
+	Wattbat = {
+		gait = "hover",
+		speed = 2.8,
+		minHover = 1.0,
+		limbs = {
+			Wattbat_WingL = { kind = "wing", hinge = B(0.75, 0.28, 1.1), amp = 26, hz = 2.6, attach = "body" },
+			Wattbat_WingR = { kind = "wing", hinge = B(-0.75, 0.28, 1.1), amp = 26, hz = 2.6, attach = "body" },
+		},
+	},
+
+	-- waddles, hugging its spark
+	Ohmster = {
+		gait = "biped",
+		stepHz = 2.8,
+		speed = 1.9,
+		bounce = 0.08,
+		hip = 0.5,
+		limbs = {
+			Ohmster_FootL = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(0.48, -0.3, 0.25),
+				phase = 0,
+				amp = 0.14,
+				lift = 0.12,
+			},
+			Ohmster_FootR = {
+				kind = "leg",
+				mode = "slide",
+				hinge = B(-0.48, -0.3, 0.25),
+				phase = 0.5,
+				amp = 0.14,
+				lift = 0.12,
+			},
+			Ohmster_Tail = {
+				kind = "tail",
+				hinge = B(0, 0.95, 0.63),
+				yaw = 14,
+				hz = 1.8,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- a quick, high-stepping trot
+	Zebolt = {
+		gait = "quad",
+		stepHz = 2.6,
+		speed = 3,
+		bounce = 0.1,
+		hip = 0.8,
+		limbs = {
+			Zebolt_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.36, -0.37, 1.0),
+				phase = 0,
+				amp = 26,
+				lift = 0.14,
+			},
+			Zebolt_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.36, 0.79, 1.0),
+				phase = 0,
+				amp = 26,
+				lift = 0.14,
+			},
+			Zebolt_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.36, -0.37, 1.0),
+				phase = 0.5,
+				amp = 26,
+				lift = 0.14,
+			},
+			Zebolt_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.36, 0.79, 1.0),
+				phase = 0.5,
+				amp = 26,
+				lift = 0.14,
+			},
+			Zebolt_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.0, 1.45),
+				yaw = 16,
+				roll = 6,
+				hz = 1.2,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- heavy on its feet
+	Boomceros = {
+		gait = "quad",
+		stepHz = 1.5,
+		speed = 1.6,
+		bounce = 0.07,
+		hip = 0.8,
+		limbs = {
+			Boomceros_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.6, -0.24, 1.0),
+				phase = 0,
+				amp = 17,
+				lift = 0.09,
+			},
+			Boomceros_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.6, 1.11, 1.0),
+				phase = 0,
+				amp = 17,
+				lift = 0.09,
+			},
+			Boomceros_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.6, -0.24, 1.0),
+				phase = 0.5,
+				amp = 17,
+				lift = 0.09,
+			},
+			Boomceros_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.6, 1.11, 1.0),
+				phase = 0.5,
+				amp = 17,
+				lift = 0.09,
+			},
+			Boomceros_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.55, 1.4),
+				yaw = 14,
+				roll = 8,
+				hz = 0.8,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
+
+	-- long slow strides
+	Dynamoose = {
+		gait = "quad",
+		stepHz = 1.5,
+		speed = 2,
+		bounce = 0.08,
+		hip = 1,
+		limbs = {
+			Dynamoose_LegFL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.43, -0.07, 1.2),
+				phase = 0,
+				amp = 20,
+				lift = 0.12,
+			},
+			Dynamoose_LegBR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.43, 1.17, 1.2),
+				phase = 0,
+				amp = 20,
+				lift = 0.12,
+			},
+			Dynamoose_LegFR = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(-0.43, -0.07, 1.2),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.12,
+			},
+			Dynamoose_LegBL = {
+				kind = "leg",
+				mode = "swing",
+				hinge = B(0.43, 1.17, 1.2),
+				phase = 0.5,
+				amp = 20,
+				lift = 0.12,
+			},
+			Dynamoose_Tail = {
+				kind = "tail",
+				hinge = B(0, 1.45, 1.68),
+				yaw = 14,
+				hz = 1.4,
+				trail = 0,
+				attach = "body",
+			},
+		},
+	},
 }
 
 local DEFAULT = CritterRigs.SPECIES.Puff

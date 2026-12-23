@@ -420,6 +420,7 @@ function Ambience.start()
 	local leaves = fallEmitters(fallBox, fallCfg.Leaf, fallCfg.Leaves, 0.55, 0.85)
 	local petals = fallEmitters(fallBox, fallCfg.Petal, fallCfg.Petals, 0.35, 0.5)
 	local blossom = fallEmitters(fallBox, fallCfg.Petal, fallCfg.Blossom, 0.35, 0.5)
+	local sparks = fallEmitters(fallBox, "rbxasset://textures/particles/sparkles_main.dds", fallCfg.Sparks, 0.25, 0.4)
 
 	local function cameraPos(): Vector3
 		local camera = Workspace.CurrentCamera
@@ -453,7 +454,10 @@ function Ambience.start()
 				e.Enabled = floor >= 1.6 and floor <= 2.4
 			end
 			for _, e in blossom do
-				e.Enabled = floor > 2.4
+				e.Enabled = floor > 2.4 and floor <= 3.4
+			end
+			for _, e in sparks do
+				e.Enabled = floor > 3.4
 			end
 			for _, e in petals do
 				e.Enabled = floor <= 1.4

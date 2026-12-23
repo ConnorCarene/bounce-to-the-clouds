@@ -32,7 +32,7 @@ local TeleportHelper = require(script.Parent.TeleportHelper)
 local SpawnTeleportService = {}
 
 -- Layer index -> its layout, for the start part's name and folder.
-local LAYOUTS = { Layouts.Layer1, Layouts.Layer2, Layouts.Layer3 }
+local LAYOUTS = { Layouts.Layer1, Layouts.Layer2, Layouts.Layer3, Layouts.Layer4 }
 
 local cooldownUntil: { [Player]: number } = {}
 local busy: { [Player]: boolean } = {}

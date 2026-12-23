@@ -10,6 +10,8 @@
 	The other hiding spots (Kind = a name in src/shared/HidingSpots) stand still but for the breeze.
 	The critter's own one has the tell "Peek": its parts move the way HidingSpots says (petals open,
 	a cap lifts...) and the critter's bits show.
+	On floor 4 every hiding spot crackles ("Crackle" attribute, Config.Hunt.Crackle): the critter's own
+	one on a steady "Beat", the others whenever they like ("Stray").
 	A cloud with "Shimmer" (a mutated critter) glints every few seconds.
 ]]
 
@@ -17,6 +19,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local HidingSpots = require(ReplicatedStorage.Shared.HidingSpots)
 local SleepZzz = require(script.Parent.SleepZzz)
 
@@ -63,6 +66,26 @@ local function makeGlint(parent: BasePart): ParticleEmitter
 	return emitter
 end
 
+-- Little sparks, thrown out all round the spot.
+local function makeCrackle(parent: BasePart, scale: number): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Crackle"
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Rate = 0
+	emitter.Lifetime = NumberRange.new(0.25, 0.45)
+	emitter.Speed = NumberRange.new(7 * scale, 11 * scale)
+	emitter.Drag = 5
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+	emitter.LightEmission = 0.8
+	emitter.LightInfluence = 0
+	emitter.Size = NumberSequence.new(0.55 * scale, 0)
+	emitter.Squash = NumberSequence.new(1.4)
+	emitter.Color = ColorSequence.new(Config.Hunt.Crackle.Color)
+	emitter.Parent = parent
+	return emitter
+end
+
 local function add(model: Instance)
 	if not model:IsA("Model") or clouds[model] then
 		return
@@ -88,6 +111,8 @@ local function add(model: Instance)
 		zzz = nil,
 		glint = nil,
 		glintTimer = rng:NextNumber(GLINT_EVERY.Min, GLINT_EVERY.Max),
+		crackle = nil,
+		crackleTimer = rng:NextNumber(0, Config.Hunt.Crackle.Beat),
 	}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -113,6 +138,10 @@ local function add(model: Instance)
 	end
 	if model:GetAttribute("Shimmer") and model.PrimaryPart then
 		c.glint = makeGlint(model.PrimaryPart)
+	end
+	if model:GetAttribute("Crackle") and model.PrimaryPart then
+		c.crackle = makeCrackle(model.PrimaryPart, c.scale)
+		c.steady = model:GetAttribute("Crackle") == "Beat"
 	end
 	clouds[model] = c
 end
@@ -218,6 +247,18 @@ local function step(c, dt: number, now: number)
 		if c.glintTimer <= 0 then
 			c.glintTimer = rng:NextNumber(GLINT_EVERY.Min, GLINT_EVERY.Max)
 			c.glint:Emit(2)
+		end
+	end
+
+	if c.crackle then
+		c.crackleTimer -= dt
+		if c.crackleTimer <= 0 then
+			local cfg = Config.Hunt.Crackle
+			-- (Adding to the timer keeps the beat exact whatever the frame rate; one that was out of
+			-- sight for a while starts afresh.)
+			local wait = if c.steady then cfg.Beat else rng:NextNumber(cfg.Stray.Min, cfg.Stray.Max)
+			c.crackleTimer = math.max(c.crackleTimer + wait, 0.1)
+			c.crackle:Emit(9)
 		end
 	end
 

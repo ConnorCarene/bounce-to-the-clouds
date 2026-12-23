@@ -90,11 +90,11 @@ local function rainbow(kit, layout, parent: Instance)
 	end
 end
 
-local function slide(kit, layout, parent: Instance, routeZones: Instance)
-	local spec = layout.rainbowSlide
+-- A slide home: `spec` is the layout's (points, width, speed, runOut), `style` its colours and sign.
+-- Layer 4's Lightning Bolt (ThunderPieces) is one too.
+function RafterPieces.slide(kit, spec, style, layout, parent: Instance, routeZones: Instance)
 	local m = kit.folder(spec.name, parent)
 	local half = spec.width / 2
-	local strips = { 1, 2, 3, 4, 5, 6, 7 }
 	local function piece(a: Vector3, b: Vector3, isSlide: boolean, index: number)
 		local length = (b - a).Magnitude + 0.7
 		local cf = CFrame.lookAt((a + b) / 2, b)
@@ -102,19 +102,19 @@ local function slide(kit, layout, parent: Instance, routeZones: Instance)
 			Name = if isSlide then "Slide" else "RunOut",
 			Size = Vector3.new(spec.width, 1, length),
 			CFrame = cf * CFrame.new(0, -0.5, 0),
-			Color = CLOUD,
+			Color = style.bed,
 			Parent = m,
 		})
 		-- The run-out still carries you, gently, onto the meadow.
 		bed:SetAttribute("SlideSpeed", if isSlide then spec.speed else spec.speed * 0.55)
 		CollectionService:AddTag(bed, "Slide")
-		local w = spec.width / #strips
-		for i in strips do
+		local w = spec.width / #style.stripes
+		for i, color in style.stripes do
 			ghost(kit, {
 				Name = "Stripe" .. i,
 				Size = Vector3.new(w, 0.12, length),
 				CFrame = cf * CFrame.new(-half + (i - 0.5) * w, 0.01, 0),
-				Color = RafterPieces.RAINBOW[i],
+				Color = color,
 				Parent = m,
 			})
 		end
@@ -125,7 +125,7 @@ local function slide(kit, layout, parent: Instance, routeZones: Instance)
 				Shape = Enum.PartType.Cylinder,
 				Size = Vector3.new(length + 0.4, 2, 2),
 				CFrame = cf * CFrame.new(side * (half + 0.6), 0.1, 0) * CFrame.Angles(0, math.rad(90), 0),
-				Color = CLOUD,
+				Color = style.bolster,
 				Parent = m,
 			})
 			kit.makePart({
@@ -160,10 +160,10 @@ local function slide(kit, layout, parent: Instance, routeZones: Instance)
 	local d = ((b - a) * Vector3.new(1, 0, 1)).Unit
 	local across = Vector3.new(-d.Z, 0, d.X) * (half + 1.6)
 	kit.zoneArch(
-		"RainbowSlideArch",
+		spec.name .. "Arch",
 		{ a - across - Vector3.new(0, 0.5, 0), a + across - Vector3.new(0, 0.5, 0) },
-		Color3.fromRGB(246, 128, 142),
-		"⬇ RAINBOW SLIDE",
+		style.sign,
+		style.title,
 		"the fast way home, critter and all",
 		parent,
 		180
@@ -173,7 +173,13 @@ end
 -- `kit` is GrayboxBuilder's helpers: makePart, helperVolume, folder, zoneArch.
 function RafterPieces.build(layout, layer: Instance, routeZones: Instance, kit)
 	rainbow(kit, layout, layer)
-	slide(kit, layout, layer, routeZones)
+	RafterPieces.slide(kit, layout.rainbowSlide, {
+		bed = CLOUD,
+		bolster = CLOUD,
+		stripes = RafterPieces.RAINBOW,
+		sign = Color3.fromRGB(246, 128, 142),
+		title = "⬇ RAINBOW SLIDE",
+	}, layout, layer, routeZones)
 	for _, zone in layout.zones do
 		for _, pad in zone.pads do
 			if pad.prism then

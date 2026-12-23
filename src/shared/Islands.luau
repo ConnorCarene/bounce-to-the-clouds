@@ -607,11 +607,22 @@ Islands.Layer3 = {
 	Loft = { zone = "Summit", title = "Cloud Loft", depth = 0, spawns = 4, kinds = { "Brolly" } },
 }
 
+-- Layer 4, Thunder Shelf (Layouts.Layer4): the meadow round the Great Kettle, the cellar terrace and
+-- the jar garden on it, and the thunderhead over the kettle's steam. The look is ThunderBuilder's (the
+-- thunderhead is parts, not terrain).
+Islands.Layer4 = {
+	Moss = { zone = "Loop", title = "Kettle Meadow", depth = 110, spawns = 6, kinds = { "Drum", "Kettle" } },
+	Cellar = { title = "The Cellar", depth = 60, spawns = 0 },
+	Rack = { zone = "Spur", title = "Jar Garden", depth = 70, spawns = 6, kinds = { "StormJar", "Kettle" } },
+	Anvil = { zone = "Summit", title = "The Thunderhead", depth = 0, spawns = 4, kinds = { "StormJar", "Drum" } },
+}
+
 -- The islands of a layer in zone order (Loop, Spur, Summit); the sky layers' are their tiers, bottom up.
 Islands.Order = {
 	Layer1 = { "Daisy", "Windmill", "Hilltop" },
 	Layer2 = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" },
 	Layer3 = { "Shore", "Terrace", "Garden", "Loft" },
+	Layer4 = { "Moss", "Cellar", "Rack", "Anvil" },
 }
 
 local function moved(point, cx: number, cz: number)

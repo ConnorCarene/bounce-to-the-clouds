@@ -13,7 +13,7 @@
 	  (Top)   L + 128  the top board of the Pantry, a giant set of shelves: the Spur ends here.
 	  Anvil   L + 280  the thunderhead over the kettle's steam. Summit critters hide here.
 
-	New here: wind lanes (gusts on a steady beat, src/shared/Gusts) and thunder drums that throw you to
+	New here: wind lanes (gusts on a steady beat: Config.Gusts, src/client/Movement/WindLanes) and thunder drums that throw you to
 	the next pad (Bouncer parts, like floor 1's bounce clouds). No jump needs the wind: every gap is
 	inside its ObbyKit band in still air.
 
@@ -169,31 +169,31 @@ local spurLedge = spur.toss(
 )
 
 -- The Summit: west to the steam over the Great Kettle, then once round it: south side, west side,
--- north side, and out onto the thunderhead. Storm puffs to jump on, three great drums, two wind lanes.
+-- north side, and out onto the thunderhead. Storm clouds to jump on, three great drums, two wind lanes.
 local summit = ObbyKit.course(spurLedge, "Summit")
 local summitRest
 do
 	local c = namer(summit, "Summit")
-	c.jump("Puff", "W", "Standard", 2, { 6, 6 }, 5.5)
-	c.jump("Puff", "W", "DoubleStandard", 6, { 6, 6 }, 9)
-	c.jump("Puff", "S", "DoubleStandard", 6, { 6, 6 }, 9)
-	c.jump("Puff", "S", "Standard", 2, { 6, 6 }, 5.5)
-	c.drum("W", "DoubleStandard", 4, 9, { kind = "Puff", dir = "W", gap = 20, rise = 27 })
+	c.jump("Storm", "W", "Standard", 2, { 6, 6 }, 5.5)
+	c.jump("Storm", "W", "DoubleStandard", 6, { 6, 6 }, 9)
+	c.jump("Storm", "S", "DoubleStandard", 6, { 6, 6 }, 9)
+	c.jump("Storm", "S", "Standard", 2, { 6, 6 }, 5.5)
+	c.drum("W", "DoubleStandard", 4, 9, { kind = "Storm", dir = "W", gap = 20, rise = 27 })
 	-- Gusts out of the steam, toward the edge.
-	local first = c.jump("Puff", "W", "Standard", 1, { 8, 8 }, 5.5)
-	shelter(c.jump("Puff", "W", "DoubleStandard", 2, { 8, 8 }, 9.5), "N")
+	local first = c.jump("Storm", "W", "Standard", 1, { 8, 8 }, 5.5)
+	shelter(c.jump("Storm", "W", "DoubleStandard", 2, { 8, 8 }, 9.5), "N")
 	table.insert(lanes, { name = "Steam", first = first, last = summit.last, dir = "S", push = 10, offset = 0.8 })
-	c.jump("Puff", "N", "DoubleStandard", 7, { 6, 6 }, 9)
+	c.jump("Storm", "N", "DoubleStandard", 7, { 6, 6 }, 9)
 	summitRest =
 		summit.rest("Summit_Rest", "N", "Standard", 1, { size = { 9, 9 }, gap = 5.5, color = "deck", nook = false })
-	c.drum("N", "DoubleStandard", 5, 9, { kind = "Puff", dir = "N", gap = 20, rise = 28 })
-	c.jump("Puff", "E", "DoubleTight", 3, { 6, 6 }, 12)
-	local high = c.jump("Puff", "E", "DoubleStandard", 6, { 7, 7 }, 8.5)
-	shelter(c.jump("Puff", "E", "Standard", 1, { 7, 7 }, 5.5), "S")
+	c.drum("N", "DoubleStandard", 5, 9, { kind = "Storm", dir = "N", gap = 20, rise = 28 })
+	c.jump("Storm", "E", "DoubleTight", 3, { 6, 6 }, 12)
+	local high = c.jump("Storm", "E", "DoubleStandard", 6, { 7, 7 }, 8.5)
+	shelter(c.jump("Storm", "E", "Standard", 1, { 7, 7 }, 5.5), "S")
 	table.insert(lanes, { name = "Crown", first = high, last = summit.last, dir = "N", push = 11, offset = 2.2 })
-	c.jump("Puff", "N", "DoubleStandard", 7, { 6, 6 }, 8.5)
-	c.jump("Puff", "W", "DoubleStandard", 7, { 6, 6 }, 8.5)
-	c.jump("Puff", "N", "DoubleStandard", 6, { 6, 6 }, 8.5)
+	c.jump("Storm", "N", "DoubleStandard", 7, { 6, 6 }, 8.5)
+	c.jump("Storm", "W", "DoubleStandard", 7, { 6, 6 }, 8.5)
+	c.jump("Storm", "N", "DoubleStandard", 6, { 6, 6 }, 8.5)
 	c.jump("Drum", "E", "Standard", 1, { 9, 9 }, 5.5)
 end
 local summitLedge = summit.toss(
@@ -518,6 +518,8 @@ do
 		local a, b = ObbyKit.bounds(lane.first), ObbyKit.bounds(lane.last)
 		table.insert(layout.windLanes, {
 			name = "WindLane_" .. lane.name,
+			-- A windsock on the first pad's corner.
+			sock = v(lane.first.x - lane.first.sx / 2 + 0.7, lane.first.top, lane.first.z - lane.first.sz / 2 + 0.7),
 			dir = ObbyKit.Dirs[lane.dir],
 			push = lane.push,
 			offset = lane.offset,

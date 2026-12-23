@@ -141,6 +141,32 @@ PlaygroundConfig.Floors = {
 			{ 60, -305, y = 280, slack = 3, id = "L3_CloudLoftEast" },
 		},
 	},
+	{
+		layer = 4,
+		name = "Thunder Shelf",
+		top = 3072,
+		hops = {
+			{
+				-- From the landing round the west of the kettle to the far meadow.
+				title = "Round the Kettle",
+				points = { { -52, -48 }, { -128, -100 }, { -158, -225 }, { -140, -345 }, { -62, -415 } },
+			},
+		},
+		feathers = {
+			{ 14, -20, id = "L4_Landing" }, -- in plain sight
+			{ -98, -262, id = "L4_UnderTheSpout" },
+			{ -262, -215, id = "L4_WestRim" },
+			{ -80, -530, id = "L4_FarMeadow" },
+			{ 178, -60, id = "L4_CrateYard" },
+			{ 12, -300, id = "L4_BehindTheKettle" },
+			{ 150, -160, y = 48, id = "L4_CellarSteps" },
+			{ 88, -145, y = 48, id = "L4_CellarCorner" },
+			{ 205, -330, y = 88, id = "L4_RackEast" },
+			{ 60, -368, y = 88, id = "L4_RackBack" },
+			{ -78, -318, y = 280, slack = 3, id = "L4_ThunderheadWest" },
+			{ 48, -335, y = 280, slack = 3, id = "L4_ThunderheadEast" },
+		},
+	},
 } :: { Floor }
 
 -- The floor an id belongs to.

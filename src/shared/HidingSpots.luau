@@ -205,6 +205,60 @@ HidingSpots.KINDS = {
 			TellFace = { slide = Vector3.new(0, 0.5, -0.25), hide = Vector3.new(0, -0.95, 0.3) },
 		},
 	},
+	-- The skin lifts off the drum, and two eyes look out of the dark.
+	Drum = {
+		layer = 4,
+		noun = "drum",
+		scale = 0.9,
+		puff = Color3.fromHex("9C89BC"),
+		bits = "Sparks",
+		sway = 0,
+		rock = 1.5,
+		groups = {
+			Lid = {
+				hinge = Vector3.new(0, 1.6, 1.2),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -14,
+				slide = Vector3.new(0, 0.42, 0),
+			},
+			TellHead = { hide = Vector3.new(0, -0.45, 0) },
+			TellFace = { hide = Vector3.new(0, -0.45, 0) },
+		},
+	},
+	-- The lid tips back; somebody grey pops up out of the jar.
+	StormJar = {
+		layer = 4,
+		noun = "storm jar",
+		scale = 0.9,
+		puff = Color3.fromHex("CDE9EA"),
+		bits = "Sparks",
+		sway = 0,
+		groups = {
+			Lid = { hinge = Vector3.new(0, 2, 0.8), axis = Vector3.new(-1, 0, 0), turn = -26 },
+			TellHead = { hide = Vector3.new(0, -0.8, 0) },
+			TellFace = { hide = Vector3.new(0, -0.8, 0) },
+		},
+	},
+	-- The lid rattles up as if it were boiling.
+	Kettle = {
+		layer = 4,
+		noun = "kettle",
+		scale = 0.9,
+		puff = Color3.fromHex("F0B78C"),
+		bits = "Sparks",
+		sway = 0,
+		rock = 2,
+		groups = {
+			Lid = {
+				hinge = Vector3.new(0, 1.6, 0.7),
+				axis = Vector3.new(-1, 0, 0),
+				turn = -24,
+				slide = Vector3.new(0, 0.18, 0),
+			},
+			TellHead = { hide = Vector3.new(0, -0.55, 0) },
+			TellFace = { hide = Vector3.new(0, -0.55, 0) },
+		},
+	},
 } :: { [string]: Kind }
 
 -- The group a part belongs to, from its name: "Bloom_PetalL_Outline" -> "PetalL".

@@ -45,6 +45,8 @@ VoiceConfig.Voices = {
 	Spindle = { slot = 7, pitch = 1, vary = 0.08, every = 2, pace = 1.1, volume = 1 },
 	-- Round, sleepy bubbles.
 	Marlow = { slot = 8, pitch = 1, vary = 0.06, every = 3, pace = 0.75, volume = 1 },
+	-- Big and boomy: the Professor's blips, much lower and quicker.
+	Thump = { slot = 5, pitch = 0.72, vary = 0.1, every = 2, pace = 1.15, volume = 1.1 },
 } :: { [string]: Voice }
 
 return VoiceConfig

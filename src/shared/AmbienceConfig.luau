@@ -57,6 +57,7 @@ AmbienceConfig.Wisps = {
 		Layer1 = { "Daisy", "Windmill", "Hilltop" },
 		Layer2 = { "Town", "TerraceLow", "TerraceHigh", "Shoulders", "Peak" },
 		Layer3 = { "Shore", "Garden", "Loft" },
+		Layer4 = { "Moss", "Rack", "Anvil" },
 	},
 	-- The hub's cloud floor ring (Config.HubGround: the ground disc is r 260).
 	Hub = { radius = 330, y = 6, count = 12 },
@@ -77,6 +78,7 @@ AmbienceConfig.Birds = {
 		{ island = { "Layer2", "Town" }, up = 70, radius = 120, count = 5 },
 		{ island = { "Layer2", "Peak" }, up = 45, radius = 90, count = 4 },
 		{ island = { "Layer3", "Shore" }, up = 60, radius = 120, count = 5 },
+		{ island = { "Layer4", "Moss" }, up = 150, radius = 170, count = 4 },
 	},
 }
 
@@ -101,6 +103,11 @@ AmbienceConfig.Fall = {
 		{ color = Color3.fromRGB(206, 186, 255), rate = 1.6 },
 		{ color = Color3.fromRGB(176, 226, 255), rate = 1.2 },
 		{ color = Color3.fromRGB(255, 196, 222), rate = 1.2 },
+	},
+	-- Floor 4: sparks drifting off the jars.
+	Sparks = {
+		{ color = Color3.fromRGB(150, 245, 215), rate = 1.2 },
+		{ color = Color3.fromRGB(255, 206, 170), rate = 0.8 },
 	},
 }
 
@@ -128,6 +135,9 @@ AmbienceConfig.Sound = {
 		-- Rainbow Rafters (floor 3): soft birds after the rain, a little breeze.
 		RaftersBirds = { id = id(9113444532), volume = 0.2, zone = "Rafters" },
 		RaftersLeaves = { id = id(9116258071), volume = 0.12, zone = "Rafters" },
+		-- Thunder Shelf (floor 4): a steady breeze, no birds to speak of.
+		ShelfLeaves = { id = id(9116258071), volume = 0.16, zone = "Shelf" },
+		ShelfWind = { id = id(9114057104), volume = 0.12, zone = "Shelf" },
 		-- Wind: rises between floors (flying up), up high on the Hilltop and the Peak.
 		Wind = { id = id(9113286969), volume = 0.45, zone = "Wind" },
 		HighWind = { id = id(9114057104), volume = 0.4, zone = "HighWind" },

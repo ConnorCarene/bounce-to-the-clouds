@@ -10,6 +10,7 @@
 -- SpawnTeleportTests runs whenever "SpawnTestRun" is set to true ("SpawnTestOnly" = "a,b" runs only those).
 -- SprintTests runs whenever "SprintTestRun" is set to true ("SprintTestOnly" = "a,b" runs only those).
 -- RaftersTests runs whenever "RaftersTestRun" is set to true ("RaftersTestOnly" = "a,b" runs only those).
+-- ThunderTests runs whenever "ThunderTestRun" is set to true ("ThunderTestOnly" = "a,b" runs only those).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,7 @@ local JumpAssistTests = require(script.Parent.JumpAssistTests)
 local JumpTrials = require(script.Parent.JumpTrials)
 local PlotTeleportTests = require(script.Parent.PlotTeleportTests)
 local RaftersTests = require(script.Parent.RaftersTests)
+local ThunderTests = require(script.Parent.ThunderTests)
 local SkySpringTests = require(script.Parent.SkySpringTests)
 local SpawnTeleportTests = require(script.Parent.SpawnTeleportTests)
 local SprintTests = require(script.Parent.SprintTests)
@@ -101,5 +103,10 @@ while true do
 		player:SetAttribute("RaftersTestRun", false)
 		local only = player:GetAttribute("RaftersTestOnly")
 		RaftersTests.runAll(if only then string.split(only, ",") else nil)
+	end
+	if player:GetAttribute("ThunderTestRun") then
+		player:SetAttribute("ThunderTestRun", false)
+		local only = player:GetAttribute("ThunderTestOnly")
+		ThunderTests.runAll(if only then string.split(only, ",") else nil)
 	end
 end

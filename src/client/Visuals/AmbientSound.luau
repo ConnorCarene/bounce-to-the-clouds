@@ -5,7 +5,7 @@
 	Beds: long loops that play everywhere at once, each at a volume set by where you are:
 	- Plaza: on floor 1, low down, near the hub centre (fades out over PlazaFade studs).
 	- Meadow: the rest of floor 1 (the Meadow Hills islands).
-	- Town: floor 2 (Kite Town).
+	- Town: floor 2 (Kite Town). Rafters: floor 3. Shelf: floor 4.
 	- Wind: between floors (flying up with the Sky Spring), and a little up high on floor 1.
 	- HighWind: up on floor 2's shoulders and peak, and the top of the climb between floors.
 	"Floor" is SkyThemes.floorPosition of your character's height, so it blends like the sky.
@@ -47,7 +47,8 @@ function AmbientSound.weights(pos: Vector3): { [string]: number }
 	local transit = math.sin(math.pi * frac)
 	local floor1 = math.clamp(2 - floor, 0, 1) * (1 - transit)
 	local floor2 = math.clamp(1 - math.abs(floor - 2), 0, 1) * (1 - transit)
-	local floor3 = math.clamp(floor - 2, 0, 1) * (1 - transit)
+	local floor3 = math.clamp(1 - math.abs(floor - 3), 0, 1) * (1 - transit)
+	local floor4 = math.clamp(floor - 3, 0, 1) * (1 - transit)
 	local flat = Vector2.new(pos.X, pos.Z).Magnitude
 	local near = math.clamp((Cfg.PlazaRadius + Cfg.PlazaFade - flat) / Cfg.PlazaFade, 0, 1)
 	if pos.Y > Cfg.PlazaTop then
@@ -59,13 +60,20 @@ function AmbientSound.weights(pos: Vector3): { [string]: number }
 	local high2 = math.clamp((pos.Y - (base2 + 180)) / 220, 0, 1)
 	-- Floor 3 up the rainbow.
 	local high3 = math.clamp((pos.Y - (Config.World.Layers[3].baseY + 130)) / 150, 0, 1)
+	-- Floor 4 up over the kettle.
+	local high4 = math.clamp((pos.Y - (Config.World.Layers[4].baseY + 130)) / 150, 0, 1)
 	return {
 		Plaza = floor1 * near,
 		Meadow = floor1 * (1 - near),
 		Town = floor2 * (1 - 0.5 * high2),
 		Rafters = floor3 * (1 - 0.4 * high3),
+		Shelf = floor4,
 		Wind = math.clamp(0.25 + 0.75 * transit + 0.35 * floor1 * high1, 0, 1) * (1 - 0.6 * floor2 * high2),
-		HighWind = math.clamp(0.8 * transit * transit + floor2 * high2 + 0.7 * floor3 * high3, 0, 1),
+		HighWind = math.clamp(
+			0.8 * transit * transit + floor2 * high2 + 0.7 * floor3 * high3 + 0.8 * floor4 * high4,
+			0,
+			1
+		),
 	}
 end
 

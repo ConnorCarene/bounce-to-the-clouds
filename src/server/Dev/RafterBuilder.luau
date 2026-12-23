@@ -304,7 +304,15 @@ local function path(layer: Instance)
 end
 
 -- Water off a lip: `dir` is the way it falls, `top` and `bottom` its heights.
-local function waterfall(x: number, z: number, dir: Vector3, top: number, bottom: number, width: number, parent: Instance)
+local function waterfall(
+	x: number,
+	z: number,
+	dir: Vector3,
+	top: number,
+	bottom: number,
+	width: number,
+	parent: Instance
+)
 	local face = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(x, 0, z) + dir)
 	local height = top - bottom
 	local cf = CFrame.new(x, (top + bottom) / 2, z) * face.Rotation

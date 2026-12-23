@@ -99,6 +99,13 @@ NpcSpots.FLOOR_SPOTS = {
 		facing = Vector3.new(-18, 2048, -12),
 		clear = 5,
 	},
+	-- Thunder Shelf: right of the landing, across from the zone sign.
+	{
+		npc = "Thump",
+		at = Vector3.new(-2, 3072, -26),
+		facing = Vector3.new(-18, 3072, -12),
+		clear = 5,
+	},
 } :: { Spot }
 
 -- Corners of a stall's platform, for finding the ground under it.

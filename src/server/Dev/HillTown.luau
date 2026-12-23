@@ -255,9 +255,11 @@ function HillTown.house(cf: CFrame, spec, parent: Instance): Model
 			)
 		end
 	elseif roof == "Gable" then
-		roofModel = HillTown.piece(string.format("Hill_RoofHipped_%d", W), cf * CFrame.new(0, y, 0), structure, noOutline)
+		roofModel =
+			HillTown.piece(string.format("Hill_RoofHipped_%d", W), cf * CFrame.new(0, y, 0), structure, noOutline)
 	elseif HillTown.ROOF_HEIGHT[roof] then
-		roofModel = HillTown.piece(string.format("Hill_Roof%s_%d", roof, W), cf * CFrame.new(0, y, 0), structure, noOutline)
+		roofModel =
+			HillTown.piece(string.format("Hill_Roof%s_%d", roof, W), cf * CFrame.new(0, y, 0), structure, noOutline)
 	end
 	HillTown.paint(structure, color)
 	-- Wings: the house is stretched to the exact box; a gable wing's hipped roof to its rise.
@@ -346,7 +348,9 @@ function HillTown.house(cf: CFrame, spec, parent: Instance): Model
 				solid(
 					"RoofSolid",
 					Vector3.new(spec.w, spec.rise, spec.d / 2),
-					cf * CFrame.new(0, top + spec.rise / 2, side * spec.d / 4) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
+					cf
+						* CFrame.new(0, top + spec.rise / 2, side * spec.d / 4)
+						* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
 					m,
 					true
 				)
@@ -394,10 +398,14 @@ end
 function HillTown.stringBridge(pad: BasePart, parent: Instance): Model
 	local alongX = pad.Size.X >= pad.Size.Z
 	local len = if alongX then pad.Size.X else pad.Size.Z
-	local name = if len <= 9 then "Hill_StringBridge_8" elseif len <= 14 then "Hill_StringBridge_12" else "Hill_StringBridge_16"
+	local name = if len <= 9
+		then "Hill_StringBridge_8"
+		elseif len <= 14 then "Hill_StringBridge_12"
+		else "Hill_StringBridge_16"
 	local nominal = if len <= 9 then 8 elseif len <= 14 then 12 else 16
 	local top = pad.Position.Y + pad.Size.Y / 2
-	local cf = CFrame.new(pad.Position.X, top - 0.6, pad.Position.Z) * (if alongX then CFrame.new() else CFrame.Angles(0, math.pi / 2, 0))
+	local cf = CFrame.new(pad.Position.X, top - 0.6, pad.Position.Z)
+		* (if alongX then CFrame.new() else CFrame.Angles(0, math.pi / 2, 0))
 	local m = HillTown.piece(name, cf, parent)
 	m.Name = pad.Name .. "_Bridge"
 	HillTown.stretch(m, cf, len / nominal, 1, 1)

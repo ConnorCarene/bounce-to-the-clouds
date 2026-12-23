@@ -138,6 +138,24 @@ GuideConfig.Steps = {
 		"See that rainbow? You can climb it, all the way to the Cloud Loft.",
 		"Jump again in the air for the wide gaps. Then slide home.",
 	},
+	c3_bounce = {
+		"22,000 Bounce gets you to Thunder Shelf. Keep training!",
+	},
+	c4_reach = {
+		"That's the Bounce! Step on the Thunder Shelf pad. Hold on to your hat.",
+	},
+	c4_catch = {
+		"Everything up here crackles. Only a critter keeps the beat!",
+		"One, two, one, two... Hear it? See it? That's the one to poke!",
+	},
+	c4_spur = {
+		"The Jar Garden's up past the big shelves. Mind the gusts!",
+		"Streaks in the air mean wind is coming. Get behind a crate.",
+	},
+	c4_summit = {
+		"Now the big one! Up the steam over the Great Kettle.",
+		"Jump on my drums and they'll throw you. BOOM!",
+	},
 } :: { [string]: { string } }
 
 GuideConfig.Stops = {
@@ -276,6 +294,19 @@ GuideConfig.Npcs = {
 			"Best way down? Slide down the rainbow.",
 		},
 		motion = { arm = "Left", lift = 16, forward = 30, pace = 0.55 },
+	},
+	Thump = {
+		name = "Thump",
+		color = Color3.fromHex("7A5BB0"),
+		hello = "BOOM! Ha, got you. I'm Thump! I keep the thunder up here.",
+		greets = true,
+		chat = {
+			"Critters keep a steady beat. Decoys can't count.",
+			"Gusts blow, then stop. Go when it's quiet!",
+			"Land on a drum and it throws you to the next bit.",
+			"Going home? Take the Lightning Bolt. Best slide in the sky!",
+		},
+		motion = { arm = "Right", lift = 26, forward = 30, pace = 1.35, hop = 0.12 },
 	},
 } :: { [string]: Npc }
 

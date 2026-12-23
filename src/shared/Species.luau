@@ -3,7 +3,7 @@
 	index (IndexService on the server, CritterIndex on the client) is built from this list.
 
 	Each layer has 8 species (5 Common, then Uncommon, Rare, Epic), all from the layer's home
-	family: Cloud on Meadow Hills, Kite on Kite Cliffs, Drizzle on Rainbow Rafters. All have models (Workspace.CritterShowcase).
+	family: Cloud on Meadow Hills, Kite on Kite Cliffs, Drizzle on Rainbow Rafters, Thunder on Thunder Shelf. All have models (Workspace.CritterShowcase).
 	Spawns roll any species on their layer's list, by rarity (CritterRoll.pickSpecies). Mark one
 	comingSoon to keep it out of the sky (the index shows "Not in the sky yet" until found).
 
@@ -88,6 +88,22 @@ Species.FLOORS = {
 		},
 		reward = { coins = 1_250_000 },
 	},
+	{
+		layer = 4,
+		name = "Thunder Shelf",
+		family = "Thunder",
+		species = {
+			{ name = "Boomlet", rarity = "Common", family = "Thunder" },
+			{ name = "Zaprat", rarity = "Common", family = "Thunder" },
+			{ name = "Sparkram", rarity = "Common", family = "Thunder" },
+			{ name = "Wattbat", rarity = "Common", family = "Thunder" },
+			{ name = "Ohmster", rarity = "Common", family = "Thunder" },
+			{ name = "Zebolt", rarity = "Uncommon", family = "Thunder" },
+			{ name = "Boomceros", rarity = "Rare", family = "Thunder" },
+			{ name = "Dynamoose", rarity = "Epic", family = "Thunder" },
+		},
+		reward = { coins = 62_500_000 },
+	},
 } :: { Floor }
 
 -- Critter families (design-plan.md §4 "Critter roster"). The index shows a family as a small
@@ -96,6 +112,7 @@ Species.FAMILIES = {
 	Cloud = { label = "Cloud", badge = Color3.fromRGB(235, 245, 255), ink = Color3.fromRGB(60, 110, 170) },
 	Kite = { label = "Kite", badge = Color3.fromRGB(255, 236, 200), ink = Color3.fromRGB(190, 90, 40) },
 	Drizzle = { label = "Drizzle", badge = Color3.fromRGB(212, 238, 246), ink = Color3.fromRGB(56, 104, 150) },
+	Thunder = { label = "Thunder", badge = Color3.fromRGB(222, 212, 240), ink = Color3.fromRGB(88, 66, 140) },
 }
 
 -- species name -> { info, floor }

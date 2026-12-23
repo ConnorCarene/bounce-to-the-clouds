@@ -2,8 +2,8 @@
 	QuestConfig: every quest, as data (design: "Quests that drive progression", 2026-12-18).
 
 	- Chapters: the Climb Log, the main chain. One chapter per layer; its steps run in order and
-	  each one's last step leads to the next layer. Only Chapters 1-3 exist, because only layers
-	  1-3 are built. A new chapter is a new table here.
+	  each one's last step leads to the next layer. Only Chapters 1-4 exist, because only layers
+	  1-4 are built. A new chapter is a new table here.
 	- Daily: the pool the three daily quests are rolled from, and the bonus for finishing all three.
 
 	Step kinds (QuestService checks them):
@@ -191,7 +191,6 @@ QuestConfig.Chapters = {
 	},
 	{
 		name = "Rainbow Rafters",
-		nextText = "Thunder Shelf opens soon. Keep training!",
 		steps = {
 			{
 				id = "c3_reach",
@@ -233,6 +232,63 @@ QuestConfig.Chapters = {
 				text = "Climb the rainbow and catch a critter on the Cloud Loft",
 				kind = "catch",
 				layer = 3,
+				zone = "Summit",
+				reward = { feathers = 5 },
+			},
+			{
+				id = "c3_bounce",
+				giver = "Launchmaster Pip",
+				text = "Reach 22,000 Bounce",
+				kind = "bounce",
+				count = 22000,
+				reward = { feathers = 5 },
+			},
+		},
+	},
+	{
+		name = "Thunder Shelf",
+		nextText = "The next floor opens soon. Keep training!",
+		steps = {
+			{
+				id = "c4_reach",
+				giver = "Launchmaster Pip",
+				text = "Launch to Thunder Shelf",
+				kind = "reach",
+				layer = 4,
+				reward = { feathers = 5 },
+			},
+			{
+				id = "c4_catch",
+				giver = "Thump",
+				text = "Catch a critter in the Kettle Meadow",
+				kind = "catch",
+				layer = 4,
+				zone = "Loop",
+				reward = { feathers = 2 },
+			},
+			{
+				id = "c4_bank",
+				giver = "Puff",
+				text = "Bank a critter from Thunder Shelf",
+				kind = "deliver",
+				layer = 4,
+				reward = { incomeMinutes = 1 },
+			},
+			{
+				id = "c4_spur",
+				giver = "Thump",
+				text = "Catch a critter in the Jar Garden",
+				kind = "catch",
+				layer = 4,
+				zone = "Spur",
+				reward = { feathers = 3 },
+			},
+			{
+				id = "c4_summit",
+				giver = "Thump",
+				text = "Climb the steam and catch a critter on the Thunderhead",
+				kind = "catch",
+				layer = 4,
 				zone = "Summit",
 				reward = { feathers = 5 },
 			},

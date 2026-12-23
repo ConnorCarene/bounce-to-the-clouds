@@ -259,7 +259,17 @@ Config.Hunt = {
 	WispChance = 0.35,
 	-- At a hiding spot that suits other things (Islands.hideSpots `kinds`, src/shared/HidingSpots),
 	-- the chance it's still a cloud, by layer. Spots with no kinds are always clouds.
-	CloudChance = { 0.4, 0.15, 0.15 },
+	CloudChance = { 0.4, 0.15, 0.15, 0.25 },
+	-- What colour a layer's hiding clouds are; white where it doesn't say. Floor 4's are thunderclouds.
+	CloudColors = { [4] = Color3.fromRGB(116, 104, 150) },
+	-- Floor 4: everything a critter could hide in crackles now and then. The critter's own one keeps a
+	-- beat, a crackle every `Beat` seconds; decoys crackle at random, `Stray` seconds apart.
+	Crackle = {
+		Layers = { [4] = true },
+		Beat = 1.5,
+		Stray = NumberRange.new(1.4, 6),
+		Color = Color3.fromRGB(124, 245, 210),
+	},
 	-- Which tells the real critter can show (one per spawn): a twitching nub on top, little feet
 	-- poking out, or z's floating up. Decoys show none. These are for clouds; every other hiding
 	-- spot has a peek of its own (src/shared/HidingSpots).
@@ -469,6 +479,15 @@ Config.Burst = {
 			fall = 40,
 			colors = { "8FD3F7" },
 			along = true,
+		},
+		Sparks = {
+			texture = "Puff",
+			count = 18,
+			size = 0.35,
+			life = 0.7,
+			speed = 20,
+			fall = 16,
+			colors = { "7CF5D2", "E9FFF8" },
 		},
 		-- clouds
 		Wisps = { texture = "Puff", count = 10, size = 0.45, life = 0.9, speed = 19, fall = -1, colors = { "puff" } },
@@ -781,6 +800,24 @@ Config.SkyThemes = {
 			},
 			tint = { TintColor = Color3.fromRGB(250, 246, 255), Saturation = 0.1, Contrast = 0.02, Brightness = 0.01 },
 		},
+		-- Thunder Shelf: the hour before a storm. Plum dusk overhead, a peach glow along the horizon.
+		{
+			atmosphere = {
+				Color = Color3.fromRGB(196, 170, 214),
+				Decay = Color3.fromRGB(236, 150, 128),
+				Density = 0.3,
+				Offset = 0.2,
+				Glare = 0.35,
+				Haze = 1.1,
+			},
+			lighting = {
+				Ambient = Color3.fromRGB(104, 94, 126),
+				OutdoorAmbient = Color3.fromRGB(138, 124, 162),
+				Brightness = 2.3,
+				ClockTime = 17.4,
+			},
+			tint = { TintColor = Color3.fromRGB(250, 240, 255), Saturation = 0.12, Contrast = 0.03, Brightness = 0.01 },
+		},
 	},
 }
 
@@ -788,6 +825,28 @@ Config.SkyThemes = {
 Config.Players = {
 	-- Seconds before a character respawns after dying (Roblox default is 5).
 	RespawnTime = 0.5,
+}
+
+-- Wind lanes (layer 4, src/client/Movement/WindLanes): each blows for `Blow` seconds out of every
+-- `Period`, on the server's clock, with streaks in the air for `Warn` seconds before. A lane's push is
+-- in Layouts (studs/s). Something solid within `Shelter` studs upwind of you stops it.
+Config.Gusts = {
+	Period = 4.5,
+	Warn = 0.9,
+	Blow = 1.6,
+	Ease = 0.25, -- how long a gust takes to build up and die down, seconds
+	Shelter = 7,
+	Sound = { Id = "rbxassetid://9114057104", Volume = 0.7, Range = 90 },
+}
+
+-- The storm clouds round layer 4 glow from inside now and then (src/client/Visuals/StormGlow). Slow and
+-- faint on purpose: never a flash. Seconds between glows of one cloud, seconds each takes, and how far
+-- its colour goes toward `Color` (0 to 1). Off for players who asked their device for less motion.
+Config.StormGlow = {
+	Every = NumberRange.new(7, 18),
+	Takes = 1.6,
+	Strength = 0.45,
+	Color = Color3.fromRGB(190, 236, 232),
 }
 
 -- Developer tools. All off by default; they only ever run inside Studio.

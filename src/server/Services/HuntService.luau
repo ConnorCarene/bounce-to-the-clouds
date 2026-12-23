@@ -112,7 +112,14 @@ local function jitter(amount: number): number
 end
 
 -- A cloud: lumpy balls with an optional tell. `ground` is the point on the floor under it.
-local function buildCloud(kind: string, scale: number, ground: Vector3, tell: string?, shimmer: boolean): Model
+local function buildCloud(
+	kind: string,
+	scale: number,
+	ground: Vector3,
+	tell: string?,
+	shimmer: boolean,
+	color: Color3
+): Model
 	local model = Instance.new("Model")
 	model.Name = "Cloud"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -129,7 +136,7 @@ local function buildCloud(kind: string, scale: number, ground: Vector3, tell: st
 			Name = if i == 1 then "Main" else "Puff" .. i,
 			Size = Vector3.new(d, d, d),
 			CFrame = base * CFrame.new(offset * scale),
-			Color = CLOUD_COLOR,
+			Color = color,
 			CastShadow = kind ~= "Wisp",
 			Parent = model,
 		})
@@ -143,7 +150,7 @@ local function buildCloud(kind: string, scale: number, ground: Vector3, tell: st
 			Name = "Tell_Nub",
 			Size = Vector3.new(d, d, d),
 			CFrame = base * CFrame.new(spots.nub * scale),
-			Color = CLOUD_COLOR,
+			Color = color,
 			Parent = model,
 		})
 	elseif tell == "Feet" then
@@ -207,6 +214,16 @@ local function buildProp(kind: string, scale: number, ground: Vector3, tell: str
 	model:SetAttribute("Shimmer", shimmer)
 	model:AddTag("CloudDisguise")
 	return model
+end
+
+-- The colour of a spawn's hiding clouds: white, or its layer's own (Config.Hunt.CloudColors).
+local function cloudColor(spawn: BasePart): Color3
+	return Config.Hunt.CloudColors[spawn:GetAttribute("Layer") or 1] or CLOUD_COLOR
+end
+
+-- On a layer where hiding spots crackle, how this one does ("Beat" or "Stray", CloudDisguise); else nil.
+local function crackleOf(spawn: BasePart, how: string): string?
+	return if Config.Hunt.Crackle.Layers[spawn:GetAttribute("Layer") or 1] then how else nil
 end
 
 -- What to hide in at a spawn: "Cloud", or a kind from src/shared/HidingSpots. moveToHideSpot picks
@@ -459,9 +476,10 @@ addDecoy = function(spawn: BasePart, d: Dressing)
 	end
 	local kind = kindOf(spawn)
 	local decoy = if kind == "Cloud"
-		then buildCloud(randomKind(), scale, spot, nil, false)
+		then buildCloud(randomKind(), scale, spot, nil, false, cloudColor(spawn))
 		else buildProp(kind, scale, spot, nil, false)
 	decoy.Name = HuntService.cloudName(spawn, "Decoy")
+	decoy:SetAttribute("Crackle", crackleOf(spawn, "Stray"))
 	local main = decoy.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Poke"
@@ -548,7 +566,7 @@ function HuntService.dress(spawn: BasePart)
 		local tell = tells[rng:NextInteger(1, #tells)]
 		-- A stray always sits on the ground: on a course, a floating wisp could pass for a platform.
 		local shape = if spawn:GetAttribute("Stray") then "Lump" else randomKind()
-		cloud = buildCloud(shape, scale, spot, tell, shimmer)
+		cloud = buildCloud(shape, scale, spot, tell, shimmer, cloudColor(spawn))
 	else
 		cloud = buildProp(kind, scale, spot, "Peek", shimmer)
 	end
@@ -560,12 +578,13 @@ function HuntService.dress(spawn: BasePart)
 	-- A Sky Shower star hides in a golden cloud.
 	if spawn:GetAttribute("Shower") then
 		for _, ball in cloud:GetChildren() do
-			if ball:IsA("BasePart") and ball.Color == CLOUD_COLOR then
+			if ball:IsA("BasePart") and ball.Color == cloudColor(spawn) then
 				ball.Color = Config.SkyShower.CloudColor
 			end
 		end
 	end
 	cloud.Name = HuntService.cloudName(spawn, "Critter")
+	cloud:SetAttribute("Crackle", crackleOf(spawn, "Beat"))
 	cloud.Parent = folder
 	d.cloud = cloud
 	-- the marker (and its prompt) sits in the critter's cloud

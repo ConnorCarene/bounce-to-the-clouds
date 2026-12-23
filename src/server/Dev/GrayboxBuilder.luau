@@ -56,6 +56,7 @@ local MeadowClimbs = require(ReplicatedStorage.Shared.MeadowClimbs)
 local ClimbPieces = require(script.Parent.ClimbPieces)
 local Layer1Pois = require(script.Parent.Layer1Pois)
 local RafterPieces = require(script.Parent.RafterPieces)
+local ThunderPieces = require(script.Parent.ThunderPieces)
 local SpawnLayout = require(script.Parent.SpawnLayout)
 
 local GrayboxBuilder = {}
@@ -122,6 +123,13 @@ local COLORS = {
 	-- Floor 1's climbs (ClimbDresser dresses them; plank and rock are above)
 	hay = Color3.fromRGB(236, 204, 122),
 	log = Color3.fromRGB(150, 108, 74),
+	-- Layer 4's (ThunderBuilder dresses them)
+	crate = Color3.fromRGB(201, 155, 115),
+	jar = Color3.fromRGB(205, 233, 234),
+	cup = Color3.fromRGB(246, 231, 207),
+	shelf = Color3.fromRGB(190, 146, 110),
+	drum = Color3.fromRGB(246, 231, 207),
+	storm = Color3.fromRGB(156, 137, 188),
 	puff = Color3.fromRGB(255, 178, 214), -- gives way: pink, so it isn't taken for a bounce cloud (blue)
 	castle = Color3.fromRGB(240, 236, 250),
 }
@@ -1187,6 +1195,15 @@ local function buildSkyLayer(layout, root)
 			zoneArch = zoneArch,
 		})
 	end
+	-- Layer 4's drums, wind lanes, windbreaks and slide.
+	if layout.windLanes then
+		ThunderPieces.build(layout, layer, routeZones, {
+			makePart = makePart,
+			helperVolume = helperVolume,
+			folder = folder,
+			zoneArch = zoneArch,
+		})
+	end
 	for _, box in layout.routeBoxes or {} do
 		boxVolume(box.name, box.min, box.max, "RouteZone", routeZones, index)
 	end
@@ -1228,8 +1245,8 @@ local function buildSkyLayer(layout, root)
 				(cloud.min.Z + cloud.max.Z) / 2
 			),
 			Color = COLORS.cloud,
-			-- (Layer 3 has a cloud sea there instead: RafterBuilder.)
-			Transparency = if layout.arc then 1 else 0.45,
+			-- (Layers 3 and 4 have a cloud sea there instead: RafterBuilder, ThunderBuilder.)
+			Transparency = if index >= 3 then 1 else 0.45,
 			CastShadow = false,
 			Parent = catchClouds,
 		})
@@ -1256,6 +1273,7 @@ function GrayboxBuilder.build()
 	buildLayer1(root)
 	buildSkyLayer(Layouts.Layer2, root)
 	buildSkyLayer(Layouts.Layer3, root)
+	buildSkyLayer(Layouts.Layer4, root)
 	root.Parent = Workspace
 	return root
 end
