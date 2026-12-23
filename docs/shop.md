@@ -74,7 +74,7 @@ A receipt is answered "granted" only after the save that holds its id has reache
 (`PlayerData.storeReceipt`). If saving fails, Roblox sends it again, and the id stops it being given twice.
 
 Passes are never saved. They're asked for on join and set the player attributes `CoinMultiplier` and
-`TrainingMultiplier`. 2× Coins doubles pen income (also while away) and everything worked out from it.
+`TrainingMultiplier`. 2× Coins doubles pen income and everything worked out from it.
 
 ## Testing in Studio
 
