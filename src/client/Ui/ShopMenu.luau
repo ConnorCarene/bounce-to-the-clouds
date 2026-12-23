@@ -86,7 +86,7 @@ local METRICS: { [string]: Metrics } = {
 		tabH = 54,
 		close = 54,
 		packH = 236,
-		cardH = 204,
+		cardH = 218,
 		art = 72,
 		keyH = 54,
 		name = 17,
@@ -490,7 +490,7 @@ local function giftCard(parent: Instance, x: number, y: number, width: number)
 		width,
 		iconArt("gift"),
 		"Daily gift",
-		Income.format(gift.coins) .. " Coins, free every day",
+		Income.format(gift.coins) .. " Coins,\nfree every day",
 		{
 			{
 				name = "Claim",

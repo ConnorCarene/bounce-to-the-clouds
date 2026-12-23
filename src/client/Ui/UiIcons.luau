@@ -307,9 +307,9 @@ local DRAW: { [string]: (Frame, Color3, Color3) -> () } = {
 	end,
 	bolt = function(f)
 		local gold = Color3.fromHex("FFB51F")
-		bar(f, 0.56, 0.3, 0.17, 0.56, gold, 28)
-		bar(f, 0.5, 0.52, 0.5, 0.15, gold, -8)
-		bar(f, 0.44, 0.72, 0.15, 0.5, gold, 28)
+		bar(f, 0.45, 0.29, 0.17, 0.56, gold, 28)
+		bar(f, 0.5, 0.5, 0.5, 0.16, gold, -8)
+		bar(f, 0.56, 0.7, 0.15, 0.54, gold, 28)
 	end,
 	spin = function(f, c)
 		local r = ring(f, 0.48, 0.52, 0.64, c, 2.4)

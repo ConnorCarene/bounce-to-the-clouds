@@ -629,7 +629,7 @@ end
 
 local function origin(c: Critter): string
 	if c.bought then
-		return "From the Shop"
+		return "The Shop"
 	end
 	if c.zone then
 		return (if c.stray then "Stray from the " else "Caught in the ") .. c.zone
@@ -2130,7 +2130,7 @@ function CritterMenu.start()
 			{ "Home", if floor then floor.name else "?" },
 		}
 		-- critters given in Studio have no zone: leave the row out rather than say "Unknown"
-		if c.zone or c.stray then
+		if c.zone or c.stray or c.bought then
 			table.insert(factRows, { "From", origin(c) })
 		end
 		for i, row in factRows do
@@ -2436,10 +2436,17 @@ function CritterMenu.start()
 			st.swapFor = nil
 			render()
 		end)
+		-- Bought pen slots need room: the panel widens for them, and past that the row scrolls.
+		local count = #d.pen
+		local minCol = if device == "phone" then 92 else 136
+		local wanted = count * minCol + (count - 1) * sm.optGap + 2 * (sm.padH + 3)
+		local insetX = math.clamp(math.floor((M.win.w - wanted) / 2), 16, sm.insetX)
+		local rowW = M.win.w - 2 * (insetX + sm.padH + 3)
+		local colW = math.max(minCol, (rowW - (count - 1) * sm.optGap) / count)
 		local panel = make("Frame", {
 			Name = "Panel",
-			Position = UDim2.fromOffset(sm.insetX, sm.insetY),
-			Size = UDim2.new(1, -sm.insetX * 2, 1, -sm.insetY * 2),
+			Position = UDim2.fromOffset(insetX, sm.insetY),
+			Size = UDim2.new(1, -insetX * 2, 1, -sm.insetY * 2),
 			BackgroundTransparency = 0,
 			BackgroundColor3 = CREAM,
 			Active = true,
@@ -2515,7 +2522,6 @@ function CritterMenu.start()
 			ZIndex = 51,
 			Parent = inner,
 		})
-		local count = #d.pen
 		local best, bestDiff = 0, -math.huge
 		for i, id in d.pen do
 			local diff = incomingIncome - incomeOf(d.byId[id])
@@ -2523,15 +2529,34 @@ function CritterMenu.start()
 				best, bestDiff = i, diff
 			end
 		end
+		local allW = count * (colW + sm.optGap) - sm.optGap
+		if allW > rowW + 1 then
+			-- The scroller clips, so it leaves room for the outlines and the "Best swap" tag.
+			local edge, top = 6, 14
+			local scroller = make("ScrollingFrame", {
+				Name = "Row",
+				Position = opts.Position - UDim2.fromOffset(edge, top),
+				Size = opts.Size + UDim2.fromOffset(2 * edge, top + edge),
+				CanvasSize = UDim2.fromOffset(allW + 2 * edge, 0),
+				ScrollingDirection = Enum.ScrollingDirection.X,
+				ScrollBarThickness = 4,
+				ScrollBarImageColor3 = SOFT,
+				ZIndex = 51,
+				Parent = inner,
+			})
+			opts.Position = UDim2.fromOffset(edge, top)
+			opts.Size = UDim2.new(0, allW, 1, -(top + edge))
+			opts.Parent = scroller
+			scroller.CanvasPosition = Vector2.new((best - 1) * (colW + sm.optGap) - (rowW - colW) / 2, 0)
+		end
 		for i, id in d.pen do
 			local pc = d.byId[id]
 			local diff = incomingIncome - incomeOf(pc)
 			local isBest = i == best
-			local w = 1 / count
 			local opt = button({
 				Name = "Option" .. i,
-				Position = UDim2.new(w * (i - 1), (i - 1) * sm.optGap / count, 0, if isBest then 8 else 0),
-				Size = UDim2.new(w, -sm.optGap * (count - 1) / count, 1, if isBest then -8 else 0),
+				Position = UDim2.fromOffset((i - 1) * (colW + sm.optGap), if isBest then 8 else 0),
+				Size = UDim2.new(0, colW, 1, if isBest then -8 else 0),
 				BackgroundTransparency = 0,
 				BackgroundColor3 = WHITE,
 				ZIndex = 52,
@@ -2548,9 +2573,7 @@ function CritterMenu.start()
 				if device == "phone" then 2 else 6,
 				{ HorizontalAlignment = Enum.HorizontalAlignment.Center }
 			)
-			-- Bought pen slots make the columns narrower than the picture.
-			local room = (M.win.w - 2 * (sm.insetX + sm.padH)) / count - sm.optGap - 8
-			local porSize = math.floor(math.min(sm.por, room))
+			local porSize = math.floor(math.min(sm.por, colW - 12))
 			local por = make("Frame", {
 				Size = UDim2.fromOffset(porSize, porSize),
 				BackgroundTransparency = 0,

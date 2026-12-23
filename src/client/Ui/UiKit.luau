@@ -529,6 +529,11 @@ local function getDock(): Frame
 	return frame
 end
 
+-- The dock itself, for things that have to stay clear of it.
+function UiKit.dock(): Frame
+	return getDock()
+end
+
 function UiKit.dockKey(name: string, iconName: string, palette: string, order: number): Key
 	local key = UiKit.key({
 		Name = name,

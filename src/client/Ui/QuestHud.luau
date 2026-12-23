@@ -60,6 +60,7 @@ local TRACKER_W, TRACKER_H = 300, 62
 local PANEL_W, PANEL_H = 560, 330
 -- The tracker sits under TeleportButtons' row (8 px down, 50 px tall).
 local TRACKER_Y = 68
+local DOCK_GAP = 14 -- room for the card's "!" beside the menu dock
 local FLASH_SECONDS = 2.2
 local FADE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -295,6 +296,18 @@ function QuestHud.start()
 	local trackerScale = make("UIScale", { Parent = holder })
 	-- The tracker grows a little on big screens, never past 1.25.
 	fitScale(trackerScale, TRACKER_W * 2.8, TRACKER_H * 7, 1, 1.25)
+	-- On a small phone the dock's row starts before the middle card ends: the card moves left for it.
+	local dock = UiKit.dock()
+	local function clearDock()
+		local half = trackerGui.AbsoluteSize.X / 2
+		local left = dock.AbsolutePosition.X
+		local over = if left > half then half + holder.AbsoluteSize.X / 2 + DOCK_GAP - left else 0
+		holder.Position = UDim2.new(0.5, -math.max(0, math.ceil(over)), 0, TRACKER_Y)
+	end
+	clearDock()
+	trackerGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(clearDock)
+	holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(clearDock)
+	dock:GetPropertyChangedSignal("AbsolutePosition"):Connect(clearDock)
 
 	local lip = make("Frame", {
 		Name = "Lip",
