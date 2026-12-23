@@ -145,7 +145,7 @@ local function glow(position: Vector3, size: number, seconds: number)
 		Texture = CatchBurst.texture("Glow"),
 		Color = ColorSequence.new(PALE, GOLD),
 		Size = curve({ { 0, size * 0.4 }, { 0.25, size }, { 1, size * 0.7 } }),
-		Transparency = curve({ { 0, 0.1 }, { 0.3, 0.35 }, { 1, 1 } }),
+		Transparency = curve({ { 0, 0.45 }, { 0.3, 0.65 }, { 1, 1 } }),
 		Speed = NumberRange.new(0),
 		LightEmission = 1,
 	})
@@ -218,16 +218,16 @@ local function addRibbon(model: Model)
 		return
 	end
 	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
-	top.Position = Vector3.new(0, 0.9, 0)
-	bottom.Position = Vector3.new(0, -0.9, 0)
+	top.Position = Vector3.new(0, 0.4, 0)
+	bottom.Position = Vector3.new(0, -0.4, 0)
 	top.Parent, bottom.Parent = core, core
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = top, bottom
 	trail.Lifetime = 0.4
-	trail.Color = ColorSequence.new(PALE, GOLD)
+	trail.Color = ColorSequence.new(GOLD)
 	trail.Transparency = NumberSequence.new(0.15, 1)
 	trail.WidthScale = NumberSequence.new(1, 0)
-	trail.LightEmission = 0.8
+	trail.LightEmission = 0.4
 	trail.LightInfluence = 0
 	trail.FaceCamera = true
 	trail.Parent = core
@@ -362,12 +362,20 @@ local function showTally(gui: ScreenGui, find: Find): CanvasGroup
 	UiKit.list(row, true, 7)
 	for i = 1, find.total do
 		local lit = i <= find.count
-		local pip = UiKit.make("Frame", {
+		-- in a slot of its own, so the new one popping in doesn't push the rest about
+		local slot = UiKit.make("Frame", {
 			Size = UDim2.fromOffset(13, 13),
-			BackgroundColor3 = if lit then GOLD else INK,
-			BackgroundTransparency = if lit then 0 else 0.45,
+			BackgroundTransparency = 1,
 			LayoutOrder = i,
 			Parent = row,
+		})
+		local pip = UiKit.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = if lit then GOLD else INK,
+			BackgroundTransparency = if lit then 0 else 0.45,
+			Parent = slot,
 		})
 		UiKit.corner(pip)
 		UiKit.stroke(pip, 2, if lit then INK else Color3.new(1, 1, 1))
@@ -718,14 +726,15 @@ function FeatherCutscene.play(find: Find)
 		burstAt = elapsed
 		local at = held()
 		local big = if set then 1.6 else 1
-		glow(at, 9 * big, 0.45)
+		-- Kept low: any brighter and it whites out the feather and your face.
+		glow(at, if set then 8 else 7, 0.35)
 		ring(at, 13 * big)
 		sparks(at, if set then 28 else 16, 34 * big)
 		down(at, if set then 34 else 14)
 		if feather and feather.PrimaryPart then
 			local light = feather.PrimaryPart:FindFirstChildOfClass("PointLight")
 			if light then
-				light.Brightness = 6
+				light.Brightness = 2.5
 				tween(light, 0.6, { Brightness = 1.5 })
 			end
 		end
