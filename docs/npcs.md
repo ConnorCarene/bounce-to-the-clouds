@@ -94,6 +94,7 @@ The "!" floats high, so straight ahead of you the quest card can hide it; it sho
 | Hazel_Burr | 138447939259391 |
 | Spindle | 132307917408746 |
 | Marlow | 71138890526416 |
+| Thump | 139269973064802 |
 | Npc_Faces (hub five's blink and talk faces) | 85265277256174 |
 
 ![Hazel Burr](screenshots/npcs/hazel-burr.jpg)
