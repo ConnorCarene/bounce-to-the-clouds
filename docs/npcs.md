@@ -13,6 +13,7 @@ move. Where they stand: [npc-spots.md](npc-spots.md). Words: `src/shared/GuideCo
 | Hazel Burr | floor 1, Windmill, top of the Farm Climb | says hello, how to tell critters from clouds |
 | Spindle | floor 2, by the landing | Kite Cliffs quests on the Loop, Spur and Summit |
 | Marlow | floor 3, by the path from the landing | Rainbow Rafters quests on the Loop, Spur and Summit |
+| Thump | floor 4, by the path from the landing | Thunder Shelf quests; how to read the crackle and the wind |
 
 ## What players see
 

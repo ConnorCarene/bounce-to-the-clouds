@@ -36,6 +36,12 @@ MusicConfig.Floors = {
 		track(9038245632, "Dreams of Glass", 0.46),
 		track(9038245085, "Pagoda in the Rain", 0.6),
 	},
+	-- Thunder Shelf (dusk): hang drums.
+	{
+		track(9048450725, "Cloud Cover", 0.5),
+		track(9048458072, "Peaceful Flow", 0.5),
+		track(9048456663, "Touch Of Warmth", 0.5),
+	},
 } :: { { Track } }
 
 -- Master volume (the SoundGroup SoundService.Music).

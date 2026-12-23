@@ -4,6 +4,8 @@
 
 ## Kinds
 
+Rainbow Rafters adds Puddle, Barrel, Brolly and Lily; Thunder Shelf adds Drum, StormJar and Kettle.
+
 Clouds stay on both floors. Six other things join them, listed with their poses in `src/shared/HidingSpots.luau`:
 
 | Floor | Kind | Tell (the critter's own one only) |

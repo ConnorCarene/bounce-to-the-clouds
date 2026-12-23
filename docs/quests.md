@@ -37,4 +37,5 @@ Each change uses what the game has today:
 - "Ride the Home Cloud" is replaced by "Bank a critter from Kite Cliffs", which also counts the deposit boxes.
 - The Trampoline price comes from TrainingConfig (50K).
 - Chapter 2 ends at 5,000 Bounce with "Rainbow Rafters opens soon", because layer 3 isn't built.
+- Chapter 4 (Thunder Shelf, 22,000 Bounce) has five steps: reach, catch, bank, Spur, Summit. Thump gives them.
 - Zone first-clear Feathers (Config.Zones) still aren't paid. That is separate work.
