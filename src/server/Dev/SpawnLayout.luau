@@ -65,6 +65,7 @@ local ROWS = {
 		"Raincoon",
 		"Drizzlesaur",
 	},
+	{ z = 84, "Boomlet", "Zaprat", "Sparkram", "Wattbat", "Ohmster", "Zebolt", "Boomceros", "Dynamoose" },
 }
 local ROW_X = { -34, -27, -20, -13, 13, 20, 27, 34 }
 
@@ -79,8 +80,8 @@ end
 SpawnLayout.BENCHES = {
 	{ at = Vector3.new(-23, 0, 50), facing = Vector3.new(-23, 0, 60) },
 	{ at = Vector3.new(23, 0, 50), facing = Vector3.new(23, 0, 60) },
-	{ at = Vector3.new(-23, 0, 86), facing = Vector3.new(-23, 0, 76) },
-	{ at = Vector3.new(23, 0, 86), facing = Vector3.new(23, 0, 76) },
+	{ at = Vector3.new(-23, 0, 94), facing = Vector3.new(-23, 0, 84) },
+	{ at = Vector3.new(23, 0, 94), facing = Vector3.new(23, 0, 84) },
 }
 
 -- Ground HubDecor keeps its props off: middle and radius.
