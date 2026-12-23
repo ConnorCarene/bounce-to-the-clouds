@@ -125,29 +125,6 @@ local function plainDrum(m: Model, cf: CFrame, scale: number)
 	end
 end
 
--- The same for a jar's paper label, which is 1,200 triangles for a flat rectangle.
-local function plainLabel(m: Model, cf: CFrame, scale: number)
-	local label = m:FindFirstChild("BigJar_Still_F6E7CF", true)
-	if not label then
-		return
-	end
-	label:Destroy()
-	for i = -1, 1 do
-		ghost({
-			Name = "Label",
-			Size = Vector3.new(0.58, 2.04, 0.05) * scale,
-			CFrame = cf * CFrame.Angles(0, math.rad(23 * i), 0) * CFrame.new(0, 1.43 * scale, -1.4 * scale),
-			Color = CREAM,
-			CastShadow = false,
-			Parent = m,
-		})
-	end
-	local bolt = m:FindFirstChild("BigJar_Still_7A6699", true) :: BasePart?
-	if bolt then
-		bolt.CFrame = cf * CFrame.new(0, 0, -0.05 * scale) * cf:ToObjectSpace(bolt.CFrame)
-	end
-end
-
 -- A kit piece, `scale` times its size, standing at `cf`. `solid` gives it an invisible column that
 -- wide, so you can't walk through its trunk or walls.
 local function place(
@@ -196,19 +173,6 @@ local function place(
 	end
 	if piece == "BigDrum" and not kitName then
 		plainDrum(m, cf, scale)
-	elseif piece == "BigJar" and not kitName then
-		plainLabel(m, cf, scale)
-	end
-	if piece == "Crate" then
-		-- The mesh has a hole in one side: a plain box just inside its panels closes it.
-		ghost({
-			Name = "Inside",
-			Size = Vector3.new(2.5, 2.58, 2.5) * scale,
-			CFrame = cf * CFrame.new(0, 1.4 * scale, 0),
-			Color = WOOD,
-			CastShadow = false,
-			Parent = m,
-		})
 	end
 	if solid then
 		local core = kit.column(cf.Position, solid[2] * scale, solid[1] * scale, WOOD, m, true)
