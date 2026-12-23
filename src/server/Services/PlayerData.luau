@@ -58,6 +58,7 @@ export type Critter = {
 	zone: string?, -- where it was caught: "Loop", "Spur", "Summit"
 	stray: boolean?, -- caught as a stray critter mid-course
 	caughtAt: number, -- os.time() of the delivery
+	bought: boolean?, -- from the Shop: can't be sold or combined, and isn't a catch (ShopConfig)
 }
 
 -- One species in the critter index: found the first time one is delivered home (IndexService).
@@ -76,6 +77,10 @@ export type Data = {
 	nextCritterId: number,
 	pen: { number }, -- critter id per pen slot, 0 = empty
 	penTier: number, -- pen size/look/slots tier (Config.Pen.Tiers); upgrades will raise it
+	penExtra: number, -- pen slots bought in the Shop, on top of the tier's
+	receipts: { string }, -- the last Robux purchases given, so none is given twice (ShopService)
+	-- { packs, seen, trails = { [key]: true }, trail = key or "", giftDay = UTC day } (ShopService)
+	shop: { [string]: any },
 	settings: { [string]: boolean }, -- the player's own settings (SettingsConfig), e.g. TrainingSounds
 	boardTier: number, -- springboard tier (TrainingConfig.Boards), bought with Coins (TrainingService)
 	bounce: number,
@@ -104,6 +109,9 @@ local function template(): Data
 		nextCritterId = 1,
 		pen = {},
 		penTier = 1,
+		penExtra = 0,
+		receipts = {},
+		shop = {},
 		boardTier = 1,
 		settings = {},
 		bounce = 0,
@@ -184,6 +192,7 @@ type Session = {
 	saving: boolean,
 	released: boolean,
 	persist: boolean, -- false in memory mode, or after the lock was lost
+	stored: Data?, -- the copy that last reached the DataStore
 }
 
 local store: DataStore? = nil
@@ -287,6 +296,9 @@ local function save(player: Player, release: boolean): boolean
 	end)
 	session.saving = false
 	session.lastSave = os.clock()
+	if ok and not lost then
+		session.stored = snapshot
+	end
 	if release then
 		session.released = true
 	end
@@ -409,6 +421,32 @@ end
 -- Saves now and keeps the lock. Returns false if the save failed.
 function PlayerData.save(player: Player): boolean
 	return save(player, false)
+end
+
+-- For Robux purchases: whether this player's save can still be written here.
+function PlayerData.canStore(player: Player): boolean
+	local session = sessions[player]
+	return session ~= nil and not session.released and (session.persist or RunService:IsStudio())
+end
+
+-- Saves until the receipt `purchaseId` (already in data.receipts) has really reached the DataStore.
+-- Only then may Roblox be told the purchase was given. Yields.
+function PlayerData.storeReceipt(player: Player, purchaseId: string): boolean
+	local session = sessions[player]
+	if not session then
+		return false
+	end
+	if not session.persist then
+		return RunService:IsStudio() -- memory mode, for tests
+	end
+	local function stored(): boolean
+		local copy = session.stored
+		return copy ~= nil and table.find(copy.receipts, purchaseId) ~= nil
+	end
+	if not stored() then
+		save(player, false)
+	end
+	return stored()
 end
 
 function PlayerData.mode(): string

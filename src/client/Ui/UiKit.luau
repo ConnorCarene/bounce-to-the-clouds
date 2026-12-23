@@ -482,7 +482,7 @@ local DOCK_TILE = 64
 -- On a phone the tiles shrink to 48 px and show only their icon, drawn larger.
 local DOCK_PHONE_SCALE = 0.75
 local DOCK_PHONE_ICON = 1.3
-local DOCK_NARROW = 780
+local DOCK_NARROW = 830
 local dock: Frame? = nil
 
 local function getDock(): Frame
@@ -579,6 +579,16 @@ function UiKit.menu(gui: ScreenGui, close: () -> ())
 		end
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not anyOpen)
 	end)
+end
+
+-- Whether any menu window is open.
+function UiKit.menuOpen(): boolean
+	for _, menu in menus do
+		if menu.gui.Enabled then
+			return true
+		end
+	end
+	return false
 end
 
 return UiKit

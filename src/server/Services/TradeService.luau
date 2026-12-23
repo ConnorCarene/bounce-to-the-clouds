@@ -49,6 +49,9 @@ function TradeService.sell(player: Player, id: number, count: number): (string, 
 	if not data or not record then
 		return "You don't have that critter", false
 	end
+	if record.bought then
+		return "Critters from the Shop can't be sold", false
+	end
 	if table.find(data.pen, id) then
 		return "Take it out of your pen first", false
 	end
@@ -82,6 +85,9 @@ function TradeService.combine(player: Player, id: number): (CombineResult?, stri
 	local chance = CritterTrade.chance(record.size)
 	if not chance then
 		return nil, "It's already the biggest size"
+	end
+	if record.bought then
+		return nil, "Critters from the Shop can't be combined"
 	end
 	local ids = CritterTrade.pick(data.critters, data.pen, record)
 	if not ids then

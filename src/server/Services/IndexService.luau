@@ -221,6 +221,9 @@ function IndexService.start(remotes: Folder)
 	changedRemote.Parent = remotes
 
 	CritterInventory.Added:Connect(function(player, record)
+		if record.bought then
+			return -- the index is for what you caught
+		end
 		note(player, record.species, record.size, record.mutation)
 	end)
 	-- A combine can beat the biggest size you've delivered; it isn't another delivery.

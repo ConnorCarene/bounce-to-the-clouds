@@ -110,6 +110,7 @@ local METRICS = {
 		penGap = 6,
 		fence = 20,
 		slot = 44,
+		slotsW = 262, -- the most room the pen's slots get: bought slots make them all smaller
 		ptot = 17,
 		ptotCoin = 20,
 		close = 48,
@@ -230,6 +231,7 @@ local METRICS = {
 		penGap = 10,
 		fence = 28,
 		slot = 64,
+		slotsW = 430,
 		ptot = 28,
 		ptotCoin = 32,
 		close = 64,
@@ -540,6 +542,7 @@ type Critter = {
 	zone: string?,
 	stray: boolean?,
 	income: number?,
+	bought: boolean?,
 }
 
 type Stack = { key: string, ids: { number }, rep: Critter, pen: boolean }
@@ -567,7 +570,7 @@ local function fullName(c: Critter): string
 end
 
 local function kindKey(c: Critter): string
-	return speciesOf(c) .. "|" .. c.size .. "|" .. (c.mutation or "None")
+	return speciesOf(c) .. "|" .. c.size .. "|" .. (c.mutation or "None") .. (if c.bought then "|bought" else "")
 end
 
 local function incomeOf(c: Critter): number
@@ -625,6 +628,9 @@ local function times(n: number): string
 end
 
 local function origin(c: Critter): string
+	if c.bought then
+		return "From the Shop"
+	end
 	if c.zone then
 		return (if c.stray then "Stray from the " else "Caught in the ") .. c.zone
 	end
@@ -705,7 +711,10 @@ function CritterMenu.start()
 		end
 		local owned = {}
 		for _, c in st.data.critters do
-			table.insert(owned, { id = c.id, species = speciesOf(c), size = c.size, mutation = c.mutation })
+			table.insert(
+				owned,
+				{ id = c.id, species = speciesOf(c), size = c.size, mutation = c.mutation, bought = c.bought }
+			)
 		end
 		local actions = MenuAlerts.critterActions(owned, st.data.pen)
 		if gui.Enabled then
@@ -860,7 +869,7 @@ function CritterMenu.start()
 			kinds = kinds,
 			visible = visible,
 			cap = data.slots or 4,
-			total = total * Config.Economy.GlobalMultiplier,
+			total = total * Config.Economy.GlobalMultiplier * (tonumber(player:GetAttribute("CoinMultiplier")) or 1),
 			loading = false,
 		}
 	end
@@ -1327,13 +1336,20 @@ function CritterMenu.start()
 		releaseCached(slotCache)
 		clearChildren(ui.slots)
 		local selStack = stackOf(d, st.sel)
+		-- Four slots at full size; more of them share the strip.
+		local gap = if d.cap > 4 then math.min(m.penGap, 5) else m.penGap
+		local slotSize = math.min(m.slot, math.floor((m.slotsW - gap * (d.cap - 1)) / d.cap))
+		local layout = ui.slots:FindFirstChildOfClass("UIListLayout")
+		if layout then
+			layout.Padding = UDim.new(0, gap)
+		end
 		for i = 1, d.cap do
 			local id = d.pen[i]
 			local c = id and d.byId[id]
 			local slot
 			if d.loading then
 				slot = make("Frame", {
-					Size = UDim2.fromOffset(m.slot, m.slot),
+					Size = UDim2.fromOffset(slotSize, slotSize),
 					BackgroundTransparency = 0,
 					BackgroundColor3 = hex("E9DCC0"),
 					LayoutOrder = i,
@@ -1343,7 +1359,7 @@ function CritterMenu.start()
 			elseif c then
 				slot = button({
 					Name = "Slot" .. i,
-					Size = UDim2.fromOffset(m.slot, m.slot),
+					Size = UDim2.fromOffset(slotSize, slotSize),
 					BackgroundTransparency = 0,
 					BackgroundColor3 = WHITE,
 					LayoutOrder = i,
@@ -1365,7 +1381,7 @@ function CritterMenu.start()
 			else
 				slot = make("Frame", {
 					Name = "Empty" .. i,
-					Size = UDim2.fromOffset(m.slot, m.slot),
+					Size = UDim2.fromOffset(slotSize, slotSize),
 					BackgroundTransparency = 0,
 					BackgroundColor3 = CREAM,
 					LayoutOrder = i,
@@ -1376,7 +1392,7 @@ function CritterMenu.start()
 				icon(
 					"plus",
 					hex("B49C72"),
-					m.slot * 0.5,
+					slotSize * 0.5,
 					{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = slot }
 				)
 			end
@@ -1628,7 +1644,7 @@ function CritterMenu.start()
 		end
 		-- Combine pips: how many of this kind there are towards one combine, green when enough.
 		local need = Config.Trade.CombineCount
-		if same > 1 and CritterTrade.chance(c.size) then
+		if same > 1 and not c.bought and CritterTrade.chance(c.size) then
 			local pips = make("Frame", {
 				Name = "Pips",
 				AnchorPoint = Vector2.new(0, 1),
@@ -2281,9 +2297,11 @@ function CritterMenu.start()
 				})
 				return key.button
 			end
-			local sell = small("Sell", "Sell", dm.sellW, 1, if s.pen then "locked" else "yellow")
+			local sell = small("Sell", "Sell", dm.sellW, 1, if s.pen or c.bought then "locked" else "yellow")
 			sell.Activated:Connect(function()
-				if s.pen then
+				if c.bought then
+					Toast.show("Critters from the Shop can't be sold")
+				elseif s.pen then
 					Toast.show("Take it out of your pen first")
 				else
 					st.trade = { mode = "sell", like = c, id = c.id }
@@ -2292,16 +2310,21 @@ function CritterMenu.start()
 			end)
 			local need = Config.Trade.CombineCount
 			local biggest = CritterTrade.chance(c.size) == nil
-			local ready = not biggest and same >= need
+			local ready = not biggest and not c.bought and same >= need
 			local combine = small(
 				"Combine",
-				if biggest then "Max size" else string.format("Combine %d/%d", math.min(same, need), need),
+				if c.bought
+					then "Shop critter"
+					elseif biggest then "Max size"
+					else string.format("Combine %d/%d", math.min(same, need), need),
 				w - dm.sellW - gap,
 				2,
 				if ready then "blue" else "locked"
 			)
 			combine.Activated:Connect(function()
-				if biggest then
+				if c.bought then
+					Toast.show("Critters from the Shop can't be combined")
+				elseif biggest then
 					Toast.show("It's already the biggest size")
 				elseif not ready then
 					Toast.show(string.format("You need %d with the same size and mutation", need))
@@ -2525,8 +2548,11 @@ function CritterMenu.start()
 				if device == "phone" then 2 else 6,
 				{ HorizontalAlignment = Enum.HorizontalAlignment.Center }
 			)
+			-- Bought pen slots make the columns narrower than the picture.
+			local room = (M.win.w - 2 * (sm.insetX + sm.padH)) / count - sm.optGap - 8
+			local porSize = math.floor(math.min(sm.por, room))
 			local por = make("Frame", {
-				Size = UDim2.fromOffset(sm.por, sm.por),
+				Size = UDim2.fromOffset(porSize, porSize),
 				BackgroundTransparency = 0,
 				BackgroundColor3 = WHITE,
 				LayoutOrder = 1,

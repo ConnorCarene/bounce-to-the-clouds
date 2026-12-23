@@ -102,7 +102,7 @@ local function sanitize(player: Player, data: PlayerData.Data)
 	data.penTier = tierIndexOf(player)
 	local slots = {}
 	local seen = {}
-	for i = 1, Config.penTier(data.penTier).Slots do
+	for i = 1, Config.penSlots(data.penTier, data.penExtra) do
 		local id = data.pen[i]
 		if type(id) == "number" and id ~= 0 and not seen[id] and CritterInventory.get(player, id) then
 			slots[i] = id
@@ -509,6 +509,7 @@ local function stateFor(player: Player, message: string?)
 			zone = record.zone,
 			stray = record.stray,
 			income = Income.perSecond(record),
+			bought = record.bought,
 		})
 	end
 	return {
@@ -659,6 +660,19 @@ local function onAdded(player: Player, record: CritterInventory.Record)
 			render(player)
 		end
 	end
+	changedRemote:FireClient(player)
+end
+
+-- After a slot was bought: fits the pen to the new count and redraws it. The yard's cells change
+-- size with the count, so every critter is placed again.
+function PenService.refresh(player: Player)
+	local data = PlayerData.get(player)
+	if not data or not CritterInventory.ready(player) then
+		return
+	end
+	sanitize(player, data)
+	clear(player)
+	render(player)
 	changedRemote:FireClient(player)
 end
 

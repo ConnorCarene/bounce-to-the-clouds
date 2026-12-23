@@ -74,6 +74,11 @@ local function earners(player: Player, data: PlayerData.Data): { CritterInventor
 	return list
 end
 
+-- The 2x Coins pass (ShopService sets the attribute).
+local function boost(player: Player): number
+	return tonumber(player:GetAttribute("CoinMultiplier")) or 1
+end
+
 function EconomyService.get(player: Player): number
 	local data = PlayerData.get(player)
 	return if data then data.coins else 0
@@ -84,7 +89,7 @@ function EconomyService.incomeOf(player: Player): number
 	if not data or not CritterInventory.ready(player) then
 		return 0
 	end
-	return Income.total(earners(player, data))
+	return Income.total(earners(player, data)) * boost(player)
 end
 
 function EconomyService.add(player: Player, amount: number, reason: string?): boolean
@@ -132,7 +137,7 @@ local function payAll(seconds: number)
 	for _, player in Players:GetPlayers() do
 		local data = PlayerData.get(player)
 		if data and CritterInventory.ready(player) then
-			local rate = Income.total(earners(player, data))
+			local rate = Income.total(earners(player, data)) * boost(player)
 			if player:GetAttribute("CoinsPerSecond") ~= rate then
 				player:SetAttribute("CoinsPerSecond", rate)
 			end

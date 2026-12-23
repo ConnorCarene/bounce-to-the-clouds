@@ -5,7 +5,7 @@
 	Each record is a plain table, as PlayerData.Critter describes:
 
 	  { id = 7, species = "Puff", size = 5, mutation = "Galaxy" | nil, zone = "Summit" | nil,
-	    stray = true | nil, caughtAt = os.time() }
+	    stray = true | nil, bought = true | nil, caughtAt = os.time() }
 
 	ids count up per player and are never reused, so the pen (PenService) can refer to a critter
 	by id. Selling and combining (TradeService) remove records with CritterInventory.remove, and a
@@ -21,6 +21,7 @@ local Players = game:GetService("Players")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
+local ShopConfig = require(ReplicatedStorage.Shared.ShopConfig)
 local PlayerData = require(script.Parent.PlayerData)
 
 local CritterInventory = {}
@@ -78,27 +79,47 @@ function CritterInventory.canAdd(player: Player): (boolean, string?)
 	return true, nil
 end
 
+-- Puts a record in the collection under the next free id.
+local function insert(player: Player, record: Record): Record
+	local data = PlayerData.get(player) :: PlayerData.Data
+	record.id = data.nextCritterId
+	data.nextCritterId += 1
+	table.insert(data.critters, record)
+	indexes[player][record.id] = record
+	addedEvent:Fire(player, record)
+	return record
+end
+
 -- Adds a delivered critter and returns its record, or nil if canAdd says no.
 -- `zone` and `stray` say where it was caught (the spawn's Zone and Stray attributes).
 function CritterInventory.add(player: Player, roll: CritterRoll.Roll, zone: string?, stray: boolean?): Record?
 	if not CritterInventory.canAdd(player) then
 		return nil
 	end
-	local data = PlayerData.get(player) :: PlayerData.Data
-	local record: Record = {
-		id = data.nextCritterId,
+	return insert(player, {
+		id = 0,
 		species = roll.species,
 		size = roll.size,
 		mutation = roll.mutation,
 		zone = zone,
 		stray = if stray then true else nil,
 		caughtAt = os.time(),
-	}
-	data.nextCritterId += 1
-	table.insert(data.critters, record)
-	indexes[player][record.id] = record
-	addedEvent:Fire(player, record)
-	return record
+	})
+end
+
+-- Adds a critter bought in the Shop. It was paid for, so a full collection doesn't stop it.
+function CritterInventory.addBought(player: Player, critter: ShopConfig.Bought): Record?
+	if not CritterInventory.ready(player) then
+		return nil
+	end
+	return insert(player, {
+		id = 0,
+		species = critter.species,
+		size = critter.size,
+		mutation = critter.mutation,
+		caughtAt = os.time(),
+		bought = true,
+	})
 end
 
 function CritterInventory.remove(player: Player, id: number)

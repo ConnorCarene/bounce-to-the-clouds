@@ -71,7 +71,7 @@ end
 
 function SettingsMenu.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Settings") :: RemoteEvent
-	local open = UiKit.dockKey("Settings", "gear", "cream", 3).button
+	local open = UiKit.dockKey("Settings", "gear", "cream", 4).button
 
 	local gui = UiKit.screen("SettingsMenu", { Enabled = false, DisplayOrder = 7 })
 	local height = TOP + #SettingsConfig.List * (ROW_HEIGHT + ROW_GAP) + 8

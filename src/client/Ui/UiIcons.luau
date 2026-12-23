@@ -8,7 +8,7 @@
 	  coordinates, so the icon scales with its frame. Names: coin, fence, sort, chevronDown,
 	  chevronLeft, chevronRight, arrowDown, close, plus, lock, cloud, kite, sunny, stormy, rainbow, galaxy,
 	  sparkle, spin, feather, check, paw, book, gear, house, flag, stop, up, drop, run, spring, auto,
-	  sound, note.
+	  sound, note, shop, gift, ribbon, raindrops, bolt.
 ]]
 
 local UiIcons = {}
@@ -272,6 +272,44 @@ local DRAW: { [string]: (Frame, Color3, Color3) -> () } = {
 		rect(f, 0.38, 0.48, 0.09, 0.58, c, 0, 0)
 		rect(f, 0.82, 0.4, 0.09, 0.58, c, 0, 0)
 		rect(f, 0.6, 0.18, 0.54, 0.17, c, -9, 0.1)
+	end,
+	shop = function(f, c, c2)
+		-- a carrier bag with a cloud on it
+		bar(f, 0.36, 0.24, 0.09, 0.34, c)
+		bar(f, 0.64, 0.24, 0.09, 0.34, c)
+		bar(f, 0.5, 0.11, 0.37, 0.09, c)
+		rect(f, 0.5, 0.62, 0.78, 0.6, c, 0, 0.18)
+		dot(f, 0.36, 0.65, 0.18, c2)
+		dot(f, 0.5, 0.59, 0.26, c2)
+		dot(f, 0.65, 0.65, 0.18, c2)
+		bar(f, 0.505, 0.69, 0.44, 0.1, c2)
+	end,
+	gift = function(f)
+		local red, dark, gold = Color3.fromHex("E45645"), Color3.fromHex("C93A2A"), Color3.fromHex("FFC93C")
+		bar(f, 0.37, 0.18, 0.3, 0.16, gold, 28)
+		bar(f, 0.63, 0.18, 0.3, 0.16, gold, -28)
+		rect(f, 0.5, 0.67, 0.74, 0.5, red, 0, 0.1)
+		rect(f, 0.5, 0.36, 0.88, 0.2, dark, 0, 0.2)
+		rect(f, 0.5, 0.59, 0.16, 0.66, gold, 0, 0)
+	end,
+	ribbon = function(f)
+		local pink, light = Color3.fromHex("F06BA8"), Color3.fromHex("FF9DC8")
+		bar(f, 0.26, 0.55, 0.46, 0.2, pink, -45)
+		bar(f, 0.74, 0.45, 0.46, 0.2, pink, -45)
+		bar(f, 0.5, 0.5, 0.44, 0.2, light, 45)
+	end,
+	raindrops = function(f)
+		local blue = Color3.fromHex("3C93DC")
+		for _, p in { { 0.26, 0.42, 0.26 }, { 0.72, 0.32, 0.22 }, { 0.55, 0.76, 0.32 } } do
+			rect(f, p[1], p[2] - p[3] * 0.38, p[3] * 0.66, p[3] * 0.66, blue, 45, 0.12)
+			dot(f, p[1], p[2], p[3], blue)
+		end
+	end,
+	bolt = function(f)
+		local gold = Color3.fromHex("FFB51F")
+		bar(f, 0.56, 0.3, 0.17, 0.56, gold, 28)
+		bar(f, 0.5, 0.52, 0.5, 0.15, gold, -8)
+		bar(f, 0.44, 0.72, 0.15, 0.5, gold, 28)
 	end,
 	spin = function(f, c)
 		local r = ring(f, 0.48, 0.52, 0.64, c, 2.4)

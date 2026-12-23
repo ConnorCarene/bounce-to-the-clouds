@@ -17,6 +17,7 @@ local PlotService = require(Services.PlotService)
 local PlotTeleportService = require(Services.PlotTeleportService)
 local QuestService = require(Services.QuestService)
 local SecretService = require(Services.SecretService)
+local ShopService = require(Services.ShopService)
 local SkyShowerService = require(Services.SkyShowerService)
 local SkySpringService = require(Services.SkySpringService)
 local SpawnTeleportService = require(Services.SpawnTeleportService)
@@ -48,6 +49,8 @@ QuestService.start(game:GetService("ReplicatedStorage"):WaitForChild("Remotes"))
 -- After QuestService (it pays Feathers).
 FeatherService.start()
 SecretService.start()
+-- After EconomyService, PenService and QuestService (Feathers): a purchase uses all three.
+ShopService.start(game:GetService("ReplicatedStorage"):WaitForChild("Remotes"))
 SkyShowerService.start()
 -- Last: every service has registered PlayerData.onLoaded by now, so none misses a player's load.
 PlayerData.start()

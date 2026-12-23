@@ -165,10 +165,11 @@ local function makeButton()
 				jump.AbsolutePosition.Y - BUTTON_GAP
 			)
 		else
-			-- No jump button found: bottom right, above where it normally sits.
+			-- No jump button yet (Roblox makes it at the first touch): bottom right, where it will be.
+			-- Any higher and it covers the menu dock on a phone.
 			button.Size = UDim2.fromOffset(72, 72)
 			button.AnchorPoint = Vector2.new(1, 1)
-			button.Position = UDim2.new(1, -40, 1, -210)
+			button.Position = UDim2.new(1, -40, 1, -40)
 		end
 		button.Visible = show
 	end

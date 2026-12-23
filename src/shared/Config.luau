@@ -704,6 +704,11 @@ function Config.penTier(tier: number?): typeof(Config.Pen.Tiers[1])
 	return tiers[n]
 end
 
+-- How many critters a pen holds: the tier's slots plus those bought in the Shop (data.penExtra).
+function Config.penSlots(tier: number?, extra: number?): number
+	return Config.penTier(tier).Slots + math.max(0, math.floor(tonumber(extra) or 0))
+end
+
 -- Coins income (src/shared/Income, src/server/Services/EconomyService). design-plan.md §4.
 -- A critter earns  FloorBase[its home floor] x Rarity x Size x Mutation  Coins per second, while
 -- its owner is in the game. Only critters in the owner's pen earn (EarnFrom = "Pen"); "All"

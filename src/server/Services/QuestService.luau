@@ -110,6 +110,18 @@ function QuestService.addFeathers(player: Player, amount: number, reason: string
 	print(string.format("[Quests] %s +%d Feathers (%s), now %d", player.Name, amount, reason or "?", data.feathers))
 end
 
+-- Takes Feathers if the player has enough. Returns whether it did.
+function QuestService.spendFeathers(player: Player, amount: number, reason: string?): boolean
+	local data = PlayerData.get(player)
+	if not data or amount < 0 or data.feathers < amount then
+		return false
+	end
+	data.feathers -= amount
+	player:SetAttribute("Feathers", data.feathers)
+	print(string.format("[Quests] %s -%d Feathers (%s), now %d", player.Name, amount, reason or "?", data.feathers))
+	return true
+end
+
 local function grant(player: Player, reward: QuestConfig.Reward, reason: string)
 	local coins = reward.coins or 0
 	if reward.incomeMinutes then
@@ -147,7 +159,10 @@ end
 local function ownedMatching(player: Player, filter: Filter): number
 	local n = 0
 	for _, record in CritterInventory.list(player) do
-		if matches(filter, { layer = speciesLayer[record.species], zone = record.zone, stray = record.stray }) then
+		if
+			not record.bought
+			and matches(filter, { layer = speciesLayer[record.species], zone = record.zone, stray = record.stray })
+		then
 			n += 1
 		end
 	end
@@ -166,7 +181,7 @@ end
 
 local function targetOf(data: PlayerData.Data, step: Step): number
 	if step.kind == "pen" and step.full then
-		return Config.penTier(data.penTier).Slots
+		return Config.penSlots(data.penTier, data.penExtra)
 	end
 	return step.count or 1
 end
@@ -513,6 +528,9 @@ function QuestService.start(remotes: Folder)
 	end)
 	QuestEvents.Fired:Connect(onEvent)
 	CritterInventory.Added:Connect(function(player, record)
+		if record.bought then
+			return
+		end
 		onEvent(player, "deliver", { layer = speciesLayer[record.species], zone = record.zone, stray = record.stray })
 	end)
 	Players.PlayerRemoving:Connect(function(player)

@@ -78,6 +78,11 @@ local function tierOf(player: Player): number
 	return n
 end
 
+-- The 2x Training pass (ShopService sets the attribute).
+local function boost(player: Player): number
+	return tonumber(player:GetAttribute("TrainingMultiplier")) or 1
+end
+
 local function part(props: { [string]: any }): BasePart
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -548,7 +553,7 @@ local function onTap(player: Player, kind: string, angle: number, seq: number)
 			QuestEvents.fire(player, "perfect")
 		end
 		-- The streak multiplier counts this hit too.
-		gained = TrainingConfig.gain(tierOf(player), state.streak + 1, perfect)
+		gained = TrainingConfig.gain(tierOf(player), state.streak + 1, perfect) * boost(player)
 		session.gained += gained
 		SkySpringService.setBounce(player, SkySpringService.getBounce(player) + gained)
 	end
@@ -621,7 +626,9 @@ local function runAuto()
 		for player, session in sessions do
 			if session.auto and now >= session.autoNext then
 				session.autoNext = now + g.AutoInterval
-				session.autoCarry += g.BaseGain * TrainingConfig.board(tierOf(player)).Multiplier * g.AutoGainScale
+				session.autoCarry += g.BaseGain * TrainingConfig.board(tierOf(player)).Multiplier * g.AutoGainScale * boost(
+					player
+				)
 				local whole = math.floor(session.autoCarry)
 				session.autoCarry -= whole
 				if whole > 0 then

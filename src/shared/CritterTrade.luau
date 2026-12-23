@@ -7,7 +7,8 @@
 	  CritterTrade.spares(critters, pen, like)    ids of the same kind that aren't in the pen
 	  CritterTrade.pick(critters, pen, like)      which critters a combine would use, or nil
 
-	Same kind = same species, size and mutation. A combine uses spares first and only takes from the
+	Same kind = same species, size and mutation. A critter bought in the Shop is never sold or used in
+	a combine, whatever its kind (ShopConfig says why). A combine uses spares first and only takes from the
 	pen when there aren't enough. The first id picked is the one the player always keeps: it grows
 	when the combine works and stays as it was when it fails. If the pen lends any, that's a pen
 	critter, so it keeps its slot.
@@ -20,11 +21,14 @@ local Income = require(ReplicatedStorage.Shared.Income)
 
 local CritterTrade = {}
 
-export type Kind = Income.CritterLike
+export type Kind = Income.CritterLike & { bought: boolean? }
 type Owned = Kind & { id: number }
 
 function CritterTrade.same(a: Kind, b: Kind): boolean
-	return a.species == b.species and a.size == b.size and a.mutation == b.mutation
+	return a.species == b.species
+		and a.size == b.size
+		and a.mutation == b.mutation
+		and (a.bought == true) == (b.bought == true)
 end
 
 function CritterTrade.price(critter: Kind): number
@@ -38,6 +42,9 @@ end
 -- Every id of this kind: those outside the pen and those in it, oldest first.
 local function split(critters: { Owned }, pen: { number }, like: Kind): ({ number }, { number })
 	local spares, penned = {}, {}
+	if like.bought then
+		return spares, penned
+	end
 	for _, critter in critters do
 		if CritterTrade.same(critter, like) then
 			table.insert(if table.find(pen, critter.id) then penned else spares, critter.id)

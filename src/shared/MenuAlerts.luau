@@ -19,7 +19,7 @@ local Income = require(ReplicatedStorage.Shared.Income)
 
 local MenuAlerts = {}
 
-type Owned = Income.CritterLike & { id: number }
+type Owned = Income.CritterLike & { id: number, bought: boolean? }
 type Set = { [string]: boolean }
 
 -- "best|ids": Equip best would put these critters in the pen.
@@ -39,7 +39,7 @@ function MenuAlerts.critterActions(critters: { Owned }, pen: { number }): Set
 	end
 	local counts: { [string]: number } = {}
 	for _, critter in critters do
-		if CritterTrade.chance(critter.size) and not table.find(pen, critter.id) then
+		if not critter.bought and CritterTrade.chance(critter.size) and not table.find(pen, critter.id) then
 			local kind = string.format("%s|%d|%s", critter.species, critter.size, critter.mutation or "None")
 			counts[kind] = (counts[kind] or 0) + 1
 			if counts[kind] >= Config.Trade.CombineCount then
