@@ -65,6 +65,7 @@ Config.World = {
 		{ name = "Meadow Hills", baseY = 0, bounce = 0 },
 		{ name = "Kite Cliffs", baseY = 1024, bounce = 1000 },
 		{ name = "Rainbow Rafters", baseY = 2048, bounce = 5000 },
+		{ name = "Thunder Shelf", baseY = 3072, bounce = 22000 },
 	},
 }
 

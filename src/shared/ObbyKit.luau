@@ -47,8 +47,8 @@
 	but only solid part of the time. Pads carry `prism` = "A" or "B"; the two groups blink in turn
 	(Config.PrismBridge, src/client/Movement/PrismBridges).
 
-	Rides (floor 1's climbs, src/shared/MeadowClimbs): something carries you to the pad. "Toss" is
-	where a bounce cloud throws you, "Wheel" the pad you jump to off the mill wheel. The audit checks
+	Rides (floor 1's climbs, src/shared/MeadowClimbs; layer 4's drums, `cursor.toss`): something carries
+	you to the pad. "Toss" is where a bounce cloud or a drum throws you, "Wheel" the pad you jump to off the mill wheel. The audit checks
 	their numbers, not a gap.
 
 	Pads can be turned (`yaw`, radians about the vertical; MeadowClimbs lays pads round a cliff). `gap`,
@@ -90,7 +90,8 @@ export type Pad = {
 	bottom: number?, -- a rooftop: a solid block down to this height (its street)
 	beam: boolean?, -- a string bridge
 	prism: string?, -- a prism bridge: which group it blinks with, "A" or "B"
-	look: string?, -- layer 3: how RafterBuilder dresses it
+	look: string?, -- layers 3 and 4: how RafterBuilder and ThunderBuilder dress it
+	hopTo: Vector3?, -- it throws you to this point, the top middle of the next pad (band Toss)
 }
 
 ObbyKit.Bands = {
@@ -289,6 +290,19 @@ function ObbyKit.course(start: Pad, zone: string?)
 		local opts = table.clone(options or {})
 		opts.color = opts.color or "climb"
 		return place(name, dir, "Beam", 0, opts)
+	end
+
+	-- Thrown from the pad the cursor is on (it becomes a Bouncer: `hopTo`) onto one `gap` studs away and
+	-- `rise` higher (band Toss). `checkpoint = true` makes the landing one.
+	function cursor.toss(name: string, dir: string, gap: number, rise: number, options: { [string]: any }?): Pad
+		local opts = table.clone(options or {})
+		opts.gap = gap
+		opts.color = opts.color or "climb"
+		local from = cursor.last
+		local pad = place(name, dir, "Toss", rise, opts)
+		from.hopTo = Vector3.new(pad.x, pad.top, pad.z)
+		pad.checkpoint = opts.checkpoint
+		return pad
 	end
 
 	-- A rest pad: a checkpoint, 6x6 or bigger, and a stray nook unless `nook = false`.

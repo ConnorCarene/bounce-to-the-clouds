@@ -74,7 +74,13 @@ end
 local loop = ObbyKit.course(landing, "Loop")
 do
 	local function j(name, dir, band, rise, size, gap, look, cross)
-		return loop.jump("Loop_" .. name, dir, band, rise, { size = size, gap = gap, look = look, color = look, cross = cross })
+		return loop.jump(
+			"Loop_" .. name,
+			dir,
+			band,
+			rise,
+			{ size = size, gap = gap, look = look, color = look, cross = cross }
+		)
 	end
 	j("Vat01", "N", "Safe", 3, { 8, 8 }, 3.5, "vat")
 	j("Vat02", "N", "DoubleSafe", 0, { 9, 9 }, 9, "vat")
@@ -96,14 +102,21 @@ do
 	j("Vat18", "N", "DoubleSafe", 5, { 8, 8 }, 7, "vat")
 	j("Vat19", "N", "Safe", 3.5, { 8, 8 }, 3.5, "vat")
 end
-local loopLedge = loop.ledge("Loop_Ledge", "N", "Safe", TIERS.Terrace - loop.last.top, { size = { 18, 12 }, gap = 3, color = "deck" })
+local loopLedge =
+	loop.ledge("Loop_Ledge", "N", "Safe", TIERS.Terrace - loop.last.top, { size = { 18, 12 }, gap = 3, color = "deck" })
 
 -- The Spur: up through the rain loft's rafters. First half inside the south frame, round the great
 -- prism; then through the rainbow to the rest pad on the garden's lip; second half in the north
 -- frame, up to the Eaves.
 local spur = ObbyKit.course(loopLedge, "Spur")
 local function sj(name, dir, band, rise, size, gap, look, cross)
-	return spur.jump("Spur_" .. name, dir, band, rise, { size = size, gap = gap, look = look, color = look, cross = cross })
+	return spur.jump(
+		"Spur_" .. name,
+		dir,
+		band,
+		rise,
+		{ size = size, gap = gap, look = look, color = look, cross = cross }
+	)
 end
 sj("Rafter01", "N", "Standard", 2, { 6, 6 }, 5.5, "rafter")
 sj("Bucket02", "E", "DoubleStandard", 5, { 6, 6 }, 9.5, "bucket")
@@ -171,7 +184,16 @@ do
 	-- Through the rainbow to the other side, `dx` further along.
 	local function through(rise: number, dx: number, look: string)
 		side = -side
-		return add("Cushion", if side > 0 then "S" else "N", "DoubleStandard", rise, { 5, 5 }, SIDE * 2 - 5, look, summit.last.x + dx)
+		return add(
+			"Cushion",
+			if side > 0 then "S" else "N",
+			"DoubleStandard",
+			rise,
+			{ 5, 5 },
+			SIDE * 2 - 5,
+			look,
+			summit.last.x + dx
+		)
 	end
 	local function bridge(length: number, group: string)
 		n += 1
@@ -223,13 +245,19 @@ do
 	local crownX = last.x + last.sx / 2 + 5 + 4
 	ARC.walkFrom = crownX - 3
 	n += 1
-	summit.jump("Summit_Crown", "E", "DoubleStandard", math.min(math.floor(arcTop(crownX - 3) * 2 + 0.5) / 2 - (last.top - L), 9), {
-		size = { 8, 9 },
-		gap = 5,
-		look = "crown",
-		color = "cushion",
-		cross = ARC.z,
-	})
+	summit.jump(
+		"Summit_Crown",
+		"E",
+		"DoubleStandard",
+		math.min(math.floor(arcTop(crownX - 3) * 2 + 0.5) / 2 - (last.top - L), 9),
+		{
+			size = { 8, 9 },
+			gap = 5,
+			look = "crown",
+			color = "cushion",
+			cross = ARC.z,
+		}
+	)
 end
 
 -- The Loft's ledge, at the middle of the crown (you walk up to it, so it isn't jumped to).
@@ -331,13 +359,7 @@ ring(
 	{ { 50, -20 }, { 44, 22 }, { 20, -52 }, { -20, -50 }, { 5, -22 } },
 	"prism garden"
 )
-ring(
-	layout.hideSpots.Garden,
-	garden[2][1],
-	garden[2][2],
-	{ { -28, -10 }, { -8, -36 }, { -32, 20 } },
-	"west beds"
-)
+ring(layout.hideSpots.Garden, garden[2][1], garden[2][2], { { -28, -10 }, { -8, -36 }, { -32, 20 } }, "west beds")
 ring(layout.hideSpots.Garden, garden[3][1], garden[3][2], { { 20, -8 }, { 6, -30 }, { 28, 16 } }, "east beds")
 ring(
 	layout.hideSpots.Loft,

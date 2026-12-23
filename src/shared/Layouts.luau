@@ -2405,17 +2405,14 @@ do
 				table.insert(houses, h)
 			end
 		end
-		table.insert(
-			layout.houseClusters,
-			{
-				name = cl.name,
-				tier = cl.tier,
-				x = cl.x,
-				z = cl.z,
-				houses = placed + alleyHouses,
-				alleyHouses = alleyHouses,
-			}
-		)
+		table.insert(layout.houseClusters, {
+			name = cl.name,
+			tier = cl.tier,
+			x = cl.x,
+			z = cl.z,
+			houses = placed + alleyHouses,
+			alleyHouses = alleyHouses,
+		})
 	end
 	layout.landmarks = {}
 	layout.landmarks.clockTower = placeGroup("TownSquare", "Town", landing.x, landing.z - 40, 40, 150, {
@@ -2492,6 +2489,9 @@ end
 
 -- Layer 3: Rainbow Rafters (its own module; docs/layer3-rainbow-rafters.md).
 Layouts.Layer3 = require(ReplicatedStorage.Shared.RaftersLayout)
+
+-- Layer 4: Thunder Shelf (its own module too; docs/layer4-thunder-shelf.md).
+Layouts.Layer4 = require(ReplicatedStorage.Shared.ThunderLayout)
 
 -- The zones of `layer` players can climb to, as zone name -> title. A Spur or Summit whose stage isn't
 -- built yet (none of its pads has a `from`) isn't one: strays and Sky Shower stars stay out of it.
