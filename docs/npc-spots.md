@@ -20,8 +20,8 @@ Up on the floors (`NpcSpots.FLOOR_SPOTS`, 2026-12-22, see [npcs.md](npcs.md)):
 | NPC | Spot (x, y, z) | Where |
 |---|---|---|
 | Hazel Burr | (-14, 300, -943) | Windmill, on the left at the top of the Farm Climb |
-| Spindle | (-53, 1024, -44) | Kite Cliffs, on the left of the landing |
-| Marlow | (6, 2048, -38) | Rainbow Rafters, by the path from the landing |
+| Spindle | (-52, 1024, -42) | Kite Cliffs, on the left of the landing, by the rim |
+| Marlow | (-5, 2048, -34) | Rainbow Rafters, by the path from the landing, left of the zone sign |
 
 Straight ahead of the spawn is open, and a paved spoke at 338 degrees with lamps and planters leads
 from the plaza ring to the ring road and the path to the Loop (`HubDecor`, `Paths.LoopSpoke`).

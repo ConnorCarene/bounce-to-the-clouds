@@ -23,6 +23,9 @@ local UiKit = require(script.Parent.Parent.Ui.UiKit)
 
 local NpcTalk = {}
 
+local PROMPT_STEP = 78 -- from Talk down to the second prompt, pixels
+local SHORT_DROP, SHORT_SIDE = 50, 112 -- on a short screen: how far down, and to each side
+
 local player = Players.LocalPlayer
 local main: any = nil -- the Climb Log part of the quest state
 local folder: Folder
@@ -54,6 +57,20 @@ local function addPrompt(anchor: BasePart, npc: GuideConfig.Npc, action: string)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = anchor
 	return prompt
+end
+
+-- Where the prompts sit on the screen, in pixels from the NPC's chest (up is positive). The second one
+-- goes under Talk. On a phone held sideways the quest card would cover Talk and the pop-up card
+-- the second one, so they go side by side between the two.
+local function placePrompts(talk: ProximityPrompt, second: ProximityPrompt?)
+	UiKit.onViewport(function(view: Vector2)
+		local short = view.Y < 500
+		local down = if short then -SHORT_DROP else 0
+		talk.UIOffset = Vector2.new(if short and second then -SHORT_SIDE else 0, down)
+		if second then
+			second.UIOffset = if short then Vector2.new(SHORT_SIDE, down) else Vector2.new(0, -PROMPT_STEP)
+		end
+	end)
 end
 
 -- A gold "!" over the name of the NPC whose step you're on, until you've talked to it.
@@ -113,8 +130,10 @@ local function setup(modelName: string, npc: GuideConfig.Npc)
 		local second = addPrompt(anchor, npc, opens.label)
 		second.KeyboardKeyCode = Enum.KeyCode.F
 		second.GamepadKeyCode = Enum.KeyCode.ButtonY
-		second.UIOffset = Vector2.new(0, 78) -- under Talk
 		second.Triggered:Connect(MENUS[opens.menu])
+		placePrompts(prompt, second)
+	else
+		placePrompts(prompt, nil)
 	end
 	local mark = addMark(anchor)
 	anchor.Parent = folder

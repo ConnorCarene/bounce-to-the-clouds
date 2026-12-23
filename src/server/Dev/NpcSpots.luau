@@ -85,17 +85,17 @@ NpcSpots.FLOOR_SPOTS = {
 		facing = Vector3.new(-13, 300, -923),
 		clear = 5,
 	},
-	-- Kite Cliffs: on the left of the Sky Spring landing.
+	-- Kite Cliffs: on the left of the Sky Spring landing, on the rim, which the zone sign doesn't hide.
 	{
 		npc = "Spindle",
-		at = Vector3.new(-53, 1024, -44),
+		at = Vector3.new(-52, 1024, -42),
 		facing = Vector3.new(-18, 1024, -22),
 		clear = 5,
 	},
-	-- Rainbow Rafters: by the path in from the landing.
+	-- Rainbow Rafters: by the path in from the landing, left of the zone sign which would hide Marlow.
 	{
 		npc = "Marlow",
-		at = Vector3.new(6, 2048, -38),
+		at = Vector3.new(-5, 2048, -34),
 		facing = Vector3.new(-18, 2048, -12),
 		clear = 5,
 	},

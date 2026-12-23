@@ -18,7 +18,8 @@ move. Where they stand: [npc-spots.md](npc-spots.md). Words: `src/shared/GuideCo
 
 - **Talk** explains your Climb Log step if it's that NPC's, otherwise it's a bit of chat. A gold **!** floats over
   the NPC whose step you're on until you've talked about it.
-- Pip, Wendell and Bramblewick have a second prompt (F, or Y on a gamepad) that opens their menu.
+- Pip, Wendell and Bramblewick have a second prompt (F, or Y on a gamepad) that opens their menu. It sits under Talk;
+  on a phone held sideways the two go side by side, between the quest card and the pop-up card.
 - The floor NPCs say hello once a visit to anyone who walks by; the hub's only to players still in Chapter 1.
 - They breathe, blink, sway their tails, turn their heads to you within 26 studs, and move their mouths and an arm
   while their line types out. Reduced motion keeps only the head turn and the mouth.
@@ -44,3 +45,25 @@ move. Where they stand: [npc-spots.md](npc-spots.md). Words: `src/shared/GuideCo
 
 Hazel, Spindle and Marlow are built by `build_floor_npcs.py`, and the hub five's blink and talk faces by
 `build_npc_faces.py` (both in the project's files). Vera Vane, the forecast hen, waits for the Sky Forecast.
+
+## Checked (Studio, 2026-12-22)
+
+Played on a test save, on desktop and at iPhone 13 size (844 x 390). All eight idle, look at you, blink and move
+their mouth; props stay in the hand or bill; Talk, the second prompts and their menus work with a key and by tap.
+The "!" goes away after talking, the floor NPCs say hello once a visit, and an NPC that streams out comes back
+moving. `NpcMotion` takes about 0.3 ms a frame at the hub and 0.04 ms on floor 3; the game held 60 fps with and
+without it.
+
+The "!" floats high, so straight ahead of you the quest card can hide it; it shows as soon as the NPC is off centre.
+
+| Model | Asset id |
+|---|---|
+| Hazel_Burr | 138447939259391 |
+| Spindle | 132307917408746 |
+| Marlow | 71138890526416 |
+| Npc_Faces (hub five's blink and talk faces) | 85265277256174 |
+
+![Hazel Burr](screenshots/npcs/hazel-burr.jpg)
+![Spindle](screenshots/npcs/spindle.jpg)
+![Marlow](screenshots/npcs/marlow.jpg)
+![Talking to Marlow](screenshots/npcs/talk-card.jpg)
