@@ -751,7 +751,21 @@ local function build()
 		return
 	end
 	local width = m.w - 2 * m.pad - 6
+	local usual = m
+	local packOpen = false
+	for _, status in state.packs do
+		packOpen = packOpen or status == "open"
+	end
+	-- One row of cards on a big screen: taller cards, so the window isn't half empty.
+	if m == METRICS.desktop and not (tab == "Deals" and packOpen) then
+		m = table.clone(m)
+		m.art = if tab == "Deals" then 220 else 250
+		m.name = if tab == "Deals" then 21 else 26
+		m.body = if tab == "Deals" then 17 else 20
+		m.cardH = 440
+	end
 	local height = DRAW[tab](inner, width)
+	m = usual
 	inner.Size = UDim2.fromOffset(width, height)
 	scroller.CanvasSize = UDim2.fromOffset(0, height + 2 * edge)
 end
@@ -950,7 +964,8 @@ function ShopMenu.start()
 		if gui.Enabled then
 			gui.Enabled = false
 		else
-			ShopMenu.open()
+			-- The "!" is for the gift, which is on Deals.
+			ShopMenu.open(if state.gift and state.gift.alert then "Deals" else nil)
 		end
 	end)
 	changed.OnClientEvent:Connect(take)

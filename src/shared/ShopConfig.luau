@@ -153,10 +153,10 @@ ShopConfig.Trails = {
 		product = "SparkTrail",
 		name = "Spark Trail",
 		icon = "bolt",
-		color = Color3.fromHex("FFC02E"),
-		fadeTo = Color3.fromHex("FFF4C2"),
+		color = Color3.fromHex("FFB000"),
+		fadeTo = Color3.fromHex("FFD34D"),
 		life = 0.4,
-		glow = 1,
+		glow = 0.4,
 		strands = { { x = -0.7, y = -0.6, width = 0.55 }, { x = 0.7, y = -0.6, width = 0.55 } },
 	},
 } :: { TrailLook }
