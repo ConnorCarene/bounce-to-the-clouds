@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layouts = require(ReplicatedStorage.Shared.Layouts)
 local PlaygroundConfig = require(ReplicatedStorage.Shared.PlaygroundConfig)
+local GroundFinder = require(script.Parent.GroundFinder)
 
 local Playground = {}
 
@@ -37,9 +38,6 @@ local GOLD = Color3.fromRGB(255, 205, 70)
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
-local overlap = OverlapParams.new()
-overlap.FilterType = Enum.RaycastFilterType.Exclude
-overlap.RespectCanCollide = true
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -55,56 +53,6 @@ local function part(props: { [string]: any }): Part
 		(p :: any)[key] = value
 	end
 	return p
-end
-
--- The ground at x, z if it's within `slack` of height y, else nil.
-local function groundAt(x: number, z: number, y: number, slack: number): Vector3?
-	-- Start just over the tallest allowed ground, so caves work; anything overhead is the open check's job.
-	local hit = Workspace:Raycast(Vector3.new(x, y + slack + 1, z), Vector3.new(0, -(2 * slack + 2), 0), params)
-	return if hit and hit.Normal.Y > 0.8 and hit.Material ~= Enum.Material.Water then hit.Position else nil
-end
-
--- The nearest place to (x, z) with `radius` of flat, open ground, at most `reach` studs away, `gap`
--- clear of every point in `avoid`.
-local function findSpot(
-	x: number,
-	z: number,
-	y: number,
-	slack: number,
-	radius: number,
-	reach: number,
-	avoid: { { at: Vector3, gap: number } }
-): Vector3?
-	for ring = 0, reach, 2 do
-		local steps = if ring == 0 then 1 else math.ceil(ring * math.pi)
-		for k = 1, steps do
-			local a = k / steps * 2 * math.pi
-			local px, pz = x + math.cos(a) * ring, z + math.sin(a) * ring
-			local ground = groundAt(px, pz, y, slack)
-			local ok = ground ~= nil
-			for i = 1, 6 do
-				if not ok then
-					break
-				end
-				local e = i / 6 * 2 * math.pi
-				local edge = groundAt(px + math.cos(e) * radius, pz + math.sin(e) * radius, y, slack)
-				ok = edge ~= nil and math.abs(edge.Y - (ground :: Vector3).Y) < 1.6
-			end
-			if ok and ground then
-				for _, other in avoid do
-					if ((other.at - ground) * Vector3.new(1, 0, 1)).Magnitude < other.gap then
-						ok = false
-						break
-					end
-				end
-				local box = CFrame.new(ground + Vector3.new(0, 5.2, 0))
-				if ok and #Workspace:GetPartBoundsInBox(box, Vector3.new(radius * 2, 6, radius * 2), overlap) == 0 then
-					return ground
-				end
-			end
-		end
-	end
-	return nil
 end
 
 -- True if nothing solid is on the arc from `from` to `target` (both root positions).
@@ -334,7 +282,7 @@ function Playground.build(layer: number): ({ string }, number, number)
 		end
 	end
 	params.FilterDescendantsInstances = ignore
-	overlap.FilterDescendantsInstances = ignore
+	GroundFinder.ignore(ignore)
 
 	local problems: { string } = {}
 	local avoid: { { at: Vector3, gap: number } } = {}
@@ -347,7 +295,7 @@ function Playground.build(layer: number): ({ string }, number, number)
 	end
 	local function near(point, radius: number, reach: number, offset: Vector3?, avoiding): Vector3?
 		local shift = offset or Vector3.zero
-		return findSpot(
+		return GroundFinder.findSpot(
 			origin.X + point[1] + shift.X,
 			origin.Z + point[2] + shift.Z,
 			top + (point.y or 0),
@@ -408,7 +356,7 @@ function Playground.build(layer: number): ({ string }, number, number)
 		if point.cave then
 			-- Inside layer 2's hidden cave, on its floor.
 			local c = layout.cave.centre
-			spot = findSpot(c.X, c.Z, top, 6, 1, 8, {})
+			spot = GroundFinder.findSpot(c.X, c.Z, top, 6, 1, 8, {})
 		else
 			spot = near(point, 1, 20, nil, avoid)
 		end

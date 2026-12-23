@@ -84,6 +84,8 @@ export type Data = {
 	coins: number,
 	feathers: number,
 	goldenFeathers: { [string]: boolean }, -- hidden golden feathers found, by id (FeatherService)
+	secrets: { [string]: boolean }, -- lighthouses lit, songs played, finds found, by id (SecretService)
+	dashes: { [string]: { best: number, medal: number } }, -- hoop dashes: best seconds, best medal paid
 	-- Climb Log and daily quests (QuestService fills and checks the shape): { main = step id,
 	-- progress, mainDone, daily = { day, ids, progress, done, rerolls, bonus } }
 	quests: { [string]: any },
@@ -110,6 +112,8 @@ local function template(): Data
 		coins = 0,
 		feathers = 0,
 		goldenFeathers = {},
+		secrets = {},
+		dashes = {},
 		quests = {},
 		delivered = 0,
 		firstJoin = now,
