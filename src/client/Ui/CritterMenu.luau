@@ -7,6 +7,8 @@
 	the Put in pen / Take out of pen button. When the pen is full, Put in pen opens a swap picker
 	that shows how each swap changes your income.
 
+	- Equip best: fills the pen with your highest earners in one press. Grey when they're already in.
+	  Next to the pen strip on desktop; at the right end of the sort bar on phone.
 	- Sort: Income (default, highest first), Rarity, Size, Newest, Name; a toggle flips direction.
 	  Ties sort by income, then pen critters first.
 	- Filters: All, In pen, each family, each mutation (one at a time).
@@ -18,7 +20,7 @@
 	Everything is laid out in the design's own pixels on a canvas (844x390 phone, 1920x1080
 	desktop) that a UIScale fits to the screen, so the spec board's numbers are used as they are.
 
-	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap") answers with
+	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap", "best") answers with
 	the whole state, and Remotes.CritterPenChanged asks an open menu to refresh.
 ]]
 
@@ -106,6 +108,7 @@ local METRICS = {
 		ptot = 17,
 		ptotCoin = 20,
 		close = 48,
+		best = { w = 124, h = 44, font = 15, icon = 16 },
 		bar = 44,
 		barGap = 6,
 		sortW = 130,
@@ -226,6 +229,7 @@ local METRICS = {
 		ptot = 28,
 		ptotCoin = 32,
 		close = 64,
+		best = { w = 176, h = 60, font = 22, icon = 24 },
 		bar = 52,
 		barGap = 10,
 		sortW = 184,
@@ -927,6 +931,24 @@ function CritterMenu.start()
 			Parent = header,
 		})
 		list(rightHd, true, m.hdGap, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+		local best = UiKit.key({
+			Name = "EquipBest",
+			Width = m.best.w,
+			Height = m.best.h,
+			Palette = "locked",
+			Icon = "sparkle",
+			IconSize = m.best.icon,
+			Label = "Equip best",
+			LabelSize = m.best.font,
+			LayoutOrder = 0,
+			Parent = rightHd, -- the phone's header is full: build moves it to the bar below
+		})
+		best.button.Activated:Connect(function()
+			st.swapFor = nil
+			st.sortOpen = false
+			send("best")
+		end)
+		ui.best = best
 		local penPill = make("Frame", {
 			Name = "Pen",
 			AutomaticSize = Enum.AutomaticSize.X,
@@ -1033,10 +1055,17 @@ function CritterMenu.start()
 		ui.dir = dir
 
 		local chipsX = m.sortW + m.barGap * 2 + m.bar
+		local chipsEnd = 0 -- room kept at the bar's right end
+		if which == "phone" then
+			best.button.AnchorPoint = Vector2.new(1, 0)
+			best.button.Position = UDim2.new(1, -3, 0, 0)
+			best.button.Parent = bar
+			chipsEnd = m.best.w + m.barGap + 6
+		end
 		local chips = make("ScrollingFrame", {
 			Name = "Chips",
 			Position = UDim2.fromOffset(chipsX, -2),
-			Size = UDim2.new(1, -chipsX, 0, m.bar + 4),
+			Size = UDim2.new(1, -chipsX - chipsEnd, 0, m.bar + 4),
 			ScrollingDirection = Enum.ScrollingDirection.X,
 			ScrollBarThickness = 0,
 			AutomaticCanvasSize = Enum.AutomaticSize.X,
@@ -1052,7 +1081,7 @@ function CritterMenu.start()
 		local fade = make("Frame", {
 			Name = "ChipFade",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
+			Position = UDim2.new(1, -chipsEnd, 0, 0),
 			Size = UDim2.new(0, m.bar, 1, 0),
 			BackgroundTransparency = 0,
 			BackgroundColor3 = CREAM,
@@ -1301,6 +1330,17 @@ function CritterMenu.start()
 				)
 			end
 		end
+		-- Green while a press would raise the pen's income.
+		local canImprove = false
+		if not d.loading then
+			local owned = {}
+			for id, c in d.byId do
+				table.insert(owned, { id = id, species = speciesOf(c), size = c.size, mutation = c.mutation })
+			end
+			local _, changed = Income.bestPen(owned, st.data.pen)
+			canImprove = changed
+		end
+		ui.best.setPalette(if canImprove then "green" else "locked")
 		local amount = ui.penTotal:FindFirstChild("Amount") :: TextLabel
 		local newText = if d.loading then "…" else rate(d.total)
 		if amount.Text ~= newText and amount.Text ~= "" and not d.loading then

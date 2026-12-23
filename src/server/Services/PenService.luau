@@ -28,6 +28,7 @@
 	  ("list")         -> state
 	  ("toggle", id)   -> state, after putting the critter in the pen or taking it out
 	  ("swap", inId, outId) -> state, after putting inId in outId's slot (pen full)
+	  ("best")         -> state, after filling the pen with the critters that earn the most
 	  state = { loading = true } until the save has loaded, then
 	          { slots = n, pen = { id or 0, ... }, owned = n, max = n,
 	            critters = { { id, species, name, size, mutation, zone, stray, income }, ... }, message = string? }
@@ -550,6 +551,27 @@ local function swap(player: Player, inId: number, outId: number): string?
 	return nil
 end
 
+-- Fills the pen with the owner's highest earners (Income.bestPen). One step, one render.
+local function equipBest(player: Player): string?
+	local slots = slotsOf(player)
+	if not slots then
+		return "Still loading your critters..."
+	end
+	local critters = CritterInventory.list(player)
+	if #critters == 0 then
+		return "Catch a critter first"
+	end
+	local best, changed = Income.bestPen(critters, slots)
+	if not changed then
+		return "Your best critters are already in the pen"
+	end
+	for i, id in best do
+		slots[i] = id
+	end
+	render(player)
+	return nil
+end
+
 local function isId(value: unknown): boolean
 	return type(value) == "number" and value == value // 1
 end
@@ -579,6 +601,14 @@ local function onInvoke(player: Player, action: unknown, id: unknown, outId: unk
 		end
 		pen.lastChange = now
 		return stateFor(player, swap(player, id :: number, outId :: number))
+	elseif action == "best" then
+		local pen = getPen(player)
+		local now = os.clock()
+		if now - pen.lastChange < Config.Pen.ChangeCooldown then
+			return stateFor(player)
+		end
+		pen.lastChange = now
+		return stateFor(player, equipBest(player))
 	end
 	return nil
 end

@@ -121,3 +121,11 @@ prompts off; off again: all back. "Hide others' critters" checked by marking one
 another player's on the client: hidden with its prompt off, then back. A "Big Sunny" reveal
 preview with "Hide my critters" on still showed the critter. No errors from these scripts. Not
 tested: a real second player, a Massive+ critter in a pen (needs PenGive, which writes the save).
+
+## Update 2026-12-23: Equip best (branch pen-equip-best)
+
+The Critters menu has an **Equip best** button: one press fills the pen with the critters that earn
+the most Coins per second (`Income.bestPen`, shared by the server and the menu). Critters already
+in the pen win ties and keep their slots. The button is green when a press would change the pen and
+grey when the best ones are already in. On desktop it sits left of the pen strip; on a phone the
+header has no room, so it's at the right end of the sort bar.
