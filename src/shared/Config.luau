@@ -800,21 +800,22 @@ Config.SkyThemes = {
 			},
 			tint = { TintColor = Color3.fromRGB(250, 246, 255), Saturation = 0.1, Contrast = 0.02, Brightness = 0.01 },
 		},
-		-- Thunder Shelf: the hour before a storm. Plum dusk overhead, a peach glow along the horizon.
+		-- Thunder Shelf: the hour before a storm. Plum dusk overhead, a pink glow along the horizon. (The
+		-- sun is high enough to light the moss, and the haze thick enough to hide the horizon's edge.)
 		{
 			atmosphere = {
 				Color = Color3.fromRGB(196, 170, 214),
-				Decay = Color3.fromRGB(236, 150, 128),
+				Decay = Color3.fromRGB(250, 214, 190),
 				Density = 0.3,
 				Offset = 0.2,
 				Glare = 0.35,
-				Haze = 1.1,
+				Haze = 2.2,
 			},
 			lighting = {
 				Ambient = Color3.fromRGB(104, 94, 126),
-				OutdoorAmbient = Color3.fromRGB(138, 124, 162),
-				Brightness = 2.3,
-				ClockTime = 17.4,
+				OutdoorAmbient = Color3.fromRGB(150, 144, 160),
+				Brightness = 2.8,
+				ClockTime = 16.4,
 			},
 			tint = { TintColor = Color3.fromRGB(250, 240, 255), Saturation = 0.12, Contrast = 0.03, Brightness = 0.01 },
 		},

@@ -29,6 +29,7 @@ local MillWheel = require(script.Parent.Parent.Movement.MillWheel)
 local PrismBridges = require(script.Parent.Parent.Movement.PrismBridges)
 local PuffStones = require(script.Parent.Parent.Movement.PuffStones)
 local Sprint = require(script.Parent.Parent.Movement.Sprint)
+local WindLanes = require(script.Parent.Parent.Movement.WindLanes)
 
 local CourseTests = {}
 
@@ -302,7 +303,9 @@ local function hop(layout, a, b): (boolean, string)
 			task.wait(0.15)
 			p = root.Position
 			feet = p.Y - stand
-			result = over(b, p, 1) and math.abs(feet - b.top) < 1
+			-- (A bounce cloud may have thrown you on during that moment.)
+			local thrown = b.hopTo and (player:GetAttribute("Hops") or 0) > hops
+			result = if thrown then over(b, p, 2) else over(b, p, 1) and math.abs(feet - b.top) < 1
 			note = if result then "landed" else string.format("landed off it, %.1f from its top", feet - b.top)
 			break
 		end
@@ -353,8 +356,39 @@ local function jumpsOf(layout, zoneName: string): { any }
 	return list
 end
 
+-- Waits for the gusts of any wind lane (layer 4) that pads `a` or `b` stand in to have just died down.
+-- Returns whether there's a lane.
+local function waitForCalm(layout, a, b): boolean
+	for _, lane in layout.windLanes or {} do
+		for _, pad in { a, b } do
+			if
+				pad.x > lane.min.X
+				and pad.x < lane.max.X
+				and pad.z > lane.min.Z
+				and pad.z < lane.max.Z
+				and pad.top > lane.min.Y
+				and pad.top < lane.max.Y
+			then
+				local function calm(): boolean
+					local _, showing = WindLanes.state(lane.offset, Workspace:GetServerTimeNow())
+					return not showing
+				end
+				local start = os.clock()
+				while calm() and os.clock() - start < 6 do
+					step()
+				end
+				while not calm() and os.clock() - start < 12 do
+					step()
+				end
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- A test's run(): every jump of a zone, TRIES tries each. With `carry`, a critter comes along and must
--- still be there at the end.
+-- still be there at the end. A jump the wind spoils gets one more try between gusts (`needsCalm`).
 local function course(layout, zoneName: string, carry: boolean?)
 	return function(result): boolean
 		local before = H.counts()
@@ -376,6 +410,14 @@ local function course(layout, zoneName: string, carry: boolean?)
 				if ok then
 					result.firstTry += if try == 1 then 1 else 0
 					break
+				end
+			end
+			if not ok and waitForCalm(layout, from, pad) then
+				local gusty = note
+				ok, note = hop(layout, from, pad)
+				if ok then
+					result.needsCalm = result.needsCalm or {}
+					table.insert(result.needsCalm, pad.name .. ": " .. gusty)
 				end
 			end
 			if pad.band == "Wheel" then

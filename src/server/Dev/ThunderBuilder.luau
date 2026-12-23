@@ -82,6 +82,72 @@ end
 -- Kit parts smaller than this cast no shadow, studs.
 local SHADOW_MIN = 4
 
+-- Pieces that stand about in dozens: only their two biggest parts cast a shadow.
+local COMMON = { BigDrum = true, BigJar = true, Boltwood = true, Teacup = true, JarLamp = true, Crate = true }
+
+-- The drum's barrel and its zigzag are 13,000 triangles as meshes, and there are over twenty drums.
+-- From parts they are a few hundred, and look the same.
+local DRUM = { r = 1.8, height = 1.92, middle = 1, zigzags = 10, low = 0.66, high = 1.34, stripe = 0.36 }
+
+local function plainDrum(m: Model, cf: CFrame, scale: number)
+	for _, name in { "BigDrum_Still_7A6699", "BigDrum_Still_7CF5D2" } do
+		local mesh = m:FindFirstChild(name, true)
+		if mesh then
+			mesh:Destroy()
+		end
+	end
+	ghost({
+		Name = "Barrel",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(DRUM.height, 2 * DRUM.r, 2 * DRUM.r) * scale,
+		CFrame = cf * CFrame.new(0, DRUM.middle * scale, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(122, 102, 153),
+		Parent = m,
+	})
+	local count = 2 * DRUM.zigzags
+	local function corner(i: number): Vector3
+		local a = i / count * 2 * math.pi
+		local y = if i % 2 == 0 then DRUM.low else DRUM.high
+		return Vector3.new(math.cos(a) * DRUM.r, y, math.sin(a) * DRUM.r)
+	end
+	for i = 0, count - 1 do
+		local a, b = corner(i), corner(i + 1)
+		local middle = (a + b) / 2
+		local out = Vector3.new(middle.X, 0, middle.Z).Unit
+		ghost({
+			Name = "Zigzag",
+			Size = Vector3.new(0.1, DRUM.stripe, (b - a).Magnitude + 0.12) * scale,
+			CFrame = cf * CFrame.lookAt(middle * scale, b * scale, (b - a):Cross(out)),
+			Color = Color3.fromRGB(124, 245, 210),
+			CastShadow = false,
+			Parent = m,
+		})
+	end
+end
+
+-- The same for a jar's paper label, which is 1,200 triangles for a flat rectangle.
+local function plainLabel(m: Model, cf: CFrame, scale: number)
+	local label = m:FindFirstChild("BigJar_Still_F6E7CF", true)
+	if not label then
+		return
+	end
+	label:Destroy()
+	for i = -1, 1 do
+		ghost({
+			Name = "Label",
+			Size = Vector3.new(0.58, 2.04, 0.05) * scale,
+			CFrame = cf * CFrame.Angles(0, math.rad(23 * i), 0) * CFrame.new(0, 1.43 * scale, -1.4 * scale),
+			Color = CREAM,
+			CastShadow = false,
+			Parent = m,
+		})
+	end
+	local bolt = m:FindFirstChild("BigJar_Still_7A6699", true) :: BasePart?
+	if bolt then
+		bolt.CFrame = cf * CFrame.new(0, 0, -0.05 * scale) * cf:ToObjectSpace(bolt.CFrame)
+	end
+end
+
 -- A kit piece, `scale` times its size, standing at `cf`. `solid` gives it an invisible column that
 -- wide, so you can't walk through its trunk or walls.
 local function place(
@@ -110,6 +176,28 @@ local function place(
 				p.CastShadow = false
 			end
 		end
+	end
+	if COMMON[piece] then
+		local shapes = {}
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.CastShadow then
+				p.CastShadow = false
+				if not string.find(p.Name, "Outline") then
+					table.insert(shapes, p)
+				end
+			end
+		end
+		table.sort(shapes, function(a, b)
+			return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+		end)
+		for i = 1, math.min(2, #shapes) do
+			shapes[i].CastShadow = true
+		end
+	end
+	if piece == "BigDrum" and not kitName then
+		plainDrum(m, cf, scale)
+	elseif piece == "BigJar" and not kitName then
+		plainLabel(m, cf, scale)
 	end
 	if piece == "Crate" then
 		-- The mesh has a hole in one side: a plain box just inside its panels closes it.
@@ -461,8 +549,8 @@ local function pantry(layer: Instance)
 	board(east + 0.05, x1 + 1, z1, z0, top - 4)
 	board(x0, x1 + 1, z1 - 1, north - 0.05, c.top)
 	board(x0, x1 + 1, z1 - 1, north - 0.05, top - 4)
-	-- What's kept on them: jars and drums, too far back to be in the way.
-	local pieces = { { "BigJar", 2.3 }, { "BigDrum", 1.7 }, { "BigJar", 1.8 }, { "Crate", 2.2 }, { "BigJar", 2.1 } }
+	-- What's kept on them, too far back to be in the way. (Few jars: one is as much to draw as five crates.)
+	local pieces = { { "BigJar", 2.3 }, { "BigDrum", 1.7 }, { "Crate", 1.8 }, { "BigDrum", 2 }, { "Crate", 2.2 } }
 	local n = 0
 	local function put(x: number, y: number, z: number, facing: Vector3)
 		n += 1
@@ -743,7 +831,7 @@ local function scenery(layer: Instance)
 	end
 
 	-- The jar garden: storm jars in rows, set out to brew, with lamps between.
-	scatter("Rack", 22, 5.5, function(p)
+	scatter("Rack", 14, 5.5, function(p)
 		place("BigJar", yawed(p), rng:NextNumber(1.8, 3.6), f, { 2.6, 3.4 })
 	end)
 	scatter("Rack", 7, 3, function(p)
@@ -769,7 +857,7 @@ local function scenery(layer: Instance)
 			end
 		end
 	end
-	scatter("Moss", 48, 8, tree)
+	scatter("Moss", 38, 8, tree)
 	scatter("Cellar", 9, 7, tree)
 	scatter("Rack", 8, 7, tree)
 	scatter("Moss", 16, 3, function(p)

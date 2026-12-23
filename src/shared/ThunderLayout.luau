@@ -94,8 +94,18 @@ local function namer(course, prefix: string)
 	return out
 end
 
-local function shelter(pad, dir: string)
-	table.insert(shelters, { pad = pad.name, x = pad.x, z = pad.z, sx = pad.sx, sz = pad.sz, top = pad.top, dir = dir })
+-- `corner`: the crate goes to that end of the edge, off the line of a next jump that leaves over it.
+local function shelter(pad, dir: string, corner: string?)
+	table.insert(shelters, {
+		pad = pad.name,
+		x = pad.x,
+		z = pad.z,
+		sx = pad.sx,
+		sz = pad.sz,
+		top = pad.top,
+		dir = dir,
+		corner = corner,
+	})
 end
 
 -- The Loop: off the landing, east along the south shore past the first wind lane, thrown up by the
@@ -181,7 +191,7 @@ do
 	c.drum("W", "DoubleStandard", 4, 9, { kind = "Storm", dir = "W", gap = 20, rise = 27 })
 	-- Gusts out of the steam, toward the edge.
 	local first = c.jump("Storm", "W", "Standard", 1, { 8, 8 }, 5.5)
-	shelter(c.jump("Storm", "W", "DoubleStandard", 2, { 8, 8 }, 9.5), "N")
+	shelter(c.jump("Storm", "W", "DoubleStandard", 2, { 8, 8 }, 9.5), "N", "W")
 	table.insert(lanes, { name = "Steam", first = first, last = summit.last, dir = "S", push = 10, offset = 0.8 })
 	c.jump("Storm", "N", "DoubleStandard", 7, { 6, 6 }, 9)
 	summitRest =
@@ -189,7 +199,7 @@ do
 	c.drum("N", "DoubleStandard", 5, 9, { kind = "Storm", dir = "N", gap = 20, rise = 28 })
 	c.jump("Storm", "E", "DoubleTight", 3, { 6, 6 }, 12)
 	local high = c.jump("Storm", "E", "DoubleStandard", 6, { 7, 7 }, 8.5)
-	shelter(c.jump("Storm", "E", "Standard", 1, { 7, 7 }, 5.5), "S")
+	shelter(c.jump("Storm", "E", "Standard", 1, { 7, 7 }, 5.5), "S", "E")
 	table.insert(lanes, { name = "Crown", first = high, last = summit.last, dir = "N", push = 11, offset = 2.2 })
 	c.jump("Storm", "N", "DoubleStandard", 7, { 6, 6 }, 8.5)
 	c.jump("Storm", "W", "DoubleStandard", 7, { 6, 6 }, 8.5)
@@ -538,7 +548,7 @@ do
 	-- Windbreaks: a crate 3 wide and 4 tall on the edge the wind comes from. `dir` is the windward side.
 	layout.windbreaks = {}
 	for _, w in shelters do
-		local d = ObbyKit.Dirs[w.dir]
+		local d = ObbyKit.Dirs[w.dir] + (if w.corner then ObbyKit.Dirs[w.corner] else Vector3.zero)
 		table.insert(layout.windbreaks, {
 			name = "Windbreak_" .. w.pad,
 			x = w.x + d.X * (w.sx / 2 - 1.6),

@@ -38,9 +38,9 @@ MusicConfig.Floors = {
 	},
 	-- Thunder Shelf (dusk): hang drums.
 	{
-		track(9048450725, "Cloud Cover", 0.5),
-		track(9048458072, "Peaceful Flow", 0.5),
-		track(9048456663, "Touch Of Warmth", 0.5),
+		track(9048450725, "Cloud Cover", 0.73),
+		track(9048458072, "Peaceful Flow", 0.6),
+		track(9048456663, "Touch Of Warmth", 0.7),
 	},
 } :: { { Track } }
 
