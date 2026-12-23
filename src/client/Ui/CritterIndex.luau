@@ -525,8 +525,14 @@ function CritterIndex.start()
 				corner(shade, 12)
 			end
 			if rewardWaiting(floor) then
-				-- Right of the family badge: the tile's text fills its top.
-				UiKit.alert(tab, { Position = UDim2.new(1, -16, 0.54, 0), Visible = true })
+				-- The tab's name fills its top, so the "!" goes right of the family badge, or beside the
+				-- count on a phone, where there's no room next to the badge.
+				local narrow = width < 120
+				UiKit.alert(tab, {
+					Position = if narrow then UDim2.new(1, -14, 1, -14) else UDim2.new(1, -16, 0.54, 0),
+					Size = if narrow then UDim2.fromOffset(20, 20) else UDim2.fromOffset(24, 24),
+					Visible = true,
+				})
 			end
 			tab.Activated:Connect(function()
 				if selectedLayer ~= floor.layer then
