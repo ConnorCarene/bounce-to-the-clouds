@@ -4,14 +4,15 @@
 
 	- Tracker: one card at the top centre, under the Plot / Spawn row. It shows the current
 	  Climb Log step, who gives it, its reward and a progress bar. When a step (or a daily) is
-	  done it flashes green with the reward, then shows the next step. Tap it to open the panel.
+	  done it flashes green with the reward, then shows the next step. Tap it to open the panel. A red
+	  "!" on it and on the Daily tab means today's quests haven't been looked at yet.
 	- Panel: two tabs.
 	    Climb Log: the chapter, then every step in it (done, current with progress, still to come)
 	    with its giver and reward.
 	    Daily: today's three quests with progress, a Swap button (one free swap a day), the bonus
 	    for finishing all three, and when they reset.
 
-	The server decides everything (QuestService): Remotes.Quests ("state", "reroll") answers with
+	The server decides everything (QuestService): Remotes.Quests ("state", "reroll", "seenDaily") answers with
 	the whole state, and Remotes.QuestsChanged pushes it (with notices for the flash) whenever it
 	changes.
 
@@ -409,7 +410,17 @@ function QuestHud.start()
 	refreshTrackerShown()
 	trackerGui.Parent = playerGui
 
+	local setTrackerAlert = UiKit.alert(holder)
+	local setDailyAlert: (on: boolean) -> () = function() end
+
+	local function refreshAlert()
+		local new = state ~= nil and not state.loading and state.daily.new == true
+		setTrackerAlert(new)
+		setDailyAlert(new)
+	end
+
 	local function renderTracker()
+		refreshAlert()
 		if not state or state.loading then
 			holder.Visible = false
 			return
@@ -557,6 +568,14 @@ function QuestHud.start()
 	end
 	local mainTab = tabButton("ClimbLog", 1)
 	local dailyTab = tabButton("Daily", 2)
+	-- In its own empty frame after the tab: inside it, the "!" would stretch the tab.
+	local dailyCorner = make("Frame", {
+		Name = "DailyCorner",
+		Size = UDim2.fromOffset(0, 36),
+		LayoutOrder = 3,
+		Parent = tabsRow,
+	})
+	setDailyAlert = UiKit.alert(dailyCorner, { Position = UDim2.fromOffset(-10, 3) })
 
 	local close = make("TextButton", {
 		Name = "Close",
@@ -746,6 +765,11 @@ function QuestHud.start()
 	local function renderDaily()
 		local daily = state.daily
 		local rendering = state
+		if daily.new then
+			daily.new = false
+			refreshAlert()
+			task.spawn(pcall, remote.InvokeServer, remote, "seenDaily")
+		end
 		for i, quest in daily.list do
 			local card = make("Frame", {
 				Name = "Daily" .. i,

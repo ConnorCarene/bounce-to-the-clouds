@@ -15,6 +15,8 @@
 	- Stacks: identical species + size + mutation show as one card with xN and combine pips. A pen
 	  critter always gets its own card.
 	- Sell and Combine: in the detail panel; TradeDialog draws their panels over the window.
+	- The dock tile shows a red "!" when Equip best would help or there are enough spares to combine,
+	  until the menu has been opened (MenuAlerts).
 	- Phone (screen under 600 px tall): the detail slides over the grid with a back arrow.
 	  Desktop and tablet: the detail is docked on the right and always shows a critter.
 
@@ -22,7 +24,8 @@
 	desktop) that a UIScale fits to the screen, so the spec board's numbers are used as they are.
 
 	The server decides everything: Remotes.CritterPen ("list", "toggle", "swap", "best", "sell",
-	"combine") answers with the whole state, and Remotes.CritterPenChanged asks an open menu to refresh.
+	"combine") answers with the whole state, and Remotes.CritterPenChanged asks the menu to refresh (a closed
+	one too, for its "!").
 ]]
 
 local Players = game:GetService("Players")
@@ -33,6 +36,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local CritterTrade = require(ReplicatedStorage.Shared.CritterTrade)
 local Income = require(ReplicatedStorage.Shared.Income)
+local MenuAlerts = require(ReplicatedStorage.Shared.MenuAlerts)
 local Species = require(ReplicatedStorage.Shared.Species)
 local CritterView = require(script.Parent.CritterView)
 local Toast = require(script.Parent.Toast)
@@ -639,6 +643,8 @@ function CritterMenu.start()
 
 	-- The menu tile that opens this, first in the dock.
 	local open = UiKit.dockKey("Critters", "paw", "green", 1).button
+	local setAlert = UiKit.alert(open)
+	local seen: { [string]: boolean } = {} -- the "!" reasons the player has opened the menu to
 
 	local gui = make("ScreenGui", {
 		Name = "CritterMenu",
@@ -692,6 +698,24 @@ function CritterMenu.start()
 		end
 	end
 
+	-- Shows or clears the tile's "!". Whatever there is to do while the menu is open counts as seen.
+	local function refreshAlert()
+		if st.data.loading then
+			return
+		end
+		local owned = {}
+		for _, c in st.data.critters do
+			table.insert(owned, { id = c.id, species = speciesOf(c), size = c.size, mutation = c.mutation })
+		end
+		local actions = MenuAlerts.critterActions(owned, st.data.pen)
+		if gui.Enabled then
+			seen = actions
+		end
+		local new
+		new, seen = MenuAlerts.unseen(actions, seen)
+		setAlert(new)
+	end
+
 	local function send(action: string, ...: any)
 		if busy then
 			missed = missed or action == "list"
@@ -705,7 +729,10 @@ function CritterMenu.start()
 				Toast.show(state.message)
 			end
 			st.data = state
-			render()
+			refreshAlert()
+			if gui.Enabled then
+				render()
+			end
 		end
 		if missed then
 			missed = false
@@ -2646,6 +2673,7 @@ function CritterMenu.start()
 		local result = ok and state and state.combined
 		if ok and state then
 			st.data = state
+			refreshAlert()
 		end
 		-- The player may have closed the menu meanwhile: the combine still counts.
 		if st.trade == trade then
@@ -2810,6 +2838,7 @@ function CritterMenu.start()
 			st.swapFor = nil
 			st.trade = nil
 			st.detailOpen = false
+			refreshAlert()
 			render()
 			ui.winScale.Scale = 0.9
 			tween(ui.winScale, 0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
@@ -2834,10 +2863,11 @@ function CritterMenu.start()
 		setOpen(not (gui.Enabled and not closing))
 	end)
 	changed.OnClientEvent:Connect(function()
-		if gui.Enabled then
-			send("list")
-		end
+		send("list")
 	end)
+	-- For the "!" before the menu is first opened. If the save hasn't loaded yet, the server says
+	-- when it has through CritterPenChanged.
+	task.spawn(send, "list")
 	local camera = workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()

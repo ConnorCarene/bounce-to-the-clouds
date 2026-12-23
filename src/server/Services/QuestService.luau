@@ -16,7 +16,8 @@
 	chapter is done, data.quests.mainDone is set; adding a chapter later picks those players up on
 	their next load.
 
-	Remotes: Quests (RemoteFunction: "state" | "reroll", slot) and QuestsChanged (RemoteEvent,
+	Remotes: Quests (RemoteFunction: "state" | "reroll", slot | "seenDaily", once the player has looked
+	at today's quests, which clears daily.new) and QuestsChanged (RemoteEvent,
 	server -> client: state, notices?). A notice is { kind = "main" | "chapter" | "daily" |
 	"bonus", text, reward } for the tracker's "Done!" flash.
 
@@ -276,6 +277,7 @@ local function ensureDaily(player: Player, data: PlayerData.Data, q: any)
 		done = table.create(#ids, false),
 		rerolls = 0,
 		bonus = false,
+		seen = false,
 	}
 end
 
@@ -395,6 +397,8 @@ function QuestService.state(player: Player, message: string?)
 		daily = {
 			list = list,
 			bonusDone = d.bonus == true,
+			-- Not looked at yet today: the client shows a red "!".
+			new = #list > 0 and d.seen ~= true and d.bonus ~= true,
 			bonusReward = QuestConfig.rewardText(QuestConfig.Daily.Bonus),
 			rerollsLeft = math.max(0, QuestConfig.Daily.Rerolls - d.rerolls),
 			resetsAt = (QuestConfig.dayOf(now) + 1) * 86400,
@@ -415,6 +419,7 @@ function QuestService.push(player: Player, notices: { { [string]: any } }?)
 	for _, daily in state.daily.list do
 		table.insert(parts, daily.text .. daily.progress .. tostring(daily.done))
 	end
+	table.insert(parts, tostring(state.daily.new))
 	local signature = table.concat(parts, "|")
 	if not notices and lastSent[player] == signature then
 		return
@@ -462,6 +467,13 @@ local function onInvoke(player: Player, action: unknown, arg: unknown)
 		local state = QuestService.state(player, message)
 		lastSent[player] = nil
 		return state
+	elseif action == "seenDaily" then
+		local data, q = questsOf(player)
+		if data then
+			ensureDaily(player, data, q)
+			q.daily.seen = true
+		end
+		return QuestService.state(player)
 	end
 	return nil
 end

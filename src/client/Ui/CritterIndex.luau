@@ -7,7 +7,8 @@
 	box. Under the grid: the floor's progress bar, then the total unlocked across every floor.
 
 	The server decides everything (IndexService): this only shows what Remotes.CritterIndex sends,
-	and refreshes when Remotes.CritterIndexChanged fires. Claiming a complete floor's reward goes
+	and refreshes when Remotes.CritterIndexChanged fires. The dock tile and the floor's tab show a red
+	"!" while a complete floor's reward is waiting. Claiming a complete floor's reward goes
 	through the same remote.
 
 	Sizing: the panel keeps a 1.8:1 shape and shrinks to fit, so it fills a landscape phone and
@@ -173,6 +174,7 @@ function CritterIndex.start()
 
 	-- The menu tile that opens this, under Critters.
 	local open = UiKit.dockKey("Index", "book", "blue", 2).button
+	local setAlert = UiKit.alert(open)
 
 	-- The panel.
 	local gui = Instance.new("ScreenGui")
@@ -394,22 +396,47 @@ function CritterIndex.start()
 	local state: any = nil
 	local selectedLayer = 1
 	local selectedCard = 1
-	local busy = false
+	local busy: string? = nil -- the action being sent
+	local missed = false -- a refresh was asked for while busy
 	local render
 
-	local function send(...)
+	local function rewardWaiting(floor): boolean
+		return floor.complete and not floor.claimed
+	end
+
+	local function refreshAlert()
+		local waiting = false
+		for _, floor in state.floors or {} do
+			waiting = waiting or rewardWaiting(floor)
+		end
+		setAlert(waiting)
+	end
+
+	local function send(action: string, ...)
+		-- A press waits for a background refresh instead of getting lost.
+		while busy == "get" and action ~= "get" do
+			task.wait()
+		end
 		if busy then
+			missed = missed or action == "get"
 			return
 		end
-		busy = true
-		local ok, result = pcall(remote.InvokeServer, remote, ...)
-		busy = false
+		busy = action
+		local ok, result = pcall(remote.InvokeServer, remote, action, ...)
+		busy = nil
 		if ok and result then
 			state = result
 			if result.message then
 				Toast.show(result.message)
 			end
-			render()
+			refreshAlert()
+			if gui.Enabled then
+				render()
+			end
+		end
+		if missed then
+			missed = false
+			send("get")
 		end
 	end
 
@@ -496,6 +523,10 @@ function CritterIndex.start()
 					Parent = tab,
 				})
 				corner(shade, 12)
+			end
+			if rewardWaiting(floor) then
+				-- Right of the family badge: the tile's text fills its top.
+				UiKit.alert(tab, { Position = UDim2.new(1, -16, 0.54, 0), Visible = true })
 			end
 			tab.Activated:Connect(function()
 				if selectedLayer ~= floor.layer then
@@ -732,10 +763,10 @@ function CritterIndex.start()
 		setOpen(false)
 	end)
 	changed.OnClientEvent:Connect(function()
-		if gui.Enabled then
-			send("get")
-		end
+		send("get")
 	end)
+	-- For the "!" before the Index is first opened (CritterIndexChanged fires once the save loads).
+	task.spawn(send, "get")
 end
 
 return CritterIndex

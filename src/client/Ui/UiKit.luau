@@ -17,6 +17,9 @@
 	on desktop, small tiles without words in the top right corner on a phone. Both keep the view of
 	the plaza's launch pads open.
 
+	UiKit.alert(parent) puts a small red "!" on the top right corner of a key, for "there's something
+	to do in here". It starts hidden; call the function it returns with true or false.
+
 	UiKit.menu(gui, close) makes a window one of the menus: opening one closes the others.
 
 	Every ScreenGui that shows these must use ZIndexBehavior.Sibling (UiKit.screen does).
@@ -70,6 +73,8 @@ local PHONE_HEIGHT = 600
 local PHONE_SCALE = 0.92
 local LIP = 5
 local PRESS = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local ALERT_SIZE = 24
+local ALERT_POP = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local RELEASE = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 ---------------------------------------------------------------------------------------------
@@ -413,6 +418,47 @@ function UiKit.key(spec: KeySpec): Key
 			end
 		end,
 	}
+end
+
+-- A red "!" on the top right corner of `parent`, hidden until the function it returns is called with
+-- true. It pops in when it appears. Pass props to place it elsewhere.
+function UiKit.alert(parent: Instance, props: { [string]: any }?): (on: boolean) -> ()
+	local all: { [string]: any } = {
+		Name = "Alert",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -5, 0, 5),
+		Size = UDim2.fromOffset(ALERT_SIZE, ALERT_SIZE),
+		BackgroundColor3 = UiKit.RED,
+		Visible = false,
+		ZIndex = 8,
+		Parent = parent,
+	}
+	if props then
+		for key, value in props do
+			all[key] = value
+		end
+	end
+	local badge = make("Frame", all)
+	UiKit.corner(badge)
+	UiKit.stroke(badge, 2, UiKit.WHITE)
+	text({
+		Name = "Mark",
+		Text = "!",
+		FontFace = UiKit.TITLE,
+		TextSize = 18,
+		TextColor3 = UiKit.WHITE,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+		Parent = badge,
+	})
+	local scale = make("UIScale", { Parent = badge })
+	return function(on: boolean)
+		if on and not badge.Visible and not UiKit.reducedMotion() then
+			scale.Scale = 0.3
+			TweenService:Create(scale, ALERT_POP, { Scale = 1 }):Play()
+		end
+		badge.Visible = on
+	end
 end
 
 -- A round cream close button with an X.

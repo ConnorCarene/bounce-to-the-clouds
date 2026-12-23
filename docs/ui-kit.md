@@ -7,6 +7,7 @@
 | A button | `UiKit.key({ Name, Width, Height, Palette, Icon, Label, ... })`, then `key.button.Activated` |
 | Change its state | `key.setPalette("locked")`, `key.setLabel("Drop?")`, `key.setProgress(0.6)` |
 | A menu tile on the left | `UiKit.dockKey("Index", "book", "blue", 2)` |
+| A red "!" on a key | `local setAlert = UiKit.alert(key.button)`, then `setAlert(true)`; when to use it: [menu-alerts.md](menu-alerts.md) |
 | A counter or window | `UiKit.plate(props, radius)` returns the holder and the plate |
 | An icon | `UiKit.icon("gear", 26, color, color2)`; all icons are drawn in `UiIcons.luau`, no uploads |
 
