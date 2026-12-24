@@ -111,7 +111,7 @@ QuestConfig.Chapters = {
 			{
 				id = "c1_try",
 				giver = "Launchmaster Pip",
-				text = "Try the Kite Cliffs Sky Spring (falling short counts!)",
+				text = "Try the Kite Cliffs launchpad",
 				kind = "launchTry",
 				layer = 2,
 				reward = { feathers = 1 },
@@ -347,7 +347,7 @@ QuestConfig.Daily = {
 		},
 		{
 			id = "launch3",
-			text = "Launch from a Sky Spring 3 times",
+			text = "Launch from a launchpad 3 times",
 			kind = "launchTry",
 			count = 3,
 			minLayer = 2,

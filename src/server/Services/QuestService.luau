@@ -376,6 +376,12 @@ function QuestService.state(player: Player, message: string?)
 		})
 	end
 	local target = targetOf(data, step)
+	local progress = math.min(target, math.max(q.progress, knownProgress(player, data, step)))
+	-- "Launch to a floor" is 0 / 1 until the very end: while they still need Bounce, show that.
+	local layer = if step.kind == "reach" then Config.World.Layers[step.layer or 1] else nil
+	if layer and data.bounce < layer.bounce then
+		progress, target = math.floor(data.bounce), layer.bounce
+	end
 	local main = {
 		id = step.id,
 		finished = q.mainDone,
@@ -386,7 +392,7 @@ function QuestService.state(player: Player, message: string?)
 		stepCount = #chapter.steps,
 		giver = if q.mainDone then "Launchmaster Pip" else step.giver,
 		text = if q.mainDone then chapter.nextText or "More of the Climb Log is coming soon!" else step.text,
-		progress = if q.mainDone then 0 else math.min(target, math.max(q.progress, knownProgress(player, data, step))),
+		progress = if q.mainDone then 0 else progress,
 		target = target,
 		reward = if q.mainDone then "" else QuestConfig.rewardText(step.reward),
 		steps = steps,
