@@ -276,6 +276,18 @@ function NpcDialogue.clear()
 	current = nil
 end
 
+-- Takes these lines back: the one showing, and any still waiting.
+function NpcDialogue.drop(lines: { string })
+	for i = #queue, 1, -1 do
+		if table.find(lines, queue[i].line) then
+			table.remove(queue, i)
+		end
+	end
+	if current and table.find(lines, current.line) then
+		current = nil
+	end
+end
+
 function NpcDialogue.start()
 	NpcVoice.start()
 	-- Under the menus (6 and up), over the rest of the HUD.

@@ -59,12 +59,20 @@ local ISLAND_Y = Config.World.Layers[1].baseY + 40
 local FLOOR_TOP = Config.World.Layers[2].baseY - Config.SpawnTeleport.FloorMargin
 -- The Plot button is worth suggesting from this far, studs.
 local PLOT_FAR = 70
+-- Jumping off a stone, or landing on its rim, can look like standing beside it for a moment: it's only
+-- forgotten after this long off it, seconds.
+local STONE_FORGET = 0.5
+-- The critters and their decoys are in sight from here: time to say how to tell them apart, studs.
+local HUNT_TALK = 45
+-- Another critter has to be this much closer before the arrows leave the one they picked, studs.
+local HUNT_SWITCH = 40
 local GLOW_SPEED = 5
 
 local player = Players.LocalPlayer
 local main: any = nil
 local stop: Stop? = nil
 local padIndex: number? = nil -- the Loop stone the player last stood on, until they stand elsewhere
+local offStoneSince: number? = nil
 local plotFrame: CFrame? = nil
 local plotIndex: number? = nil
 local sawStep: string? = nil
@@ -108,11 +116,18 @@ local function trackPad(position: Vector3, humanoid: Humanoid)
 			and rise < 5
 		then
 			padIndex = i
+			offStoneSince = nil
 			return
 		end
 	end
 	-- Mid-jump keeps the last stone; standing anywhere else forgets it.
-	if humanoid.FloorMaterial ~= Enum.Material.Air then
+	if humanoid.FloorMaterial == Enum.Material.Air then
+		offStoneSince = nil
+		return
+	end
+	local since = offStoneSince or os.clock()
+	offStoneSince = since
+	if os.clock() - since > STONE_FORGET then
 		padIndex = nil
 	end
 end
@@ -157,6 +172,7 @@ end
 local huntAt: Vector3? = nil
 local function huntGround(from: Vector3): Vector3?
 	local points = {}
+	local picked: Vector3? = nil
 	for _, spawn in CollectionService:GetTagged("CritterSpawn") do
 		local home = spawn:GetAttribute("HomePosition")
 		if
@@ -167,14 +183,18 @@ local function huntGround(from: Vector3): Vector3?
 			and not spawn:GetAttribute("Stray")
 			and not spawn:GetAttribute("Shower")
 		then
-			-- Stay with the one we picked while it's there, so the arrows don't flip between two.
 			if huntAt and (home - huntAt).Magnitude < 1 then
-				return nudged(home)
+				picked = home
 			end
 			table.insert(points, home)
 		end
 	end
 	local home = nearest(points, from)
+	-- Stay with the one we picked while it's there, so the arrows don't flip between two, unless a
+	-- much closer one has turned up (the one just caught comes back after a moment).
+	if picked and home and (picked - from).Magnitude - (home - from).Magnitude < HUNT_SWITCH then
+		home = picked
+	end
 	huntAt = home
 	return home and nudged(home)
 end
@@ -320,6 +340,14 @@ local function sayStop(name: string)
 	NpcDialogue.say(info.speaker, info.lines)
 end
 
+-- "Tap the glowing Spawn button" is old news once it's been tapped.
+local function dropStop(name: string)
+	local info = GuideConfig.Stops[name]
+	if (name == "useSpawn" or name == "usePlot") and info.lines then
+		NpcDialogue.drop(info.lines)
+	end
+end
+
 -- Enough Bounce for the launch, reached in the middle of training: the step isn't done until they
 -- launch, so nothing else would tell them.
 local saidReady = false
@@ -434,6 +462,46 @@ local function routeLength(): number
 	return length
 end
 
+-- The launchpads fire whoever steps on them, so the route goes round every pad but the one it leads
+-- to. Each gets an unseen block, a little bigger than it, that PathfindingService counts as very
+-- expensive ground. (It only sees blocks with CanQuery on; nothing can touch or stand on these.)
+local PAD_MARGIN, PAD_COST = 3, 200
+local padAreas: { [string]: BasePart } = {}
+
+local function avoidPad(pad: Instance)
+	if not pad:IsA("BasePart") then
+		return
+	end
+	local label = "Launchpad" .. tostring(pad:GetAttribute("TargetLayer"))
+	if padAreas[label] then
+		return -- streamed out and back in: the block is still there
+	end
+	local area = Instance.new("Part")
+	area.Name = label
+	area.Anchored = true
+	area.CanCollide = false
+	area.CanTouch = false
+	area.CastShadow = false
+	area.Transparency = 1
+	area.Size = Vector3.new(pad.Size.X + PAD_MARGIN, 6, pad.Size.Z + PAD_MARGIN)
+	area.CFrame = pad.CFrame * CFrame.new(0, 2, 0)
+	local modifier = Instance.new("PathfindingModifier")
+	modifier.Label = label
+	modifier.Parent = area
+	area.Parent = trailFolder
+	padAreas[label] = area
+end
+
+local function padCosts(to: Vector3): { [string]: number }
+	local costs = {}
+	for label, area in padAreas do
+		local offset = area.CFrame:PointToObjectSpace(to)
+		local wanted = math.abs(offset.X) < area.Size.X / 2 and math.abs(offset.Z) < area.Size.Z / 2
+		costs[label] = if wanted then 1 else PAD_COST
+	end
+	return costs
+end
+
 -- Finds a new route when the target moved, the player wandered off it, or it's old.
 local function refreshRoute(from: Vector3, to: Vector3)
 	if routing then
@@ -450,13 +518,28 @@ local function refreshRoute(from: Vector3, to: Vector3)
 		route = {} -- don't keep pointing at the old place
 	end
 	task.spawn(function()
-		local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
-		local ok = pcall(path.ComputeAsync, path, from, to)
+		local costs = padCosts(to)
+		-- Up on an island, well back from the edges and never over a gap: a route along the rim walks
+		-- players off it. The hub has gates and steps to get through, so there it hugs and jumps.
+		local ways = { { radius = 2, jump = true } }
+		if from.Y > ISLAND_Y then
+			table.insert(ways, 1, { radius = 5, jump = false })
+		end
 		local points = { from }
-		if ok and path.Status == Enum.PathStatus.Success then
-			points = {}
-			for _, waypoint in path:GetWaypoints() do
-				table.insert(points, waypoint.Position)
+		for _, way in ways do
+			local path = PathfindingService:CreatePath({
+				AgentRadius = way.radius,
+				AgentHeight = 5,
+				AgentCanJump = way.jump,
+				Costs = costs,
+			})
+			local ok = pcall(path.ComputeAsync, path, from, to)
+			if ok and path.Status == Enum.PathStatus.Success then
+				points = {}
+				for _, waypoint in path:GetWaypoints() do
+					table.insert(points, waypoint.Position)
+				end
+				break
 			end
 		end
 		table.insert(points, to)
@@ -581,16 +664,25 @@ end
 local tagOnLeft = false
 
 -- The top and bottom of the screen's free middle, for the disc's centre: under the quest card (or the
--- button row without it), over the pop-up when it's showing. `reach` is how far right it and its label go.
-local function pointerBand(view: Vector2, half: number, reach: number): (number, number)
+-- button row without it), over the pop-up when it's showing. `from` and `reach` are how far left and
+-- right it and its label go.
+local function pointerBand(view: Vector2, half: number, from: number, reach: number): (number, number)
 	local inset = GuiService:GetGuiInset().Y
 	local playerGui = player.PlayerGui
 	local low = inset + 70
 	local tracker = playerGui:FindFirstChild("QuestTracker")
 	local card = tracker and tracker:FindFirstChild("Holder")
-	if card and card:IsA("GuiObject") and card.Visible and (tracker :: ScreenGui).Enabled then
-		low = card.AbsolutePosition.Y + inset + card.AbsoluteSize.Y + 6
-	elseif UiKit.isPhone(view) then
+	if
+		card
+		and card:IsA("GuiObject")
+		and card.Visible
+		and (tracker :: ScreenGui).Enabled
+		and from < card.AbsolutePosition.X + card.AbsoluteSize.X + 8
+		and reach > card.AbsolutePosition.X - 8
+	then
+		low = math.max(low, card.AbsolutePosition.Y + inset + card.AbsoluteSize.Y + 6)
+	end
+	if UiKit.isPhone(view) then
 		-- The menu tiles, which can sit on a second line under the buttons.
 		local menu = playerGui:FindFirstChild("MenuDock")
 		local dock = menu and menu:FindFirstChild("Dock")
@@ -639,7 +731,13 @@ local function drawPointer(root: BasePart, now: number)
 	-- 125: past the menu tiles down the left side.
 	local leftEdge, rightEdge = 125, pointerRight(view, half)
 	local x = if seen.Z > 0 then math.clamp(seen.X, leftEdge, rightEdge) else rightEdge
-	local low, high = pointerBand(view, half, x + half + (if tagOnLeft then 0 else tag.AbsoluteSize.X + 8))
+	local label = tag.AbsoluteSize.X + 8
+	local low, high = pointerBand(
+		view,
+		half,
+		x - half - (if tagOnLeft then label else 0),
+		x + half + (if tagOnLeft then 0 else label)
+	)
 	local lowest, highest = Vector2.new(leftEdge, low), Vector2.new(rightEdge, high)
 
 	local place: Vector2
@@ -672,9 +770,9 @@ local function drawPointer(root: BasePart, now: number)
 	local onLeft = tagOnLeft
 	tag.AnchorPoint = Vector2.new(if onLeft then 1 else 0, 0.5)
 	tag.Position = UDim2.new(if onLeft then 0 else 1, if onLeft then -8 else 8, 0.5, 0)
-	local label = GuideConfig.Stops[target.name].label
-	tag.Visible = label ~= ""
-	tagText.Text = if target.name == "climb" then label else string.format("%s · %dm", label, math.ceil(distance / 3))
+	local words = GuideConfig.Stops[target.name].label
+	tag.Visible = words ~= ""
+	tagText.Text = if target.name == "climb" then words else string.format("%s · %dm", words, math.ceil(distance / 3))
 end
 
 local function drawGlow(now: number)
@@ -743,6 +841,10 @@ function GuideArrows.start()
 	end)
 	buildTrail()
 	buildHud()
+	CollectionService:GetInstanceAddedSignal("SkySpring"):Connect(avoidPad)
+	for _, pad in CollectionService:GetTagged("SkySpring") do
+		avoidPad(pad)
+	end
 
 	local sinceThink = 0
 	local stopSince = 0
@@ -755,13 +857,21 @@ function GuideArrows.start()
 			think()
 			local name = if stop then stop.name else nil
 			if name ~= lastName then
+				if lastName then
+					dropStop(lastName)
+				end
 				lastName = name
 				stopSince = os.clock()
 				player:SetAttribute("GuideStop", name)
 			end
 			-- Said once the player has settled there, and after the step's own lines.
 			if name and os.clock() - stopSince > GuideConfig.StepDelay + 0.5 then
-				sayStop(name)
+				local _, here = body()
+				local at = stop and stop.at
+				local far = name == "hunt" and at and here and (at - here.Position).Magnitude > HUNT_TALK
+				if not far then
+					sayStop(name)
+				end
 			end
 		end
 

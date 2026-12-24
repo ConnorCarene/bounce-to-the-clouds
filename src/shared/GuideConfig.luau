@@ -166,7 +166,7 @@ GuideConfig.Stops = {
 		lines = { "Hop from stone to stone. If you fall, you go back to your last rest stone." },
 	},
 	hunt = {
-		label = "Critter near here",
+		label = "Critters",
 		speaker = "Puff",
 		lines = { "One of these is hiding a critter. Watch for one that wiggles, peeks or snores, then poke it!" },
 	},
