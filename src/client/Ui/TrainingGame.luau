@@ -37,6 +37,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Income = require(ReplicatedStorage.Shared.Income)
 local SettingsConfig = require(ReplicatedStorage.Shared.SettingsConfig)
 local TrainingConfig = require(ReplicatedStorage.Shared.TrainingConfig)
@@ -110,6 +111,7 @@ local gainPill: Frame
 local gainScale: UIScale
 local gainLabel: TextLabel
 local bounceLabel: TextLabel
+local goalLabel: TextLabel
 local boardLabel: TextLabel
 local streakFill: Frame
 local hintPill: Frame
@@ -189,14 +191,33 @@ local function buildHeader(holder: Frame)
 		Parent = holder,
 	}, 20)
 	UiKit.icon("spring", 26, UiKit.BLUE, nil, { Position = UDim2.fromOffset(12, 8), Parent = plate })
-	bounceLabel = UiKit.text({
-		Name = "Bounce",
+	-- Your Bounce, and what the next floor's launchpad needs: "35 / 1,000".
+	local amount = UiKit.make("Frame", {
+		Name = "Amount",
 		Position = UDim2.fromOffset(46, 6),
 		Size = UDim2.fromOffset(120, 28),
+		Parent = plate,
+	})
+	UiKit.list(amount, true, 5).HorizontalAlignment = Enum.HorizontalAlignment.Left
+	bounceLabel = UiKit.text({
+		Name = "Bounce",
+		Size = UDim2.fromOffset(0, 28),
+		AutomaticSize = Enum.AutomaticSize.X,
 		FontFace = UiKit.TITLE,
 		TextSize = 24,
 		Text = "0",
-		Parent = plate,
+		LayoutOrder = 1,
+		Parent = amount,
+	})
+	goalLabel = UiKit.text({
+		Name = "Goal",
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextColor3 = UiKit.SOFT,
+		TextSize = 14,
+		Text = "",
+		LayoutOrder = 2,
+		Parent = amount,
 	})
 	boardLabel = UiKit.text({
 		Name = "Board",
@@ -605,6 +626,17 @@ local function formatBounce(n: number): string
 	return (out:gsub("^,", ""))
 end
 
+-- "/ 1,000" for the first floor this much Bounce doesn't reach yet, or "" past the last one.
+local function goalText(bounce: number): string
+	for _, layer in Config.World.Layers do
+		local need = layer.bounce or 0
+		if need > bounce then
+			return "/ " .. (if need >= 10000 then (Income.format(need):gsub("%.0", "")) else formatBounce(need))
+		end
+	end
+	return ""
+end
+
 local function refreshLabels(bounce: number?)
 	local s = state
 	if not s then
@@ -626,6 +658,7 @@ local function refreshLabels(bounce: number?)
 	boardLabel.Text = string.format("%s x%s", board.name, Income.format(board.multiplier))
 	if bounce then
 		bounceLabel.Text = formatBounce(bounce)
+		goalLabel.Text = goalText(bounce)
 	end
 end
 

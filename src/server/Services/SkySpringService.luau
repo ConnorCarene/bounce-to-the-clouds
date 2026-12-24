@@ -346,6 +346,12 @@ local function startLift(player: Player, from: Vector3, cloud: BasePart, now: nu
 	})
 end
 
+-- 22000 -> "22,000"
+local function commas(n: number): string
+	local out = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
 local function finishFlight(player: Player)
 	local flight = flights[player]
 	if typeof(flight) ~= "table" then
@@ -395,6 +401,16 @@ local function finishFlight(player: Player)
 	print(string.format("[SkySpring] %s launch %s", player.Name, flight.outcome or "?"))
 	QuestEvents.fire(player, "launchTry", { layer = flight.layer })
 	if flight.outcome == "short" then
+		local layer = Config.World.Layers[flight.layer]
+		toast(
+			player,
+			string.format(
+				"%s needs %s Bounce\nYou have %s",
+				layer.name,
+				commas(layer.bounce),
+				commas(SkySpringService.getBounce(player))
+			)
+		)
 		-- Fell short onto the cloud: it rides you home straight away (no gap for the height ceiling).
 		flights[player] = nil
 		task.spawn(startRide, player, root.Position)
