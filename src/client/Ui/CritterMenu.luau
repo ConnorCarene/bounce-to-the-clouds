@@ -17,8 +17,9 @@
 	- Sell and Combine: in the detail panel; TradeDialog draws their panels over the window.
 	- The dock tile shows a red "!" when Equip best would help or there are enough spares to combine,
 	  until the menu has been opened (MenuAlerts).
-	- Phone (screen under 600 px tall): the detail slides over the grid with a back arrow.
-	  Desktop and tablet: the detail is docked on the right and always shows a critter.
+	- Phone and tablet (screen under 600 px tall, or too narrow for the desktop layout): the detail
+	  slides over the grid with a back arrow.
+	  Desktop: the detail is docked on the right and always shows a critter.
 
 	Everything is laid out in the design's own pixels on a canvas (844x390 phone, 1920x1080
 	desktop) that a UIScale fits to the screen, so the spec board's numbers are used as they are.
@@ -92,6 +93,9 @@ local EXTRA = builder(Enum.FontWeight.ExtraBold)
 -- Studs tall for a "Big" critter; sizes scale from it (CritterRoll.SIZES): 1.8 .. 24.
 local BASE_STUDS = 3
 local PLAYER_STUDS = 5
+
+-- The desktop layout is used down to this scale (1920x1080 is 1; a 1280x720 window is 0.67).
+local SMALLEST_DESKTOP = 0.62
 
 -- Every size in the spec board, phone and desktop.
 local METRICS = {
@@ -1306,7 +1310,10 @@ function CritterMenu.start()
 	local function deviceFor(): string
 		local camera = workspace.CurrentCamera
 		local size = camera and camera.ViewportSize or Vector2.new(1920, 1080)
-		return if size.Y < 600 then "phone" else "desktop"
+		-- A tablet is tall enough for the desktop layout but too narrow: its keys came out 28 px high.
+		local desktop = METRICS.desktop
+		local small = math.min(size.X / desktop.W, size.Y / desktop.H) < SMALLEST_DESKTOP
+		return if size.Y < 600 or small then "phone" else "desktop"
 	end
 
 	-------------------------------------------------------------------------------------

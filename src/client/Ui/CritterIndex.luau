@@ -389,6 +389,17 @@ function CritterIndex.start()
 	claim.AnchorPoint = Vector2.new(0.5, 1)
 	claim.Position = UDim2.fromScale(0.5, 0.94)
 	claim.Size = UDim2.fromScale(0.88, 0.33)
+	-- On a phone the key is under 30 px high, so taps just over and under it count too.
+	local claimPad = UiKit.make("TextButton", {
+		Name = "ClaimPad",
+		Text = "",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.05, 1.55),
+		ZIndex = 5,
+		Parent = claim,
+	})
 
 	local playerGui = player:WaitForChild("PlayerGui")
 	gui.Parent = playerGui
@@ -736,7 +747,7 @@ function CritterIndex.start()
 		end
 	end)
 
-	claim.Activated:Connect(function()
+	claimPad.Activated:Connect(function()
 		local floor = currentFloor()
 		if not floor then
 			return

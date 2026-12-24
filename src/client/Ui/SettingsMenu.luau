@@ -20,6 +20,7 @@ local WIDTH = 380
 local TOP = 70
 local ROW_HEIGHT, ROW_GAP = 62, 10
 local SWITCH_W, SWITCH_H, KNOB = 84, 44, 36
+local SHORT_SCREEN = 500 -- px high: a phone held sideways
 local OFF_COLOR = Color3.fromHex("C9BA98")
 local SLIDE = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- The icon beside each setting (a paw for any new one).
@@ -74,19 +75,31 @@ function SettingsMenu.start()
 	local open = UiKit.dockKey("Settings", "gear", "cream", 4).button
 
 	local gui = UiKit.screen("SettingsMenu", { Enabled = false, DisplayOrder = 7 })
-	local height = TOP + #SettingsConfig.List * (ROW_HEIGHT + ROW_GAP) + 8
 	local holder, window = UiKit.plate({
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(WIDTH, height),
 		Parent = gui,
 	}, 22)
 	local fit = UiKit.make("UIScale", { Parent = holder })
-	UiKit.onViewport(function(view: Vector2)
+	local rows: { Frame } = {}
+	-- One column, or two on a phone held sideways: one column there shrinks the switches and the close
+	-- key too small to tap.
+	local function layout(view: Vector2)
+		local columns = if view.Y < SHORT_SCREEN and view.X > view.Y then 2 else 1
+		local perColumn = math.ceil(#SettingsConfig.List / columns)
+		local rowWidth = WIDTH - 32
+		local width = 32 + columns * rowWidth + (columns - 1) * ROW_GAP
+		local height = TOP + perColumn * (ROW_HEIGHT + ROW_GAP) + 8
+		holder.Size = UDim2.fromOffset(width, height)
+		for i, row in rows do
+			local column, line = (i - 1) // perColumn, (i - 1) % perColumn
+			row.Position = UDim2.fromOffset(16 + column * (rowWidth + ROW_GAP), TOP + line * (ROW_HEIGHT + ROW_GAP))
+			row.Size = UDim2.fromOffset(rowWidth, ROW_HEIGHT)
+		end
 		-- 58 px: Roblox's top bar, which this gui sits under.
-		fit.Scale = math.clamp(math.min(view.X * 0.92 / WIDTH, (view.Y - 58) * 0.92 / height), 0.6, 1.25)
-	end)
+		fit.Scale = math.clamp(math.min(view.X * 0.92 / width, (view.Y - 58) * 0.92 / height), 0.6, 1.25)
+	end
 
 	local chip = UiKit.make("Frame", {
 		Name = "Chip",
@@ -114,11 +127,10 @@ function SettingsMenu.start()
 	for i, setting in SettingsConfig.List do
 		local row = UiKit.make("Frame", {
 			Name = setting.Key .. "Row",
-			Position = UDim2.fromOffset(16, TOP + (i - 1) * (ROW_HEIGHT + ROW_GAP)),
-			Size = UDim2.new(1, -32, 0, ROW_HEIGHT),
 			BackgroundColor3 = UiKit.WHITE,
 			Parent = window,
 		})
+		rows[i] = row
 		UiKit.corner(row, 16)
 		UiKit.stroke(row, 2, UiKit.LINE)
 		UiKit.icon(ICONS[setting.Key] or "paw", 26, UiKit.SOFT, UiKit.WHITE, {
@@ -150,6 +162,7 @@ function SettingsMenu.start()
 		end)
 		table.insert(refreshers, refresh)
 	end
+	UiKit.onViewport(layout)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	UiKit.menu(gui, function()
