@@ -229,6 +229,14 @@ local function grab(player: Player, spawn: BasePart)
 		toast(player, reason or "You can't carry more critters")
 		return
 	end
+	-- Anyone else close enough to have poked it too: tell them where it went. (Their own poke never
+	-- arrives, because catching it turns the prompt off.) A star critter has its own banner.
+	for _, other in if spawn:GetAttribute("Shower") then {} else Players:GetPlayers() do
+		local otherRoot = other ~= player and not carrying[other] and getRoot(other)
+		if otherRoot and (otherRoot.Position - spawn.Position).Magnitude <= Config.Hunt.PokeRange then
+			toast(other, player.DisplayName .. " caught this one!")
+		end
+	end
 	setSpawnAvailable(spawn, false)
 	local roll = HuntService.catch(player, spawn)
 	local species = roll.species
