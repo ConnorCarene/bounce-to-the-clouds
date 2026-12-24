@@ -25,6 +25,8 @@ ring (38 studs out), and the middle is open.
   "Floor n / Soon". It has no tag, so nothing happens on it.
 - The critter display (`Workspace.CritterShowcase`) is one row of eight per floor at z = 60, 68, 76 and 84.
   Don't delete critters from it: `CritterModels` clones the models from there.
+  Each device draws a critter only within about 75 studs of the camera (`Visuals/CritterDisplay`): from
+  the plots the row was half of all the triangles and draw calls on screen.
 - The plaza's orange Springboard block is in `ServerStorage.Archive`. It did nothing, and it looked
   like a launchpad.
 
