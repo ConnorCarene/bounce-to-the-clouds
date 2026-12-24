@@ -30,7 +30,10 @@ The Sky Pass comes later (Connor, 2026-12-23: shop and deals first).
 | Welcome Pack | from the first critter brought home until floor 3 | Big Sunny Alpuffa, Big Stormy Nimbee |
 | Kite Pack | from floor 2 until floor 4 | Big Sunny Frillow, Big Stormy Deltaray |
 
-Each can be bought once and pops up once, after a few calm seconds: never while carrying, training,
+Each can be bought once and pops up once. The pop-up waits longer than the Shop does, so it doesn't
+interrupt the tutorial: the Welcome Pack's until Climb Log Chapter 1 is finished, the Kite Pack's until a
+floor 2 critter has been brought home (`popChapter` and `popBanked` in `ShopConfig.Packs`). It comes at
+least 10 seconds after that, once things are calm: never while carrying, training,
 flying, in a menu or during NPC talk. After "Maybe later" it stays in the Shop.
 
 The daily gift is 10 minutes of pen income (at least 100 Coins), once per UTC day. It puts the red "!"

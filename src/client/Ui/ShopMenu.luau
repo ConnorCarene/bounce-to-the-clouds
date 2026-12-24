@@ -36,6 +36,8 @@ local PACK_INK = Color3.fromHex("1D2C4D")
 
 -- The pop-up waits for this many calm seconds, and never comes this soon after joining.
 local OFFER_CALM, OFFER_AFTER_JOIN = 4, 20
+-- Nor this soon after what brought it: let the player enjoy the landing or the critter first.
+local OFFER_AFTER_EVENT = 10
 
 -- Sizes in design pixels; the whole window is scaled to fit the screen.
 type Metrics = {
@@ -897,9 +899,14 @@ end
 
 local function watchOffers()
 	local since = os.clock() + OFFER_AFTER_JOIN
+	local last: string? = nil
 	while true do
 		task.wait(0.5)
 		local key = state.offer
+		if key ~= last then
+			last = key
+			since = math.max(since, os.clock() + OFFER_AFTER_EVENT)
+		end
 		if not key or not onSale(key) or not calm() then
 			since = math.max(since, os.clock())
 			continue

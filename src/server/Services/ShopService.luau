@@ -39,6 +39,7 @@ local RunService = game:GetService("RunService")
 
 local CritterRoll = require(ReplicatedStorage.Shared.CritterRoll)
 local ShopConfig = require(ReplicatedStorage.Shared.ShopConfig)
+local Species = require(ReplicatedStorage.Shared.Species)
 local CritterInventory = require(script.Parent.CritterInventory)
 local EconomyService = require(script.Parent.EconomyService)
 local PenService = require(script.Parent.PenService)
@@ -103,6 +104,23 @@ local function packStatus(data: PlayerData.Data, pack: any): string
 	return if open then "open" else "closed"
 end
 
+-- Whether an open pack's pop-up may show yet (ShopConfig.Packs).
+local function popDue(player: Player, data: PlayerData.Data, pack: any): boolean
+	if pack.popChapter and not QuestService.finishedChapter(data, pack.popChapter) then
+		return false
+	end
+	if pack.popBanked then
+		for _, record in CritterInventory.list(player) do
+			local _, floor = Species.get(record.species)
+			if not record.bought and floor and floor.layer == pack.popBanked then
+				return true
+			end
+		end
+		return false
+	end
+	return true
+end
+
 local function giftCoins(player: Player): number
 	local gift = ShopConfig.Gift
 	return math.floor(math.max(gift.MinCoins, EconomyService.incomeOf(player) * 60 * gift.Minutes))
@@ -117,7 +135,7 @@ function ShopService.state(player: Player, message: string?): { [string]: any }
 	local offer: string? = nil
 	for _, pack in ShopConfig.Packs do
 		packs[pack.key] = packStatus(data, pack)
-		if packs[pack.key] == "open" and not data.shop.seen[pack.key] then
+		if packs[pack.key] == "open" and not data.shop.seen[pack.key] and popDue(player, data, pack) then
 			offer = offer or pack.key
 		end
 	end
@@ -511,12 +529,14 @@ function ShopService.start(remotes: Folder)
 		hangTrail(player)
 		push(player)
 	end)
-	-- A first delivery opens the Welcome Pack. (The delivery is counted just after the critter is added.)
+	-- A first delivery opens the Welcome Pack, and one from floor 2 lets the Kite Pack pop up. (The delivery is counted just after the critter is added.)
 	CritterInventory.Added:Connect(function(player, record)
 		if not record.bought then
 			task.defer(push, player)
 		end
 	end)
+
+	QuestService.ChapterDone:Connect(push)
 
 	local function onPlayer(player: Player)
 		passes[player] = {}

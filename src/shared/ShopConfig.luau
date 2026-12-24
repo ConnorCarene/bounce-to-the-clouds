@@ -72,7 +72,9 @@ ShopConfig.Products = {
 } :: { [string]: Product }
 
 -- The one-time packs, cheapest floor first. A pack shows from the moment `from` is true until the
--- player reaches layer `untilLayer`, and can be bought once. `singles` are the products it bundles.
+-- player reaches layer `untilLayer`, and can be bought once. Its pop-up waits longer, so it doesn't
+-- interrupt the tutorial: until Climb Log chapter `popChapter` is finished, or until a critter caught
+-- on layer `popBanked` has been brought home. `singles` are the products it bundles.
 ShopConfig.Packs = {
 	{
 		key = "WelcomePack",
@@ -81,6 +83,7 @@ ShopConfig.Packs = {
 		delivered = 1,
 		fromLayer = 1,
 		untilLayer = 3,
+		popChapter = 1,
 		top = Color3.fromHex("8FD3F7"),
 		bottom = Color3.fromHex("E6F6FF"),
 	},
@@ -90,6 +93,7 @@ ShopConfig.Packs = {
 		delivered = 1,
 		fromLayer = 2,
 		untilLayer = 4,
+		popBanked = 2,
 		top = Color3.fromHex("FFC58F"),
 		bottom = Color3.fromHex("FFF0DA"),
 	},

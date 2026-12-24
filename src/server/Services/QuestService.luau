@@ -211,6 +211,10 @@ local function mainStep(q: any): (Step, number, number)
 	return chapter.steps[s :: number], c :: number, s :: number
 end
 
+-- Fires (player) when a Climb Log chapter is finished.
+local chapterDone = Instance.new("BindableEvent")
+QuestService.ChapterDone = chapterDone.Event
+
 local function notify(player: Player, notice: { [string]: any })
 	local list = pending[player]
 	if not list then
@@ -218,6 +222,12 @@ local function notify(player: Player, notice: { [string]: any })
 		pending[player] = list
 	end
 	table.insert(list, notice)
+end
+
+-- True once every step of a Climb Log chapter is done.
+function QuestService.finishedChapter(data: PlayerData.Data, chapter: number): boolean
+	local c = QuestConfig.find(data.quests.main)
+	return c ~= nil and (c > chapter or (c == chapter and data.quests.mainDone == true))
 end
 
 -- Finishes Climb Log steps while the current one is done; returns after the first unfinished one.
@@ -249,6 +259,7 @@ local function checkMain(player: Player, data: PlayerData.Data, q: any)
 				text = string.format("Chapter %d complete: %s!", c, QuestConfig.Chapters[c].name),
 				reward = "",
 			})
+			task.defer(chapterDone.Fire, chapterDone, player)
 		end
 		if not nc then
 			q.mainDone = true
