@@ -490,7 +490,9 @@ function QuestHud.start()
 			if notice.kind == "chapter" then
 				Toast.show(notice.text)
 				flashTitle.Text = notice.text
-				flashBody.Text = "Next chapter unlocked"
+				flashBody.Text = if state and state.main.finished
+					then "Every chapter done!"
+					else "Next chapter unlocked"
 			else
 				local label = if notice.kind == "daily"
 					then "Daily done!"
