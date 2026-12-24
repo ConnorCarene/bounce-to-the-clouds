@@ -10,18 +10,20 @@ It follows Chapter 1 of the Climb Log ([quests.md](quests.md)) and stops when th
 |---|---|---|---|
 | 1 | Catch a critter on Daisy Loop | own plot → Loop start pad → each next stone → ground near a critter | Puff |
 | 2 | Bring a critter home | Daisy's Cloud Mailbox | Puff |
-| 3 | Land 3 Perfect bounces | glowing **Spawn** button → glowing **Plot** button → own springboard | Coach Boing |
-| 4 | Have 3 critters in your pen | the same as 1 and 2 | Puff |
+| 3 | Have 3 critters in your pen | the next critters, then the mailbox again, all up on Daisy Loop | Puff |
+| 4 | Land 3 Perfect bounces | glowing **Spawn** button → glowing **Plot** button → own springboard | Coach Boing |
 | 5 | Buy the Coil Spring | own springboard, once they have 250 Coins (before that: a line, no arrows) | Coach Boing |
-| 6 | Try the Kite Cliffs Sky Spring | the Kite Cliffs pad | Launchmaster Pip |
+| 6 | Try the Kite Cliffs launchpad | the Kite Cliffs pad | Launchmaster Pip |
 | 7 | Reach 1,000 Bounce and launch | own springboard until 1,000 Bounce, then the pad | Launchmaster Pip |
+
+The pen comes before the Perfects so nobody climbs the stones twice.
 
 Whatever the step, a carried critter goes home first. On the hunt the arrows stop at the ground a critter shares with its decoys (within 16 studs), aim a few studs to one side of it, and never mark the real one.
 
 ## The arrows
 
-- **Trail:** yellow arrows run along the ground, round walls and fences. None on the stones.
-- **Pointer:** a yellow disc over the next stop with its name and distance; at the screen's edge when the stop is off screen. On phones the quest card hides during the climb, so it can't cover the next stone.
+- **Trail:** yellow arrows run along the ground, round walls, fences and every launchpad but the one they lead to. Up on an island they keep 5 studs from the edge. None on the stones.
+- **Pointer:** a yellow disc over the next stop with its name and distance; at the screen's edge when the stop is off screen. On phones the quest card sits at the top left and hides during the climb, so it can't cover the next stone.
 - **Glow:** a gold ring round Plot or Spawn when that is the quick way.
 
 ## The pop-ups
