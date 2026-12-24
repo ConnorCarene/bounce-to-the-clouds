@@ -437,7 +437,8 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The player and their carried critter
 
-local function groundUnder(position: Vector3): Vector3
+-- The ground below a point, and whether it's Terrain grass.
+local function groundUnder(position: Vector3): (Vector3, boolean)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = {}
@@ -449,7 +450,10 @@ local function groundUnder(position: Vector3): Vector3
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 	local hit = workspace:Raycast(position, Vector3.new(0, -10, 0), params)
-	return if hit then hit.Position else position - Vector3.new(0, 1, 0)
+	if not hit then
+		return position - Vector3.new(0, 1, 0), false
+	end
+	return hit.Position, hit.Instance:IsA("Terrain") and hit.Material == Enum.Material.Grass
 end
 
 -- Pause the player's walking and jumping (the default controls are core scripts, so this goes
@@ -499,6 +503,9 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- The critter on stage
+
+-- Terrain grass stands about a stud tall: a Tiny critter would sink into it, studs.
+local GRASS = 0.9
 
 type Stage = {
 	model: Model?,
@@ -560,7 +567,10 @@ local function makeStage(info): Stage
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local models = ReplicatedStorage:FindFirstChild("CritterModels")
 	local template = models and (models:FindFirstChild(info.species) or models:FindFirstChild("Puff"))
-	local ground = groundUnder(info.position)
+	local ground, grassy = groundUnder(info.position)
+	if grassy then
+		ground += Vector3.new(0, GRASS, 0)
+	end
 	local place = CFrame.new(ground)
 	-- face the camera, so the face is seen whichever side of the cloud the player stands
 	local camera = workspace.CurrentCamera
@@ -664,6 +674,22 @@ local function setHudHidden(hidden: boolean)
 	end
 end
 
+-- True if the player's own body is between a point and the camera, seen from above.
+local AVATAR_RADIUS = 2.5
+local function avatarBetween(from: Vector3, eye: Vector3): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	local flat = Vector3.new(1, 0, 1)
+	local line = (eye - from) * flat
+	local to = (root.Position - from) * flat
+	-- to a little past the camera: someone right behind it fills no picture
+	local t = math.clamp(to:Dot(line) / math.max(line:Dot(line), 0.01), 0, 1)
+	return (to - line * t).Magnitude < AVATAR_RADIUS
+end
+
 local function cameraOn(stage: Stage, targetSize: number)
 	local camera = workspace.CurrentCamera
 	if not camera or not R.Camera.Enabled then
@@ -693,7 +719,7 @@ local function cameraOn(stage: Stage, targetSize: number)
 	params.RespectCanCollide = true
 	-- Try swings round and two heights, judged at the size it will END at (where clutter matters
 	-- most): rays from its middle and its top to where the camera would be. The first shot with
-	-- both clear wins, else the one with the most clear.
+	-- both clear and the player's own body out of the way wins, else the one with the most clear.
 	local side = R.Camera.SideAngle
 	local finalScale = sizeScale(targetSize)
 	local keepScale = stage.scale
@@ -701,9 +727,9 @@ local function cameraOn(stage: Stage, targetSize: number)
 	local h = stage.unitHeight * finalScale
 	local middle = stage.place:PointToWorldSpace(stage.unitCenter * finalScale)
 	local top = middle + Vector3.new(0, h * 0.4, 0)
-	local best, bestClear = nil, -1
+	local best, bestClear = nil, -math.huge
 	for _, pitch in { R.Camera.Pitch, R.Camera.Pitch + 18 } do
-		for _, angle in { side, -side, side * 1.8, -side * 1.8, 0 } do
+		for _, angle in { side, -side, side * 1.8, -side * 1.8, 0, side * 2.8, -side * 2.8 } do
 			revealCam.dir = (CFrame.Angles(0, math.rad(angle), 0) * dir).Unit
 			revealCam.pitch = pitch
 			local eye = framing(stage).Position
@@ -715,8 +741,11 @@ local function cameraOn(stage: Stage, targetSize: number)
 					clear += 1
 				end
 			end
+			if avatarBetween(middle, eye) then
+				clear -= 2
+			end
 			if clear > bestClear then
-				best, bestClear = { revealCam.dir, pitch }, clear
+				best, bestClear = { revealCam.dir, pitch, angle }, clear
 			end
 			if clear == 2 then
 				break
@@ -727,6 +756,11 @@ local function cameraOn(stage: Stage, targetSize: number)
 		end
 	end
 	revealCam.dir, revealCam.pitch = best[1], best[2]
+	-- swung further round than usual: the critter turns with it, so its face still shows
+	if math.abs(best[3]) > side then
+		local face = CFrame.Angles(0, math.rad(-side * math.sign(best[3])), 0) * revealCam.dir
+		stage.place = CFrame.lookAt(stage.ground, stage.ground + face)
+	end
 	stage.scale = keepScale
 	camera.CameraType = Enum.CameraType.Scriptable
 	RunService:BindToRenderStep("RevealCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
